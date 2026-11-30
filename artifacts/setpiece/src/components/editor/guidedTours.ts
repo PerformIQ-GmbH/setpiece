@@ -229,7 +229,7 @@ export const PLAYER_TASK_TOUR: Tour = {
     {
       title: 'Verstanden? Quiz', icon: CheckCircle2,
       benefit: 'Mit dem Quiz zeigst du deinem Trainer, dass du bereit bist.',
-      body: ['«Acknowledge» heisst: gelesen. «Unsure?» meldet deinem Trainer, dass du Fragen hast.', 'Das Quiz dauert eine Minute.'],
+      body: ['«Angesehen» meldet, dass du die Aufgabe gelesen hast.', 'Mit «Ich bin unsicher» meldest du deinem Trainer eine Rückfrage.'],
       desktop: ['[data-tutorial="player-quiz"]'], mobile: ['[data-tutorial="player-quiz"]'], side: 'top',
     },
   ],
