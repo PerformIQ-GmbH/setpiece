@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { EditorTool, EditorMode, PitchTheme, Annotation, EntityMarker, Point, AnimationStep, BoardData, BoardVariant, RolePositionSource, StepPositions, VariantBoardData, VariantRoleTask } from './types';
 import { BASIC_TOOLS } from './types';
-import { findRoleRun, moveAnnotationGeometry, updateAnnotationEndpoint } from './editorInteraction';
+import { findRoleRun, moveAnnotationGeometry, updateAnnotationEndpoint, type DrawingMarker } from './editorInteraction';
 import { loadBoardData, serializeBoardData, projectBoardVariant, duplicateBoardVariant } from './boardVariants.ts';
 
 interface AnimationState {
@@ -86,7 +86,7 @@ interface EditorState {
   updateAnnotation: (id: string, updates: Partial<Annotation>) => void;
   deleteAnnotation: (id: string) => void;
   moveAnnotation: (id: string, dxPct: number, dyPct: number) => void;
-  updateAnnotationPoint: (id: string, pointIndex: number, newPos: Point) => void;
+  updateAnnotationPoint: (id: string, pointIndex: number, newPos: Point, marker?: DrawingMarker) => void;
   updateAnnotationRadius: (id: string, radius: number) => void;
   updateSnappedAnnotations: (refId: string, newPos: Point, stepId?: string) => void;
   clearAnnotations: () => void;
@@ -362,10 +362,10 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       return moveAnnotationGeometry(a, dxPct, dyPct);
     }),
   })),
-  updateAnnotationPoint: (id, pointIndex, newPos) => set((s) => ({
+  updateAnnotationPoint: (id, pointIndex, newPos, marker) => set((s) => ({
     annotations: s.annotations.map((a) => {
       if (a.id !== id) return a;
-      return updateAnnotationEndpoint(a, pointIndex, newPos);
+      return updateAnnotationEndpoint(a, pointIndex, newPos, marker);
     }),
   })),
   updateAnnotationRadius: (id, radius) => set((s) => ({

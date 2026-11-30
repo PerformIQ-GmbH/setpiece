@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Group, Line, Circle, Rect, Text, Arrow } from 'react-konva';
 import type Konva from 'konva';
 import type { Annotation, Point } from './types';
+import type { DrawingMarker, DrawingPreference } from './editorInteraction';
 import { expandCurve } from './pathUtils';
 import { useEditorStore } from './editorStore';
 
@@ -14,7 +15,7 @@ interface AnnotationLayerProps {
   hasFocusedElement?: boolean;
   onSelect: (id: string | null) => void;
   onMove: (id: string, dx: number, dy: number) => void;
-  onUpdatePoint: (id: string, pointIndex: number, newPos: Point) => void;
+  onUpdatePoint: (id: string, pointIndex: number, newPos: Point, marker?: DrawingMarker) => void;
   onUpdateRadius?: (id: string, radius: number) => void;
   toPixel: (pct: Point) => Point;
   toPct: (px: Point) => Point;
@@ -45,6 +46,8 @@ function DragHandle({
   toPixel,
   toPct,
   onUpdatePoint,
+  findSnap,
+  showSnap,
   locked,
 }: {
   point: Point;
@@ -53,10 +56,13 @@ function DragHandle({
   color: string;
   toPixel: (p: Point) => Point;
   toPct: (px: Point) => Point;
-  onUpdatePoint: (id: string, pointIndex: number, newPos: Point) => void;
+  onUpdatePoint: (id: string, pointIndex: number, newPos: Point, marker?: DrawingMarker) => void;
+  findSnap?: (point: Point) => DrawingMarker | undefined;
+  showSnap?: (marker?: DrawingMarker) => void;
   locked: boolean;
 }) {
   const rafRef = useRef<number>(0);
+  const dragPoint = useRef<{ position: Point; marker?: DrawingMarker } | null>(null);
   if (locked) return null;
   const px = toPixel(point);
   return (
@@ -69,18 +75,24 @@ function DragHandle({
       strokeWidth={2}
       hitStrokeWidth={HANDLE_HIT_WIDTH}
       draggable
-      onDragStart={snapshotForDrag}
+      onDragStart={() => {
+        dragPoint.current = null;
+        snapshotForDrag();
+      }}
       onDragMove={(e: Konva.KonvaEventObject<DragEvent>) => {
         cancelAnimationFrame(rafRef.current);
-        const pos = e.target.position();
-        rafRef.current = requestAnimationFrame(() => {
-          onUpdatePoint(annId, index, toPct(pos));
-        });
+        const position = toPct(e.target.position());
+        const marker = findSnap?.(position);
+        dragPoint.current = { position, marker };
+        if (marker) e.target.position(toPixel(marker.position));
+        showSnap?.(marker);
+        rafRef.current = requestAnimationFrame(() => onUpdatePoint(annId, index, position, marker));
       }}
       onDragEnd={(e: Konva.KonvaEventObject<DragEvent>) => {
         cancelAnimationFrame(rafRef.current);
-        const pos = e.target.position();
-        onUpdatePoint(annId, index, toPct(pos));
+        const result = dragPoint.current ?? { position: toPct(e.target.position()) };
+        onUpdatePoint(annId, index, result.position, result.marker);
+        showSnap?.();
       }}
       onClick={(e) => { e.cancelBubble = true; }}
       onTap={(e) => { e.cancelBubble = true; }}
@@ -161,12 +173,26 @@ function annotationLocked(ann: Annotation, readOnly: boolean | undefined, locked
 }
 
 /** Selection grips sit above markers so a bound endpoint can be detached. */
-export function AnnotationHandles({ annotations, selectedId, onUpdatePoint, onUpdateRadius, toPixel, toPct, pitchW, pitchH, readOnly, lockedTypes }: Pick<AnnotationLayerProps, 'annotations' | 'selectedId' | 'onUpdatePoint' | 'onUpdateRadius' | 'toPixel' | 'toPct' | 'pitchW' | 'pitchH' | 'readOnly' | 'lockedTypes'>) {
+export function AnnotationHandles({
+  annotations, selectedId, onUpdatePoint, onUpdateRadius, toPixel, toPct, pitchW, pitchH, readOnly, lockedTypes,
+  findSnap, showSnap,
+}: Pick<AnnotationLayerProps, 'annotations' | 'selectedId' | 'onUpdatePoint' | 'onUpdateRadius' | 'toPixel' | 'toPct' | 'pitchW' | 'pitchH' | 'readOnly' | 'lockedTypes'> & {
+  findSnap: (point: Point, preference?: DrawingPreference) => DrawingMarker | undefined;
+  showSnap: (marker?: DrawingMarker) => void;
+}) {
   const ann = annotations.find(item => item.id === selectedId);
   if (!ann || ann.type === 'label' || annotationLocked(ann, readOnly, lockedTypes)) return null;
   const points = ann.type === 'zone_circle' ? ann.points.slice(0, 1) : ann.points;
+  const isRun = ann.type === 'run_path' || ann.type === 'curved_run';
+  const isArrow = isRun || ann.type === 'pass_line' || ann.type === 'curved_cross';
   return <Group>
-    {points.map((point, index) => <DragHandle key={`${ann.id}-${index}`} point={point} index={index} annId={ann.id} color={ann.color} toPixel={toPixel} toPct={toPct} onUpdatePoint={onUpdatePoint} locked={false} />)}
+    {points.map((point, index) => {
+      const isEndpoint = isArrow && (index === 0 || index === points.length - 1);
+      return <DragHandle key={`${ann.id}-${index}`} point={point} index={index} annId={ann.id} color={ann.color}
+        toPixel={toPixel} toPct={toPct} onUpdatePoint={onUpdatePoint} locked={false}
+        findSnap={isEndpoint ? (position) => findSnap(position, index === 0 ? isRun ? 'role' : 'ball' : undefined) : undefined}
+        showSnap={isEndpoint ? showSnap : undefined} />;
+    })}
     {ann.type === 'zone_circle' && ann.points[0] && onUpdateRadius && <RadiusHandle center={ann.points[0]} radiusPct={ann.radius ?? 10} annId={ann.id} color={ann.color} toPixel={toPixel} pitchW={pitchW} pitchH={pitchH} onUpdateRadius={onUpdateRadius} locked={false} />}
   </Group>;
 }
@@ -525,7 +551,6 @@ export function AnnotationLayer({ annotations, selectedId, focusedRoleId, onSele
 
 interface DrawingPreviewProps {
   points: Point[];
-  cursorPoint?: Point | null;
   toPixel: (pct: Point) => Point;
   color: string;
   strokeWidth: number;
@@ -534,12 +559,9 @@ interface DrawingPreviewProps {
   arrowhead: boolean;
 }
 
-export function DrawingPreview({ points, cursorPoint, toPixel, color, strokeWidth, dashed, curved, arrowhead }: DrawingPreviewProps) {
-  const previewPoints = cursorPoint && points.length >= 1
-    ? [...points, cursorPoint]
-    : points;
-  if (previewPoints.length < 2) return null;
-  const flatPts = pctToAbsPoints(curved ? expandCurve(previewPoints) : previewPoints, toPixel);
+export function DrawingPreview({ points, toPixel, color, strokeWidth, dashed, curved, arrowhead }: DrawingPreviewProps) {
+  if (points.length < 2) return null;
+  const flatPts = pctToAbsPoints(curved ? expandCurve(points) : points, toPixel);
   const Component = arrowhead ? Arrow : Line;
   return (
     <Component
