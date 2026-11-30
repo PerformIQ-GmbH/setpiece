@@ -1,5 +1,12 @@
 # Änderungen
 
+## Spielerbeitritt, Editor und Druck · unveröffentlicht
+
+- Spieler sehen bei Rückkehr im selben Browser, dass ihr Profil bereits angelegt ist. Wiederholte Anfragen erzeugen keine neuen Kadereinträge.
+- Pfeile rasten beim Zeichnen und Bearbeiten an Ball oder Spieler ein. Die Spieleransicht zeigt die eigene Rolle, den Ablauf und die nächste Aktion klarer.
+- A4-Diagramme haben kompaktere Marker und scharfe Vektorpfeile. Die Rollenvergabe ist als eigenes PDF verfügbar.
+- Betrieb: Vor dem Rollout die additive Migration `20261130_player_join_key.sql` anwenden.
+
 ## Anstoss als eigene Kategorie · unveröffentlicht
 
 - Anstösse haben eine eigene Art «Anstoss» (Wert `kickoff`, nur Angriff, ganzes Spielfeld) im Vorlagenfilter, im Onboarding, beim Anlegen leerer Standards und im Aushang. Die zwei Anstoss-Vorlagen erscheinen nicht mehr unter «Einwurf».

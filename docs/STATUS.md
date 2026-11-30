@@ -2,6 +2,21 @@
 
 **Stand 27.11.2026: Admin-Bereich, 39 Vorlagen, Anstoss-Kategorie und bezahlter Checkout sind live unter https://setpiece.performiq.ch/.**
 
+## Spielerbeitritt, Pfeilbindung, A4-Druck und Spieleransicht 30.11.2026
+
+Umgesetzt auf `improve/player-workflow`. [PR #29](https://github.com/PerformIQ-GmbH/setpiece/pull/29) dokumentiert Merge und Linux-/Windows-Checks. Die Replit-Veröffentlichung erfolgt separat nach Sicherung, Wiederherstellungsprobe und Datenbankmigration.
+
+- **Nora · Spielerbeitritt:** Der Einladungslink erkennt neue Einträge im selben Browser wieder. Parallele Anfragen und Wiederholungen verbrauchen die Einladung einmal. Bei gleichnamigen Altprofilen, gelöschten Cookies oder einem anderen Browser folgt ein Hinweis an den Spieler, den Trainer zu kontaktieren. Bestehende Profile und Zuweisungen wurden beibehalten. Leo prüfte den Ablauf unabhängig. Isolierte PostgreSQL-Abnahme mit zwölf parallelen Anfragen und Browser-Abnahme bei 390 px einschliesslich Tab-Schliessen und Tokenwechsel erfolgreich.
+- **Leo · Editor:** Pfeilstart und -ende können an Ball oder Spieler einrasten. Ein türkiser Ring zeigt die Bindung beim Zeichnen und beim Nachziehen eines Endpunkts. Verschobene Marker nehmen gebundene Endpunkte in der aktiven Phase mit. Geprüft in Edge bei 1440 px mit Maus und 390 px mit emuliertem Touch.
+- **Alex · A4-Druck:** Kompaktere Marker und Nummern, separate Rollenliste mit Spielern und Ersatz. «Drucken» im Editor, auf Smartphones über «Weitere Editoraktionen». Beide PDF-Downloads bei 390 und 1366 px geprüft und als A4 gerendert.
+- **Mia · Spieleransicht:** Aufgaben nach erforderlich und optional gruppiert, Rollen vorne, verständliche Status und klarere Quizaktion. Vorher-nachher-Ansichten beruhen auf denselben fiktiven Daten. Mobile und Desktop-Browserabnahme bei 320, 390 und 1280 px.
+
+- **Nachtrag zum Druck:** Gerade und gebogene Pfeile werden als Vektorpfade in Standard-PDF, Garderobenaushang (A4/A3) und Detailmappe gezeichnet. Die schlanke Linie und die kleine Spitze verwenden deckende Druckfarben. Laufwege bleiben gestrichelt. Alle vier PDF-Optionen mit fiktiven Daten im Browser geprüft, Ergebnisse gerendert und die PDF-Vektorbefehle verifiziert.
+
+Gesamtprüfung auf Node 24 mit pnpm 11.25.0 erfolgreich. Produktionsbuild inklusive Typecheck, 195 Tests bestanden und drei bedingt übersprungen. Physische Mobilgeräte und ein Papierausdruck wurden nicht getestet.
+
+Vor dem App-Rollout die additive Migration [20261130_player_join_key.sql](../lib/db/migrations/20261130_player_join_key.sql) in der Zielumgebung anwenden. Produktive Altdubletten wurden nicht bereinigt.
+
 ## Release 27.11.2026 (gemergt und auf Replit veröffentlicht)
 
 - **PR #20, Admin-Bereich:** `/admin` für Plattform-Admins (bestätigte E-Mail in `PLATFORM_ADMIN_EMAILS`, serverseitig geprüft). Kennzahlen zu Benutzern, Teams nach Tarif, Spielern, Standards und Quiz, Benutzersuche, Gratiszugänge mit Protokoll. Details in [ADMIN](ADMIN.md). Im Browser mit angemeldetem Admin bestätigt (4 Benutzer, 5 Teams).

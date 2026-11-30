@@ -112,6 +112,7 @@ test('quiz selects the fetched category and emits unchanged 0–100 positions af
     let answers = {};
     const quiz = load('pages/PlayerQuiz.tsx', {
       react: { useState(initial) { const index = stateIndex++; return [initial, next => { if (index === 1) answers = next(answers); }]; } },
+      '@tanstack/react-query': { useQueryClient: () => ({ invalidateQueries() {} }) },
       wouter: { useRoute: () => [true, { shareToken: 'synthetic-token' }], Link: 'a' },
       '@workspace/api-client-react': {
         useGetQuizQuestions: () => ({ data: { questions: [{ id: 'position', type: 'tap_zone', prompt: 'Synthetic position' }] } }),

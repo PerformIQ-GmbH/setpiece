@@ -2,6 +2,10 @@
 
 Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STATUS, Geschäftsentscheide in DECISIONS.
 
+- **30.11.2026 · Spielerbeitritt:** Ein vorhandener Name verhindert eine zweite Selbstregistrierung im selben Team. Die Rückkehrmeldung braucht den teamspezifisch gehashten Browserbeleg aus `player_join_keys`. Der Beleg bleibt getrennt von öffentlichen API-Antworten und bestehenden Spieler-Projektionen.
+- **30.11.2026 · Druck:** Export-Marker nach der tatsächlich gerenderten Spielfeldgrösse skalieren. Tests für geometrische Positionen sollten die Markertypen anhand stabiler Merkmale erkennen, da sich die Grösse unabhängig von der Geometrie ändern kann.
+- **30.11.2026 · PDF-Pfeile:** Vektorpfade zwischen Spielfeldbild und transparentem Markerbild zeichnen. So bleiben die Linien beim Vergrössern scharf, und Marker decken gebundene Endpunkte weiterhin korrekt ab.
+
 - **26.11.2026 · Vorlage übernehmen:** `POST /teams/:id/set-pieces` mit `templateId` legt die Rollen der Vorlage selbst an und schreibt die Zeichnung auf die neuen Rollen-IDs um. Clients dürfen keine Rollen nachlegen (das alte Onboarding verdoppelte sie), sondern lesen sie mit `getSetPiece`.
 - **26.11.2026 · Mobile Browserprüfung:** Mit `isMobile` vergrössert Chromium `innerWidth`, sobald etwas überläuft. Überlauf deshalb gegen die feste Breite (390) messen und Elemente mit `right > 390` auflisten. `vite preview` liefert den letzten Build: vor der Prüfung mit `PORT` und `BASE_PATH` neu bauen.
 

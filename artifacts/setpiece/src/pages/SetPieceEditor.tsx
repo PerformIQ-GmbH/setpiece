@@ -12,6 +12,7 @@ import { StatusBadge } from '@/components/StatusBadge';
 import { VideoClipEditor } from '@/components/VideoClips';
 import { SaveAsTemplateDialog } from '@/components/SaveAsTemplateDialog';
 import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate } from 'lucide-react';
@@ -515,194 +516,144 @@ export default function SetPieceEditor() {
     }
   };
 
-  const handleExportPDF = async () => {
+  const handleExportPDF = async (mode: 'full' | 'roles') => {
     if (!setPiece || exportingPDF) return;
+    if (setPiece.assignments?.length && !players) {
+      toast({ title: 'Spielerliste noch nicht verfügbar', description: 'Bitte versuche es erneut.', variant: 'destructive' });
+      return;
+    }
     setExportingPDF(true);
     try {
-    const [jsPDFMod, { renderSetPieceSteps }] = await Promise.all([
-      import('jspdf'),
-      import('@/utils/offscreenPitchRenderer'),
-    ]);
-    const jsPDF = jsPDFMod.default;
+      const [{ default: jsPDF }, { drawRoleAssignments }] = await Promise.all([
+        import('jspdf'),
+        import('@/utils/roleAssignmentsPdf'),
+      ]);
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      const title = setPiece.title || 'Standard';
+      const playerLabel = (id?: string | null) => {
+        const player = id ? players?.find(p => p.id === id) : undefined;
+        if (!player) return 'Offen';
+        const number = player.shirtNumber == null ? '' : `#${player.shirtNumber} `;
+        return `${number}${player.firstName} ${player.lastName}`;
+      };
+      const rows = editorRoles.map(role => {
+        const assignment = setPiece.assignments?.find(entry => entry.roleId === role.id);
+        return { role: role.name, player: playerLabel(assignment?.playerId), backup: playerLabel(assignment?.backupPlayerId) };
+      });
 
-    const stepImages = renderSetPieceSteps({
-      boardData: buildBoardDataPayload(),
-      variantId: activeVariantId,
-      roles: editorRoles.map((r: SetPieceRole) => ({
-        id: r.id,
-        name: r.name,
-        startPosition: r.startPosition,
-      })),
-      assignments: (setPiece.assignments || []).map((a: RoleAssignment) => ({
-        roleId: a.roleId,
-        playerId: a.playerId,
-      })),
-      players: (players || []).map(p => ({
-        id: p.id,
-        firstName: p.firstName,
-        lastName: p.lastName,
-        shirtNumber: p.shirtNumber,
-      })),
-      category: setPiece.category,
-    });
+      if (mode === 'full') {
+        const [{ renderSetPieceSteps }, { addPrintPhase }] = await Promise.all([
+          import('@/utils/offscreenPitchRenderer'),
+          import('@/utils/printPhase'),
+        ]);
 
-    // Landscape A4: 297mm x 210mm.
-    const pdf = new jsPDF('l', 'mm', 'a4');
-    const PW = 297;
-    const PH = 210;
-    const MARGIN = 14;
-    const FOOTER_H = 12;
+        const stepImages = renderSetPieceSteps({
+          boardData: buildBoardDataPayload(),
+          variantId: activeVariantId,
+          roles: editorRoles,
+          assignments: setPiece.assignments,
+          players,
+          category: setPiece.category,
+        });
 
-    const brandGreen: [number, number, number] = [16, 185, 129];
-    const inkDark: [number, number, number] = [30, 30, 30];
+        // Landscape A4: 297mm x 210mm.
+        const PW = 297;
+        const PH = 210;
+        const MARGIN = 14;
+        const FOOTER_H = 12;
 
-    const addPageBg = () => {
-      pdf.setFillColor(255, 255, 255);
-      pdf.rect(0, 0, PW, PH, 'F');
-    };
+        const brandGreen: [number, number, number] = [16, 185, 129];
+        const inkDark: [number, number, number] = [30, 30, 30];
 
-    // ─── HEADER BAND (first page) ──────────────────────────────────────
-    addPageBg();
+        const addPageBg = () => {
+          pdf.setFillColor(255, 255, 255);
+          pdf.rect(0, 0, PW, PH, 'F');
+        };
 
-    pdf.setFillColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-    pdf.rect(0, 0, PW, 3, 'F');
-
-    pdf.setFont('helvetica', 'normal');
-    pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-    pdf.setFontSize(10);
-    pdf.text('SETPIECE by PerformIQ', PW / 2, 16, { align: 'center' });
-
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-    pdf.setFontSize(26);
-    pdf.text(setPiece.title || 'Set Piece', PW / 2, 30, { align: 'center' });
-
-    pdf.setFont('helvetica', 'normal');
-    pdf.setFontSize(11);
-    pdf.setTextColor(120, 120, 120);
-    pdf.text(activeVariant.name, PW / 2, 38, { align: 'center', maxWidth: PW - 2 * MARGIN });
-
-    pdf.setDrawColor(220, 230, 220);
-    pdf.setLineWidth(0.3);
-    pdf.line(MARGIN, 44, PW - MARGIN, 44);
-
-    // ─── DIAGRAM PAGES (one landscape page per step) ───────────────────
-    // The first step shares the header page; subsequent steps get their own page.
-    for (let i = 0; i < stepImages.length; i++) {
-      const step = stepImages[i];
-      let topPad: number;
-
-      if (i === 0) {
-        // Below the header band on the first page.
-        topPad = 50;
-      } else {
-        pdf.addPage();
+        // ─── HEADER BAND (first page) ──────────────────────────────────────
         addPageBg();
-        topPad = 22;
+
+        pdf.setFillColor(brandGreen[0], brandGreen[1], brandGreen[2]);
+        pdf.rect(0, 0, PW, 3, 'F');
+
+        pdf.setFont('helvetica', 'normal');
+        pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
+        pdf.setFontSize(10);
+        pdf.text('SETPIECE by PerformIQ', PW / 2, 16, { align: 'center' });
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
+        pdf.setFontSize(26);
+        pdf.text(title, PW / 2, 30, { align: 'center', maxWidth: PW - 2 * MARGIN });
+
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(11);
+        pdf.setTextColor(120, 120, 120);
+        pdf.text(activeVariant.name, PW / 2, 38, { align: 'center', maxWidth: PW - 2 * MARGIN });
+
+        pdf.setDrawColor(220, 230, 220);
+        pdf.setLineWidth(0.3);
+        pdf.line(MARGIN, 44, PW - MARGIN, 44);
+
+        // ─── DIAGRAM PAGES (one landscape page per step) ───────────────────
+        // The first step shares the header page; subsequent steps get their own page.
+        for (let i = 0; i < stepImages.length; i++) {
+          const step = stepImages[i];
+          let topPad: number;
+
+          if (i === 0) {
+            // Below the header band on the first page.
+            topPad = 50;
+          } else {
+            pdf.addPage();
+            addPageBg();
+            topPad = 22;
+          }
+
+          // Step label above the diagram.
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(16);
+          pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
+          pdf.text(step.stepLabel, PW / 2, topPad, { align: 'center' });
+
+          const imgTop = topPad + 5;
+          const availW = PW - MARGIN * 2;
+          const availH = PH - imgTop - FOOTER_H - 4;
+          const aspect = step.aspect || (800 / 560);
+          let imgW = availW;
+          let imgH = imgW / aspect;
+          if (imgH > availH) {
+            imgH = availH;
+            imgW = imgH * aspect;
+          }
+          const imgX = (PW - imgW) / 2;
+          addPrintPhase(pdf, step, imgX, imgTop, imgW, imgH);
+        }
+
+        pdf.addPage();
       }
 
-      // Step label above the diagram.
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(16);
-      pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-      pdf.text(step.stepLabel, PW / 2, topPad, { align: 'center' });
-
-      const imgTop = topPad + 5;
-      const availW = PW - MARGIN * 2;
-      const availH = PH - imgTop - FOOTER_H - 4;
-      const aspect = step.aspect || (800 / 560);
-      let imgW = availW;
-      let imgH = imgW / aspect;
-      if (imgH > availH) {
-        imgH = availH;
-        imgW = imgH * aspect;
+      drawRoleAssignments(pdf, title, activeVariant.name, rows);
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const generatedStamp = new Date().toLocaleDateString('de-CH');
+      for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
+        pdf.setPage(page);
+        pdf.setDrawColor(220, 230, 220);
+        pdf.setLineWidth(0.3);
+        pdf.line(14, pageHeight - 12, pageWidth - 14, pageHeight - 12);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8);
+        pdf.setTextColor(95, 95, 95);
+        pdf.text('SETPIECE by PerformIQ', 14, pageHeight - 5);
+        pdf.text(generatedStamp, pageWidth - 14, pageHeight - 5, { align: 'right' });
       }
-      const imgX = (PW - imgW) / 2;
-      pdf.addImage(step.dataUrl, 'PNG', imgX, imgTop, imgW, imgH);
-    }
 
-    // ─── ROLES & ASSIGNMENTS PAGE ──────────────────────────────────────
-    pdf.addPage();
-    addPageBg();
-
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(20);
-    pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-    pdf.text('Roles & Assignments', PW / 2, 24, { align: 'center' });
-
-    const roles = editorRoles;
-    const tableW = 180;
-    const tableX = (PW - tableW) / 2;
-    const colRoleW = tableW * 0.62;
-    const headerH = 11;
-    const rowH = 10;
-    let ty = 36;
-
-    // Header row.
-    pdf.setFillColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-    pdf.rect(tableX, ty, tableW, headerH, 'F');
-    pdf.setFont('helvetica', 'bold');
-    pdf.setFontSize(11);
-    pdf.setTextColor(255, 255, 255);
-    pdf.text('ROLE', tableX + 4, ty + 7.5);
-    pdf.text('PLAYER', tableX + colRoleW + 4, ty + 7.5);
-    ty += headerH;
-
-    pdf.setFontSize(11);
-    roles.forEach((role: SetPieceRole, ri: number) => {
-      const assignment = setPiece.assignments?.find((a: RoleAssignment) => a.roleId === role.id);
-      const player = assignment ? players?.find(p => p.id === assignment.playerId) : null;
-      const playerLabel = player ? `#${player.shirtNumber ?? '?'}` : 'Unassigned';
-
-      if (ri % 2 === 0) {
-        pdf.setFillColor(248, 250, 248);
-        pdf.rect(tableX, ty, tableW, rowH, 'F');
-      }
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-      pdf.text(role.name, tableX + 4, ty + 6.5);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(player ? brandGreen[0] : 150, player ? brandGreen[1] : 150, player ? brandGreen[2] : 150);
-      pdf.text(playerLabel, tableX + colRoleW + 4, ty + 6.5);
-      ty += rowH;
-    });
-
-    if (roles.length === 0) {
-      pdf.setFont('helvetica', 'normal');
-      pdf.setTextColor(150, 150, 150);
-      pdf.text('No roles defined.', tableX + 4, ty + 6.5);
-      ty += rowH;
-    }
-
-    // Table border + column divider.
-    pdf.setDrawColor(220, 230, 220);
-    pdf.setLineWidth(0.3);
-    const tableBodyTop = 36 + headerH;
-    const tableBottom = ty;
-    pdf.rect(tableX, 36, tableW, tableBottom - 36);
-    pdf.line(tableX + colRoleW, tableBodyTop, tableX + colRoleW, tableBottom);
-
-    // ─── FOOTERS (every page) ──────────────────────────────────────────
-    const generatedStamp = new Date().toLocaleDateString();
-    const totalPages = pdf.getNumberOfPages();
-    for (let p = 1; p <= totalPages; p++) {
-      pdf.setPage(p);
-      pdf.setDrawColor(220, 230, 220);
-      pdf.setLineWidth(0.3);
-      pdf.line(MARGIN, PH - FOOTER_H, PW - MARGIN, PH - FOOTER_H);
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(8);
-      pdf.setTextColor(140, 140, 140);
-      pdf.text('SETPIECE by PerformIQ', MARGIN, PH - 5);
-      pdf.text(generatedStamp, PW - MARGIN, PH - 5, { align: 'right' });
-    }
-
-    pdf.save(`${setPiece.title || 'setpiece'}.pdf`);
-      toast({ title: 'PDF generated', description: 'Your set-piece PDF has been downloaded.' });
+      pdf.save(mode === 'roles' ? `${title} – Rollenvergabe.pdf` : `${title}.pdf`);
+      toast({ title: 'PDF heruntergeladen' });
     } catch (err) {
       console.error('PDF export error:', err);
-      const msg = (err as { message?: string })?.message ?? 'Could not generate the PDF. Please try again.';
-      toast({ title: 'PDF export failed', description: msg, variant: 'destructive' });
+      toast({ title: 'PDF konnte nicht erstellt werden', description: 'Bitte versuche es erneut.', variant: 'destructive' });
     } finally {
       setExportingPDF(false);
     }
@@ -956,10 +907,18 @@ export default function SetPieceEditor() {
 
               <StatusBadge status={setPiece.status} />
 
-              <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportPDF} disabled={exportingPDF}>
-                {exportingPDF ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FileDown className="w-3 h-3 mr-1" />}
-                {exportingPDF ? t('Exporting…') : 'PDF'}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" disabled={exportingPDF}>
+                    {exportingPDF ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FileDown className="w-3 h-3 mr-1" />}
+                    {exportingPDF ? 'PDF wird erstellt …' : 'Drucken'}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void handleExportPDF('full')}>Standard · A4</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleExportPDF('roles')}>Rollenvergabe · A4</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
 
               {videoExportSupported() && (
                 <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportVideo} disabled={exportingVideo} title="Record the animation as a video and share it">
@@ -1047,12 +1006,20 @@ export default function SetPieceEditor() {
                       </button>
 
                       <button
-                        onClick={() => { handleExportPDF(); setMobileMenuOpen(false); }}
+                        onClick={() => { void handleExportPDF('full'); setMobileMenuOpen(false); }}
                         disabled={exportingPDF}
                         className="w-full text-left px-3 py-2.5 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
                       >
                         {exportingPDF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
-                        {exportingPDF ? t('Exporting…') : t('Export PDF')}
+                        {exportingPDF ? 'PDF wird erstellt …' : 'Standard drucken · A4'}
+                      </button>
+
+                      <button
+                        onClick={() => { void handleExportPDF('roles'); setMobileMenuOpen(false); }}
+                        disabled={exportingPDF}
+                        className="w-full text-left px-3 py-2.5 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+                      >
+                        <FileDown className="w-3.5 h-3.5" /> Rollenvergabe drucken · A4
                       </button>
 
                       {videoExportSupported() && (

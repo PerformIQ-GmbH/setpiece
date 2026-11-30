@@ -78,26 +78,6 @@ export function snapPosition(
   return snapped;
 }
 
-const MARKER_SNAP_THRESHOLD = 3.5;
-
-export function findNearestMarker(
-  pos: Point,
-  markers: MarkerRef[],
-): MarkerRef | null {
-  let best: MarkerRef | null = null;
-  let bestDist = MARKER_SNAP_THRESHOLD;
-
-  for (const m of markers) {
-    const d = Math.hypot(pos.x - m.position.x, pos.y - m.position.y);
-    if (d < bestDist) {
-      bestDist = d;
-      best = m;
-    }
-  }
-
-  return best;
-}
-
 export function buildMarkerRefs(
   roles: { id: string; startPosition?: { x?: number | null; y?: number | null } | null }[],
   entities: EntityMarker[],

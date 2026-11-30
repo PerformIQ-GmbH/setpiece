@@ -44,6 +44,7 @@ interface PlayerBoardViewerProps {
   activeRoleId?: string | null;
   className?: string;
   players?: Array<{ id: string; firstName: string; lastName: string; shirtNumber?: number | null }>;
+  compact?: boolean;
   /** Start view in stored 0-100 coordinates: left edge, top edge and right edge of the area to fill the width. */
   focus?: { x0: number; y0: number; x1: number };
 }
@@ -73,6 +74,7 @@ export function PlayerBoardViewer({
   activeRoleId: explicitActiveRoleId,
   className,
   players = [],
+  compact = false,
   focus,
 }: PlayerBoardViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -82,8 +84,8 @@ export function PlayerBoardViewer({
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver((entries) => {
-      const { width } = entries[0].contentRect;
-      setDims({ width, height: width * 1.25 });
+      const { width, height } = entries[0].contentRect;
+      setDims({ width, height });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -138,7 +140,7 @@ export function PlayerBoardViewer({
   // Auto-play once after layout settles (per board)
   useEffect(() => {
     if (didAutoPlay.current) return;
-    if (!hasMultipleSteps) return;
+    if (compact || !hasMultipleSteps) return;
     if (width < 50) return;
     didAutoPlay.current = true;
     const t = setTimeout(() => {
@@ -149,7 +151,7 @@ export function PlayerBoardViewer({
       setPlaying(true);
     }, 400);
     return () => clearTimeout(t);
-  }, [hasMultipleSteps, width, boardKey]);
+  }, [hasMultipleSteps, width, boardKey, compact]);
 
   // Animation loop
   useEffect(() => {
@@ -439,27 +441,82 @@ export function PlayerBoardViewer({
   const stepLabel = currentStepId ? steps[stepIndex]?.label : null;
   const showStepHeader = hasMultipleSteps && stepLabel;
 
+  const playbackControls = hasPlayback && (
+    <div className={`flex gap-2 rounded-xl border border-white/[0.06] bg-white/[0.04] p-1.5 ${compact ? 'mb-2 flex-wrap items-center' : 'mt-2 flex-col'}`}>
+      <div className={`flex items-center gap-2 ${compact ? 'min-w-40 flex-1' : ''}`}>
+        <button
+          type="button"
+          onClick={togglePlay}
+          className="min-h-11 min-w-11 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold"
+          aria-label={playing ? 'Pause' : 'Abspielen'}
+        >
+          {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
+          {compact && (playing ? 'Pause' : 'Abspielen')}
+        </button>
+        <button
+          type="button"
+          onClick={reset}
+          className="size-11 shrink-0 rounded-lg bg-white/[0.06] border border-white/[0.06] text-white/80 flex items-center justify-center"
+          aria-label="Neu starten"
+        >
+          <RotateCcw className="w-4 h-4" />
+        </button>
+        {/* Slim read-only progress bar for the current step (no scrubbing) */}
+        <div aria-hidden="true" className="flex-1 h-1 rounded-full bg-white/[0.06] overflow-hidden">
+          <div
+            className="h-full bg-primary rounded-full"
+            style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }}
+          />
+        </div>
+      </div>
+      {hasMultipleSteps && <div className="flex flex-wrap items-center gap-1.5">
+        {steps.map((s, i) => {
+          const active = i === stepIndex;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => goToStep(i)}
+              className={`min-w-11 h-11 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center transition-colors ${
+                active
+                  ? 'bg-primary text-black'
+                  : 'bg-white/[0.06] text-white/70 hover:bg-white/[0.1]'
+              }`}
+              aria-label={`Phase ${i + 1}: ${s.label}`}
+              aria-current={active ? 'step' : undefined}
+              title={s.label}
+            >
+              {i + 1}
+            </button>
+          );
+        })}
+      </div>}
+    </div>
+  );
+
   return (
     <div className={`relative w-full ${className || ''}`}>
       {/* Step header */}
       {showStepHeader && (
         <div className="flex items-center gap-2 px-3 py-2 mb-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-          <span className="text-[10px] uppercase tracking-wider text-white/50 font-semibold">
-            Schritt {stepIndex + 1} / {steps.length}
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+            Phase {stepIndex + 1}/{steps.length}
           </span>
-          <span className="text-sm font-semibold text-white truncate">{stepLabel}</span>
+          <span className="min-w-0 break-words text-sm font-semibold text-white">{stepLabel}</span>
         </div>
       )}
+
+      {compact && playbackControls}
 
       {/* Pitch container */}
       <div
         ref={containerRef}
-        className="relative w-full aspect-[4/5] overflow-hidden rounded-xl select-none"
+        className={`relative w-full ${compact && halfPitch ? 'aspect-[10/9]' : 'aspect-[4/5]'} overflow-hidden rounded-xl select-none`}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
-        style={{ touchAction: 'none' }}
+        style={{ touchAction: compact && zoom <= 1 ? 'pan-y' : 'none' }}
       >
         <Stage
           ref={stageRef}
@@ -500,12 +557,12 @@ export function PlayerBoardViewer({
                 const px = toPixel(p);
                 return [px.x, px.y];
               });
-              const traced = selfArrowTracedPoints || [];
-              const tracedFlat = traced.flatMap((p) => {
+              const showFullPath = compact && progress === 0;
+              const tracedFlat = showFullPath ? fullFlat : (selfArrowTracedPoints ?? []).flatMap((p) => {
                 const px = toPixel(p);
                 return [px.x, px.y];
               });
-              const tracedHasArrow = progress >= 0.999;
+              const tracedHasArrow = showFullPath || progress >= 0.999;
               return (
                 <Group listening={false}>
                   {/* Ghost full path so player sees their whole route */}
@@ -689,7 +746,7 @@ export function PlayerBoardViewer({
             <button
               type="button"
               onClick={focusOnRole}
-              className="w-9 h-9 rounded-lg bg-[var(--accent,#22d3ee)]/20 backdrop-blur-sm border border-[#22d3ee]/40 flex items-center justify-center text-[#22d3ee] active:bg-[#22d3ee]/30"
+              className="size-11 rounded-lg bg-black/65 border border-cyan-300/40 flex items-center justify-center text-cyan-300 active:bg-black/80"
               aria-label="Auf meine Rolle zentrieren"
               title="Meine Markierung und meinen Laufweg zeigen"
             >
@@ -699,7 +756,7 @@ export function PlayerBoardViewer({
           <button
             type="button"
             onClick={() => setZoomAround(zoom + 0.5)}
-            className="w-9 h-9 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/85 active:bg-white/10"
+            className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
             aria-label="Hineinzoomen"
           >
             <ZoomIn className="w-4 h-4" />
@@ -707,7 +764,7 @@ export function PlayerBoardViewer({
           <button
             type="button"
             onClick={() => setZoomAround(zoom - 0.5)}
-            className="w-9 h-9 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/85 active:bg-white/10"
+            className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
             aria-label="Herauszoomen"
           >
             <ZoomOut className="w-4 h-4" />
@@ -716,7 +773,7 @@ export function PlayerBoardViewer({
             <button
               type="button"
               onClick={() => { setZoom(homeView.zoom); setPan(homeView.pan); }}
-              className="w-9 h-9 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 flex items-center justify-center text-white/85 active:bg-white/10"
+              className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
               aria-label="Zoom zurücksetzen"
             >
               <RotateCcw className="w-4 h-4" />
@@ -725,57 +782,7 @@ export function PlayerBoardViewer({
         </div>
       </div>
 
-      {/* Playback controls */}
-      {hasPlayback && (
-        <div className="mt-2 flex flex-col gap-2 px-2 py-2 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={togglePlay}
-              className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 text-primary flex items-center justify-center active:scale-95 transition-transform"
-              aria-label={playing ? 'Pause' : 'Abspielen'}
-            >
-              {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={reset}
-              className="w-10 h-10 rounded-xl bg-white/[0.06] border border-white/[0.06] text-white/80 flex items-center justify-center active:scale-95 transition-transform"
-              aria-label="Neu starten"
-            >
-              <RotateCcw className="w-4 h-4" />
-            </button>
-            {/* Slim read-only progress bar for the current step (no scrubbing) */}
-            <div className="flex-1 h-1 rounded-full bg-white/[0.06] overflow-hidden">
-              <div
-                className="h-full bg-primary rounded-full"
-                style={{ width: `${Math.max(0, Math.min(1, progress)) * 100}%` }}
-              />
-            </div>
-          </div>
-          {hasMultipleSteps && <div className="flex items-center gap-1.5 overflow-x-auto">
-            {steps.map((s, i) => {
-              const active = i === stepIndex;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => goToStep(i)}
-                  className={`min-w-8 h-9 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center transition-colors ${
-                    active
-                      ? 'bg-primary text-black'
-                      : 'bg-white/[0.06] text-white/70 hover:bg-white/[0.1]'
-                  }`}
-                  aria-label={`Schritt ${i + 1}: ${s.label}`}
-                  title={s.label}
-                >
-                  {i + 1}
-                </button>
-              );
-            })}
-          </div>}
-        </div>
-      )}
+      {!compact && playbackControls}
     </div>
   );
 }

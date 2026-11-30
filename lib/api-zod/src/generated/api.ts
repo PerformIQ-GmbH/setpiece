@@ -490,6 +490,7 @@ export const GetJoinInfoParams = zod.object({
 
 export const GetJoinInfoResponse = zod.object({
   teamName: zod.string(),
+  alreadyJoined: zod.boolean(),
   clubName: zod.string().nullish(),
   logoUrl: zod.string().nullish(),
 });
@@ -540,6 +541,10 @@ export const JoinTeamBody = zod.object({
     )
     .min(1)
     .max(joinTeamBodyTagsMax),
+});
+
+export const JoinTeamResponse = zod.object({
+  alreadyJoined: zod.boolean(),
 });
 
 /**

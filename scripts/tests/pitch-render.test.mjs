@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import * as geometry from '../../artifacts/setpiece/src/utils/pitchGeometry.ts';
 import * as interaction from '../../artifacts/setpiece/src/components/editor/editorInteraction.ts';
 import * as boardVariants from '../../artifacts/setpiece/src/components/editor/boardVariants.ts';
+import * as pathUtils from '../../artifacts/setpiece/src/components/editor/pathUtils.ts';
 
 const ts = createRequire(import.meta.url)('typescript');
 function load(relative, mocks, globals = {}) {
@@ -31,16 +32,29 @@ test('PDF renderer keeps player and annotation positions on the same metric fiel
         konva: Konva, './pitchGeometry': geometry,
         '../components/editor/boardVariants': boardVariants,
         '../components/editor/editorInteraction': interaction,
+        '../components/editor/pathUtils': pathUtils,
       }, { document: { createElement: () => ({ style: {} }), body: { appendChild() {}, removeChild() {} } } });
       const orientation = category === 'throw_in' ? 'full' : 'half';
       const expected = geometry.buildPitchGeometry({ width, height, pad: 36, orientation });
       const position = { x: 50, y: 11 / (orientation === 'full' ? 105 : 52.5) * 100 };
-      const boardData = { annotations: [{ id: 'zone', type: 'zone_circle', points: [position], radius: 5, color: '#ffffff', stepId: 'one' }], entities: [], steps: [{ id: 'one', label: 'Test' }], stepPositions: {} };
+      const boardData = { annotations: [
+        { id: 'zone', type: 'zone_circle', points: [position], radius: 5, color: '#ffffff', stepId: 'one' },
+        { id: 'curve', type: 'curved_run', points: [{ x: 20, y: 25 }, { x: 35, y: 30 }, position], snappedEndRef: 'role', color: '#37d89a', stepId: 'one' },
+      ], entities: [], steps: [{ id: 'one', label: 'Test' }], stepPositions: {} };
       const before = JSON.stringify(boardData);
       const result = renderSetPieceSteps({ width, height, category, boardData, roles: [{ id: 'role', name: 'Test', startPosition: position }] });
       assert.equal(result.length, 1);
       const marker = nodes.find(n => n.kind === 'Group' && n.attrs.x != null);
       near(marker.attrs.x, expected.penaltySpots[0].x); near(marker.attrs.y, expected.penaltySpots[0].y);
+      assert.ok(marker.children.find(n => n.kind === 'Circle').attrs.radius <= 17);
+      assert.ok(marker.children.find(n => n.kind === 'Text').attrs.fontSize < 19);
+      const arrow = result[0].vectors.arrows[0];
+      assert.ok(arrow.dashed && arrow.points.length > 3);
+      assert.equal(arrow.color, '#065f46');
+      near(arrow.points.at(-1).x, marker.attrs.x);
+      near(arrow.points.at(-1).y, marker.attrs.y);
+      assert.ok(arrow.endInset > marker.children.find(n => n.kind === 'Circle').attrs.radius);
+      assert.ok(!nodes.some(n => n.kind === 'Arrow'), 'no raster arrow');
       const zone = nodes.find(n => n.kind === 'Circle' && Math.abs((n.attrs.radius ?? 0) - Math.min(expected.pitchW, expected.pitchH) * .05) < 1e-6);
       assert.ok(zone); near(zone.attrs.x, marker.attrs.x); near(zone.attrs.y, marker.attrs.y);
       for (const line of nodes.filter(n => n.kind === 'Line')) {

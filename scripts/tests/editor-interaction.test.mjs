@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import * as boardVariants from '../../artifacts/setpiece/src/components/editor/boardVariants.ts';
 import * as editorTypes from '../../artifacts/setpiece/src/components/editor/types.ts';
 import * as interaction from '../../artifacts/setpiece/src/components/editor/editorInteraction.ts';
+import * as pathUtils from '../../artifacts/setpiece/src/components/editor/pathUtils.ts';
 import * as geometry from '../../artifacts/setpiece/src/utils/pitchGeometry.ts';
 
 const require = createRequire(import.meta.url);
@@ -52,24 +53,69 @@ test('disabled snap preserves free drawing coordinates and never binds nearby ma
   const points = [point(20.2, 30.1), point(40.2, 50.1)];
   const markers = [
     { id: 'role-a', type: 'role', position: point(20, 30) },
-    { id: 'ball-a', type: 'entity', position: point(40, 50) },
+    { id: 'ball-a', type: 'ball', position: point(40, 50) },
   ];
   const original = structuredClone(points);
+  const free = position => ({ position });
+  const magnet = (position, preference) => {
+    const marker = interaction.findDrawingMarker(position, markers, p => point(p.x * 4, p.y * 6), 1, preference);
+    return { marker, position: marker?.position ?? position };
+  };
   for (const isRun of [false, true]) {
-    const result = interaction.finalizeDrawingPoints(points, markers, false, isRun);
+    const result = interaction.finalizeDrawingPoints(points, free, isRun);
     assert.deepEqual(result.points, original);
     assert.equal(result.snappedStartRef, undefined);
     assert.equal(result.snappedEndRef, undefined);
     assert.equal(result.linkedRoleId, undefined);
   }
   assert.deepEqual(points, original, 'finalizing never mutates stored drawing points');
-  const snapped = interaction.finalizeDrawingPoints(points, markers, true, true);
+  const snapped = interaction.finalizeDrawingPoints(points, magnet, true);
   assert.deepEqual(snapped.points, [point(20, 30), point(40, 50)]);
   assert.equal(snapped.snappedStartRef, 'role-a');
   assert.equal(snapped.snappedEndRef, 'ball-a');
   assert.equal(snapped.linkedRoleId, 'role-a');
-  assert.equal(interaction.finalizeDrawingPoints(points, markers, true, false).linkedRoleId, undefined, 'passes do not assign a player run');
-  assert.equal(interaction.finalizeDrawingPoints([...points].reverse(), markers, true, true).linkedRoleId, undefined, 'starting on a ball does not assign its target player');
+  assert.equal(interaction.finalizeDrawingPoints(points, magnet, false).linkedRoleId, undefined, 'passes do not assign a player run');
+  assert.equal(interaction.finalizeDrawingPoints([...points].reverse(), magnet, true).linkedRoleId, undefined, 'starting on a ball does not assign its target player');
+});
+
+test('arrows catch the visible ball and player across layouts and zoom, with sensible start priority', () => {
+  const ball = { id: 'ball-a', type: 'ball', position: point(20, 30) };
+  const role = { id: 'role-a', type: 'role', position: point(20, 30) };
+  for (const [width, height, zoom] of [[840, 530, 1], [300, 450, 1], [300, 450, 3]]) {
+    const toPixel = position => point(position.x * width / 100, position.y * height / 100);
+    const nearBall = point(20 + 12 * 100 / width, 30);
+    assert.equal(interaction.findDrawingMarker(nearBall, [ball], toPixel, zoom), ball);
+    assert.equal(interaction.findDrawingMarker(point(20, 30 + 24 * 100 / height), [ball], toPixel, zoom), undefined);
+    assert.equal(interaction.findDrawingMarker(ball.position, [ball, role], toPixel, zoom, 'role'), role);
+    assert.equal(interaction.findDrawingMarker(role.position, [role, ball], toPixel, zoom, 'ball'), ball);
+  }
+});
+
+test('a dragged arrow endpoint binds to the ball in the current phase and survives save, reload and undo', () => {
+  const original = line({ type: 'pass_line', snappedStartRef: 'role-a' });
+  state().loadBoardData({ annotations: [original, line({ id: 'other', stepId: 'phase-b', snappedEndRef: 'ball-a' })],
+    entities: [{ id: 'ball-a', type: 'ball', position: point(48, 52) }],
+    steps: [{ id: 'phase-a', label: 'Start', sortOrder: 0 }, { id: 'phase-b', label: 'Ende', sortOrder: 1 }],
+  }, [{ id: 'role-a', startPosition: point(20, 30) }]);
+  const before = structuredClone(getLine());
+  const other = structuredClone(state().annotations[1]);
+  const ball = { id: 'ball-a', type: 'ball', position: point(48, 52) };
+
+  state().snapshotBoard();
+  state().updateAnnotationPoint(original.id, 1, point(47, 51), ball);
+  const bound = structuredClone(getLine());
+  assert.deepEqual(bound.points, [point(20, 30), ball.position]);
+  assert.equal(bound.snappedStartRef, 'role-a');
+  assert.equal(bound.snappedEndRef, ball.id);
+  state().undo();
+  assert.deepEqual(getLine(), before);
+  state().redo();
+  assert.deepEqual(getLine(), bound);
+
+  state().loadBoardData(state().serializeBoardData());
+  state().updateSnappedAnnotations(ball.id, point(58, 62), 'phase-a');
+  assert.deepEqual(getLine().points[1], point(58, 62));
+  assert.deepEqual(state().annotations[1], other);
 });
 
 test('editing an endpoint releases only that binding and undo restores it with its geometry', () => {
@@ -302,6 +348,7 @@ function capturePitchRenderer() {
     konva: Konva, './pitchGeometry': geometry,
     '../components/editor/boardVariants': boardVariants,
     '../components/editor/editorInteraction': interaction,
+    '../components/editor/pathUtils': pathUtils,
   }, { document: { createElement: () => ({ style: {} }), body: { appendChild() {}, removeChild() {} } } });
   return { renderSetPieceSteps, stages };
 }
@@ -350,7 +397,7 @@ test('PDF uses the default variant unless requested, then draws each entity and 
   assert.deepEqual(renderSetPieceSteps({ ...options, variantId: b.id }).map(image => image.stepLabel), ['B1', 'B2']);
   const g = geometry.buildPitchGeometry({ width: 700, height: 900, pad: 36, orientation: 'half' });
   const markers = stage => stage.children[1].children
-    .filter(node => (node.kind === 'Group' && node.attrs.x != null) || (node.kind === 'Circle' && node.attrs.radius === 13))
+    .filter(node => (node.kind === 'Group' && node.attrs.x != null) || (node.kind === 'Circle' && node.attrs.fill === '#ffffff'))
     .map(({ attrs: { x, y } }) => ({ x, y }));
   const initial = [...entities.map(entity => entity.position), roles[0].startPosition];
   for (const stage of stages.slice(0, 3)) assert.deepEqual(markers(stage), initial.map(g.percentToPixel));

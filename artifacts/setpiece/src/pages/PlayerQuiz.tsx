@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useRoute } from 'wouter';
-import { useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
+import { getGetPlayerSpecificViewQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, CheckCircle2, XCircle, ChevronRight, ArrowLeft, Trophy, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -11,6 +12,7 @@ import { buildPitchGeometry, pitchOrientationForCategory } from '@/utils/pitchGe
 
 export default function PlayerQuiz() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const [, params] = useRoute('/p/:shareToken/quiz');
   const shareToken = params?.shareToken || '';
 
@@ -37,7 +39,7 @@ export default function PlayerQuiz() {
         <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
           <Loader2 className="w-6 h-6 text-primary animate-spin" />
         </div>
-        <p className="text-sm text-muted-foreground">Loading quiz...</p>
+        <p className="text-sm text-muted-foreground">Quiz wird geladen …</p>
       </div>
     );
   }
@@ -48,11 +50,11 @@ export default function PlayerQuiz() {
         <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
           <XCircle className="w-10 h-10 text-destructive" />
         </div>
-        <h1 className="text-2xl font-display font-bold mb-3">Quiz Unavailable</h1>
-        <p className="text-muted-foreground mb-8 text-sm max-w-xs">No quiz questions are available for this set piece.</p>
-        <Link href={`/p/${shareToken}`}>
-          <Button variant="outline"><ArrowLeft className="w-4 h-4 mr-2" /> Back to Set Pieces</Button>
-        </Link>
+        <h1 className="text-2xl font-display font-bold mb-3">Quiz nicht verfügbar</h1>
+        <p className="text-muted-foreground mb-8 text-sm max-w-xs">Öffne die Aufgabe erneut. Falls das Quiz weiter fehlt, melde dich bei deinem Trainer.</p>
+        <Button asChild variant="outline">
+          <Link href={`/p/${shareToken}`}><ArrowLeft aria-hidden="true" /> Zurück zu den Aufgaben</Link>
+        </Button>
       </div>
     );
   }
@@ -61,7 +63,7 @@ export default function PlayerQuiz() {
     return <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center gap-4">
       <h1 className="text-xl font-bold">Aufgabe wurde geändert</h1>
       <p>Bitte öffne die aktuelle Aufgabe erneut, bevor du das Quiz startest.</p>
-      <Link href={`/p/${shareToken}`}><Button variant="outline">Zurück zu den Aufgaben</Button></Link>
+      <Button asChild variant="outline"><Link href={`/p/${shareToken}`}>Zurück zu den Aufgaben</Link></Button>
     </div>;
   }
 
@@ -111,6 +113,7 @@ export default function PlayerQuiz() {
           answers: formattedAnswers,
         },
       });
+      await queryClient.invalidateQueries({ queryKey: getGetPlayerSpecificViewQueryKey(shareToken, playerId) });
       setResult(res);
     } catch (e) {
       console.error(e);
@@ -153,36 +156,34 @@ export default function PlayerQuiz() {
             transition={{ delay: 0.2 }}
           >
             <h1 className="text-3xl font-display font-bold mb-3">
-              {isPassed ? 'Quiz Passed!' : 'Not Quite...'}
+              {isPassed ? 'Quiz bestanden' : 'Quiz noch nicht bestanden'}
             </h1>
 
             <div className="flex items-center justify-center gap-6 mb-4">
               <div className="text-center">
                 <p className="text-4xl font-display font-bold text-primary">{result.score}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Score</p>
+                <p className="text-xs text-muted-foreground mt-1">Ergebnis</p>
               </div>
               <div className="w-px h-10 bg-white/10" />
               <div className="text-center">
                 <p className="text-4xl font-display font-bold text-white">{correctCount}<span className="text-muted-foreground text-lg">/{result.total}</span></p>
-                <p className="text-xs text-muted-foreground mt-1">Correct</p>
+                <p className="text-xs text-muted-foreground mt-1">Richtig</p>
               </div>
             </div>
 
             <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold mb-8 ${isPassed ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-destructive/10 text-destructive border border-destructive/20'}`}>
               {isPassed ? (
-                <><CheckCircle2 className="w-4 h-4" /> Marked as quiz-ready</>
+                <><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Dein Trainer sieht das Ergebnis</>
               ) : (
-                <><RotateCcw className="w-4 h-4" /> Review and try again</>
+                <><RotateCcw className="w-4 h-4" aria-hidden="true" /> Schau dir den Ablauf nochmals an</>
               )}
             </div>
           </motion.div>
 
           <div className="w-full space-y-3">
-            <Link href={`/p/${shareToken}`} className="block">
-              <Button className="w-full py-5 rounded-2xl text-base">
-                Back to Set Pieces
-              </Button>
-            </Link>
+            <Button asChild className="w-full min-h-12 text-base">
+              <Link href={`/p/${shareToken}`}>Zurück zu den Aufgaben</Link>
+            </Button>
             {!isPassed && (
               <Button
                 variant="outline"
@@ -193,7 +194,7 @@ export default function PlayerQuiz() {
                   setAnswers({});
                 }}
               >
-                <RotateCcw className="w-4 h-4 mr-2" /> Retry Quiz
+                <RotateCcw className="w-4 h-4" aria-hidden="true" /> Quiz wiederholen
               </Button>
             )}
           </div>
@@ -208,26 +209,12 @@ export default function PlayerQuiz() {
     <div className="min-h-screen bg-[var(--surface-0)] text-white">
       <div className="max-w-md mx-auto min-h-screen bg-[var(--surface-1)] flex flex-col">
         <header className="p-4 border-b border-white/[0.06] bg-[var(--surface-2)] flex items-center gap-4 sticky top-0 z-10 backdrop-blur-xl">
-          <Link href={`/p/${shareToken}`}>
-            <button className="w-10 h-10 rounded-xl bg-white/[0.06] flex items-center justify-center transition-colors hover:bg-white/10">
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-          </Link>
+          <Button asChild variant="ghost" size="icon" className="size-11 shrink-0">
+            <Link href={`/p/${shareToken}`} aria-label="Zurück zu den Aufgaben"><ArrowLeft aria-hidden="true" /></Link>
+          </Button>
           <div className="flex-1">
-            <h2 className="font-display font-bold text-lg">Readiness Quiz</h2>
-            <p className="text-xs text-muted-foreground">Question {currentIdx + 1} of {questions.length}</p>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {questions.map((_: unknown, i: number) => (
-              <div
-                key={i}
-                className={`w-2 h-2 rounded-full transition-all duration-300 ${
-                  i < currentIdx ? 'bg-primary' :
-                  i === currentIdx ? 'bg-primary w-4' :
-                  'bg-white/10'
-                }`}
-              />
-            ))}
+            <h1 className="font-display font-bold text-lg">Quiz</h1>
+            <p className="text-xs text-muted-foreground">Frage {currentIdx + 1} von {questions.length}</p>
           </div>
         </header>
 
@@ -250,16 +237,18 @@ export default function PlayerQuiz() {
               className="flex-1 flex flex-col"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-6 self-start">
-                {currentQ.type === 'tap_zone' ? 'Tap Zone' : 'Yes / No'}
+                {currentQ.type === 'tap_zone' ? 'Position antippen' : 'Ja oder Nein'}
               </div>
 
-              <h3 className="text-xl font-display font-bold mb-8 leading-snug">{currentQ.prompt}</h3>
+              <h2 className="text-xl font-display font-bold mb-8 leading-snug">{currentQ.prompt}</h2>
 
               {currentQ.type === 'yes_no' && (
                 <div className="grid grid-cols-2 gap-4">
                   {['yes', 'no'].map(val => (
                     <button
                       key={val}
+                      type="button"
+                      aria-pressed={answers[currentQ.id] === val}
                       onClick={() => handleAnswer(val)}
                       className={`p-6 rounded-2xl border-2 text-lg font-bold capitalize transition-all active:scale-[0.97] ${
                         answers[currentQ.id] === val
@@ -267,7 +256,7 @@ export default function PlayerQuiz() {
                           : 'bg-white/[0.03] border-white/[0.08] hover:border-white/20 text-white/80'
                       }`}
                     >
-                      {val}
+                      {val === 'yes' ? 'Ja' : 'Nein'}
                     </button>
                   ))}
                 </div>
@@ -275,7 +264,7 @@ export default function PlayerQuiz() {
 
               {currentQ.type === 'tap_zone' && (
                 <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-5">
-                  <p className="text-sm text-muted-foreground mb-4">Tap the approximate area on the pitch</p>
+                  <p className="text-sm text-muted-foreground mb-4">Tippe auf den passenden Bereich im Spielfeld.</p>
                   <div className="relative aspect-[2/3] bg-emerald-900/80 rounded-xl overflow-hidden border border-white/15">
                     <svg
                       viewBox={`0 0 ${SVG_PITCH_WIDTH} ${SVG_PITCH_HEIGHT}`}
@@ -324,11 +313,11 @@ export default function PlayerQuiz() {
             className="w-full py-5 text-base rounded-2xl premium-glow"
           >
             {submitQuiz.isPending ? (
-              <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Submitting...</>
+              <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Wird gespeichert …</>
             ) : isLast ? (
-              'Submit Quiz'
+              'Antworten abschicken'
             ) : (
-              <>Next Question <ChevronRight className="w-5 h-5 ml-1" /></>
+              <>Nächste Frage <ChevronRight aria-hidden="true" /></>
             )}
           </Button>
         </div>

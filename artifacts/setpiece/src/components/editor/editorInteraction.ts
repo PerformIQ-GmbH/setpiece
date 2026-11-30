@@ -1,41 +1,44 @@
 import type { Annotation, EntityMarker, Point, RolePositionSource, StepPositions } from './types';
 
-interface DrawingMarker {
+export interface DrawingMarker {
   id: string;
-  type: 'role' | 'entity';
+  type: 'role' | EntityMarker['type'];
   position: Point;
 }
 
-/** Snap is an explicit editing preference, including when a line is completed. */
-export function finalizeDrawingPoints(points: Point[], markers: DrawingMarker[], snapEnabled: boolean, isRun: boolean) {
-  const result: {
-    points: Point[];
-    snappedStartRef?: string;
-    snappedEndRef?: string;
-    linkedRoleId?: string;
-  } = { points: points.map(point => ({ ...point })) };
-  if (!snapEnabled || points.length < 2) return result;
-  const nearest = (point: Point) => {
-    let found: DrawingMarker | undefined;
-    let distance = 3.5;
-    for (const marker of markers) {
-      const next = Math.hypot(point.x - marker.position.x, point.y - marker.position.y);
-      if (next < distance) { found = marker; distance = next; }
+export type DrawingPreference = 'role' | 'ball';
+export type DrawingPointResolver = (point: Point, preference?: DrawingPreference) => { position: Point; marker?: DrawingMarker };
+
+export function findDrawingMarker(point: Point, markers: DrawingMarker[], toPixel: (point: Point) => Point,
+  zoom: number, preference?: DrawingPreference): DrawingMarker | undefined {
+  const pixel = toPixel(point);
+  let nearest: DrawingMarker | undefined;
+  let distance = Infinity;
+  for (const marker of markers) {
+    const target = toPixel(marker.position);
+    const next = Math.hypot(pixel.x - target.x, pixel.y - target.y) * zoom;
+    // Keep a touch-friendly margin around the visible marker, also at higher zoom.
+    const radius = marker.type === 'ball' ? 10 : marker.type === 'goalkeeper' ? 18 : 16;
+    if (next > radius * zoom + 8) continue;
+    if (next < distance || (next === distance && marker.type === preference && nearest?.type !== preference)) {
+      nearest = marker;
+      distance = next;
     }
-    return found;
+  }
+  return nearest;
+}
+
+/** The drawing preview and the saved arrow use the same marker choice. */
+export function finalizeDrawingPoints(points: Point[], resolvePoint: DrawingPointResolver, isRun: boolean) {
+  const resolved = points.map((point, index) => resolvePoint(point, index === 0 ? isRun ? 'role' : 'ball' : undefined));
+  const start = resolved[0]?.marker;
+  const end = resolved.length > 1 ? resolved.at(-1)?.marker : undefined;
+  return {
+    points: resolved.map(({ position }) => ({ ...position })),
+    snappedStartRef: start?.id,
+    snappedEndRef: end?.id,
+    linkedRoleId: isRun && start?.type === 'role' ? start.id : undefined,
   };
-  const start = nearest(points[0]);
-  const end = nearest(points[points.length - 1]);
-  if (start) {
-    result.points[0] = { ...start.position };
-    result.snappedStartRef = start.id;
-    if (isRun && start.type === 'role') result.linkedRoleId = start.id;
-  }
-  if (end) {
-    result.points[result.points.length - 1] = { ...end.position };
-    result.snappedEndRef = end.id;
-  }
-  return result;
 }
 
 /** A free sketch never assigns a movement to a player by array order. */
@@ -81,11 +84,12 @@ export function moveAnnotationGeometry(annotation: Annotation, dx: number, dy: n
     points: annotation.points.map(point => ({ x: point.x + x, y: point.y + y })) };
 }
 
-export function updateAnnotationEndpoint(annotation: Annotation, index: number, position: Point): Annotation {
+export function updateAnnotationEndpoint(annotation: Annotation, index: number, position: Point, marker?: DrawingMarker): Annotation {
   if (index < 0 || index >= annotation.points.length) return annotation;
   const points = [...annotation.points];
-  points[index] = { x: Math.max(0, Math.min(100, position.x)), y: Math.max(0, Math.min(100, position.y)) };
+  points[index] = marker ? { ...marker.position } :
+    { x: Math.max(0, Math.min(100, position.x)), y: Math.max(0, Math.min(100, position.y)) };
   return { ...annotation, points,
-    snappedStartRef: index === 0 ? undefined : annotation.snappedStartRef,
-    snappedEndRef: index === points.length - 1 ? undefined : annotation.snappedEndRef };
+    snappedStartRef: index === 0 ? marker?.id : annotation.snappedStartRef,
+    snappedEndRef: index === points.length - 1 ? marker?.id : annotation.snappedEndRef };
 }
