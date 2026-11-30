@@ -47,6 +47,7 @@ import type {
   HealthStatus,
   JoinTeamBody,
   JoinTeamInfo,
+  JoinTeamResult,
   ListAuditEventsParams,
   ListPlayersParams,
   ListSetPiecesParams,
@@ -2180,8 +2181,8 @@ export const joinTeam = async (
   token: string,
   joinTeamBody: JoinTeamBody,
   options?: RequestInit,
-): Promise<Player> => {
-  return customFetch<Player>(getJoinTeamUrl(token), {
+): Promise<JoinTeamResult> => {
+  return customFetch<JoinTeamResult>(getJoinTeamUrl(token), {
     ...options,
     method: "POST",
     headers: { "Content-Type": "application/json", ...options?.headers },

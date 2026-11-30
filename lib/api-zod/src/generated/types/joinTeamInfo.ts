@@ -8,6 +8,7 @@
 
 export interface JoinTeamInfo {
   teamName: string;
+  alreadyJoined: boolean;
   /** @nullable */
   clubName?: string | null;
   /** @nullable */

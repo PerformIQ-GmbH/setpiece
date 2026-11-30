@@ -2,6 +2,7 @@ export * from "./auth";
 export * from "./teams";
 export * from "./memberships";
 export * from "./players";
+export * from "./playerJoinKeys";
 export * from "./setPieceTemplates";
 export * from "./setPieces";
 export * from "./setPieceCollections";

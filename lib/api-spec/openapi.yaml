@@ -504,16 +504,28 @@ paths:
             schema:
               $ref: "#/components/schemas/JoinTeamBody"
       responses:
+        "200":
+          description: This browser has already joined the team
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JoinTeamResult"
         "201":
           description: Player created
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Player"
+                $ref: "#/components/schemas/JoinTeamResult"
+        "400":
+          description: Invalid profile or missing browser cookie
+        "403":
+          description: Team player limit reached
         "404":
           description: Invalid token
+        "409":
+          description: The coach must confirm registration
         "410":
-          description: Token expired or revoked
+          description: Token expired, revoked or exhausted
 
   /admin/status:
     get:
@@ -3263,14 +3275,23 @@ components:
 
     JoinTeamInfo:
       type: object
-      required: [teamName]
+      required: [teamName, alreadyJoined]
       properties:
         teamName:
           type: string
+        alreadyJoined:
+          type: boolean
         clubName:
           type: [string, 'null']
         logoUrl:
           type: [string, 'null']
+
+    JoinTeamResult:
+      type: object
+      required: [alreadyJoined]
+      properties:
+        alreadyJoined:
+          type: boolean
 
     JoinTeamBody:
       type: object

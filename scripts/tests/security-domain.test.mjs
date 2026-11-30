@@ -17,7 +17,11 @@ const schema = Object.fromEntries(Object.entries({
   usersTable: ["id", "email", "emailVerified", "passwordHash"], sessionsTable: ["sid", "sess", "expire"],
   passwordResetTokensTable: ["id", "userId", "token", "usedAt", "expiresAt"], emailVerificationTokensTable: ["id", "userId", "usedAt"],
   setPieceTemplatesTable: ["id", "slug"],
-  playersTable: ["id", "teamId"], setPiecesTable: ["id", "teamId", "status"],
+  playersTable: ["id", "teamId", "firstName", "lastName"],
+  playerJoinKeysTable: ["playerId", "keyHash"],
+  teamInvitesTable: ["id", "teamId", "token", "useCount", "maxUses", "expiresAt", "revokedAt"],
+  teamsTable: ["id", "name", "clubName", "logoUrl", "tier"],
+  setPiecesTable: ["id", "teamId", "status"],
   membershipsTable: ["userId", "teamId", "role"], setPieceCollectionsTable: ["id", "teamId"],
   setPieceRolesTable: ["id", "setPieceId", "createdAt", "updatedAt"],
   roleAssignmentsTable: ["roleId", "playerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
@@ -26,7 +30,7 @@ const schema = Object.fromEntries(Object.entries({
 const orm = {
   eq: (a, b) => ({ op: "eq", a, b }), gt: (a, b) => ({ op: "gt", a, b }),
   isNull: (a) => ({ op: "null", a }), and: (...items) => ({ op: "and", items }),
-  inArray: (a, b) => ({ op: "in", a, b }), sql: (_strings, ...values) => ({ op: "sessionUser", values }),
+  inArray: (a, b) => ({ op: "in", a, b }), sql: (strings, ...values) => ({ op: strings[1] === " + 1" ? "increment" : "sessionUser", values }),
 };
 const value = (row, column) => column?.table ? row[column.table]?.[column.column] : column;
 function matches(row, condition) {
@@ -39,9 +43,10 @@ function matches(row, condition) {
   if (condition.op === "sessionUser") return value(row, condition.values[0])?.user?.id === condition.values[1];
   throw new Error(`Unexpected condition ${condition.op}`);
 }
+const tableName = table => table.name?.table ?? table.name;
 const project = (row, shape, table) => shape
   ? Object.fromEntries(Object.entries(shape).map(([key, column]) => [key, value(row, column)]))
-  : { ...row[table.name] };
+  : { ...row[tableName(table)] };
 
 function database(initial = {}) {
   const data = Object.fromEntries(Object.keys(schema).map((name) => [name, structuredClone(initial[name] ?? [])]));
@@ -49,21 +54,21 @@ function database(initial = {}) {
   const db = { data, calls: [], failDelete: false,
     select(shape) {
       return { from(table) {
-        let rows = data[table.name].map((record) => ({ [table.name]: record }));
+        let rows = data[tableName(table)].map((record) => ({ [tableName(table)]: record }));
         const query = {
           // `await db.select().from(table)` without where, as drizzle allows.
           then: (resolve, reject) => query.where(undefined).then(resolve, reject),
           innerJoin(join, condition) {
-            rows = rows.flatMap((row) => data[join.name].map((record) => ({ ...row, [join.name]: record }))).filter((row) => matches(row, condition));
+            rows = rows.flatMap((row) => data[tableName(join)].map((record) => ({ ...row, [tableName(join)]: record }))).filter((row) => matches(row, condition));
             return query;
           },
           where(condition) {
             const run = async () => {
-              db.calls.push({ action: "select", table: table.name });
+              db.calls.push({ action: "select", table: tableName(table) });
               return rows.filter((row) => matches(row, condition)).map((row) => project(row, shape, table));
             };
             return { then: (...args) => run().then(...args), for: async (mode) => {
-              db.calls.push({ action: "lock", table: table.name, mode });
+              db.calls.push({ action: "lock", table: tableName(table), mode });
               return run();
             } };
           },
@@ -75,25 +80,29 @@ function database(initial = {}) {
       let result;
       const run = () => {
         if (result) return result;
-        db.calls.push({ action: "update", table: table.name });
-        result = data[table.name].filter((record) => matches({ [table.name]: record }, condition));
-        result.forEach((record) => Object.assign(record, patch));
+        db.calls.push({ action: "update", table: tableName(table) });
+        result = data[tableName(table)].filter((record) => matches({ [tableName(table)]: record }, condition));
+        result.forEach((record) => {
+          for (const [key, val] of Object.entries(patch)) {
+            record[key] = val?.op === "increment" ? record[key] + 1 : val;
+          }
+        });
         return result;
       };
-      return { returning: async (shape) => run().map((record) => project({ [table.name]: record }, shape, table)), then: (resolve, reject) => Promise.resolve().then(run).then(resolve, reject) };
+      return { returning: async (shape) => run().map((record) => project({ [tableName(table)]: record }, shape, table)), then: (resolve, reject) => Promise.resolve().then(run).then(resolve, reject) };
     } }; } }; },
     insert(table) { return { values(record) {
       let result;
       const run = (conflict) => {
         if (result) return result;
-        db.calls.push({ action: "insert", table: table.name });
+        db.calls.push({ action: "insert", table: tableName(table) });
         const columns = conflict && (Array.isArray(conflict.target) ? conflict.target : [conflict.target]);
-        const existing = columns && data[table.name].find((candidate) => columns.every((column) => candidate[column.column] === record[column.column]));
+        const existing = columns && data[tableName(table)].find((candidate) => columns.every((column) => candidate[column.column] === record[column.column]));
         if (existing) {
           if (conflict.nothing) result = [];
           else { Object.assign(existing, conflict.set); result = [existing]; }
         }
-        else { result = [{ id: `test-${data[table.name].length}`, ...record }]; data[table.name].push(...result); }
+        else { result = [{ id: `test-${data[tableName(table)].length}`, ...record }]; data[tableName(table)].push(...result); }
         return result;
       };
       return { returning: async () => run(), onConflictDoUpdate: async (conflict) => run(conflict),
@@ -102,8 +111,8 @@ function database(initial = {}) {
     } }; },
     delete(table) { return { async where(condition) {
       if (db.failDelete) throw new Error("synthetic delete failure");
-      db.calls.push({ action: "delete", table: table.name });
-      data[table.name] = data[table.name].filter((record) => !matches({ [table.name]: record }, condition));
+      db.calls.push({ action: "delete", table: tableName(table) });
+      data[tableName(table)] = data[tableName(table)].filter((record) => !matches({ [tableName(table)]: record }, condition));
     } }; },
     async transaction(callback) {
       const previous = transactionTail;
@@ -820,25 +829,112 @@ test("matchday removal requires same-team membership and retains activation in o
   }
 });
 
-test("join via QR/link requires the complete standard profile and only catalog roles before touching the database", async () => {
-  const db = database(), h = harness();
+const syntheticJoinProfile = {
+  firstName: "Fiktiv", lastName: "Spieler", dominantFoot: "left", height: 181,
+  headingStrength: 6, speed: 8, tags: ["runner"],
+};
+
+function joinFixture(players = []) {
+  const db = database({ playersTable: players,
+    teamInvitesTable: [
+      { id: "join-a", teamId: "team", token: "synthetic", maxUses: 1, useCount: 0 },
+      { id: "join-b", teamId: "team", token: "another-link", maxUses: null, useCount: 0 },
+      { id: "join-c", teamId: "other", token: "different-team", maxUses: null, useCount: 0 },
+    ],
+    teamsTable: [{ id: "team", name: "FC Beispiel", tier: "team" }, { id: "other", name: "FC Zweites Beispiel", tier: "team" }],
+  });
+  const h = harness();
   load("artifacts/api-server/src/routes/invites.ts", {
-    express: h.express, "@workspace/db": { db, ...schema, teamInvitesTable: { name: "teamInvitesTable" }, teamsTable: { name: "teamsTable" } },
+    express: h.express, "@workspace/db": { db, ...schema },
     "drizzle-orm": { ...orm, or: (...items) => ({ op: "or", items }) }, crypto, "zod/v4": require("zod/v4"),
     "../lib/authorization": { async requireCoachAccess() { return "team"; }, parseParam: value => value },
-    "../lib/entitlements": {}, "../lib/pilot": {}, "../lib/teamAccess": {},
+    "../lib/entitlements": { getTierLimits: () => ({ maxPlayers: 25 }) },
+    "../lib/teamAccess": { teamAccess: async (_teamId, tier) => ({ effectiveTier: tier }) },
     "../lib/roleSuitability": load("artifacts/api-server/src/lib/roleSuitability.ts", {}),
-  });
-  const complete = { firstName: "Fiktiv", lastName: "Spieler", dominantFoot: "left", height: 181, headingStrength: 6, speed: 8, tags: ["runner"] };
+  }, Date, { process: { env: { NODE_ENV: "production" } } });
+  return {
+    db,
+    call: (method, { token = "synthetic", cookie, body = syntheticJoinProfile } = {}) =>
+      invoke(h.routes, `${method} /join/:token`, request(body, {
+        params: { token }, cookies: { setpiece_join: cookie },
+      })),
+  };
+}
+
+test("join via QR/link requires the complete standard profile and only catalog roles before touching the database", async () => {
+  const fixture = joinFixture();
   for (const body of [
     { firstName: "Fiktiv", lastName: "Spieler", dominantFoot: "right" },
-    { ...complete, tags: [] },
-    { ...complete, tags: ["captain"] },
-    { ...complete, tags: ["self_reported"] },
-    { ...complete, height: 260 },
+    { ...syntheticJoinProfile, firstName: "   " },
+    { ...syntheticJoinProfile, tags: [] },
+    { ...syntheticJoinProfile, tags: ["captain"] },
+    { ...syntheticJoinProfile, tags: ["self_reported"] },
+    { ...syntheticJoinProfile, height: 260 },
   ]) {
-    const res = await invoke(h.routes, "POST /join/:token", request(body, { params: { token: "synthetic" } }));
+    const res = await fixture.call("POST", { body });
     assert.equal(res.statusCode, 400, JSON.stringify(body));
   }
-  assert.deepEqual(db.calls, []);
+  assert.deepEqual(fixture.db.calls, []);
+});
+
+test("returning invite browser and concurrent retry reuse one player across links without consuming another use", async () => {
+  const { db, call } = joinFixture();
+  const info = await call("GET");
+  assert.equal(info.body.alreadyJoined, false);
+  const [name, cookie, options] = info.cookies[0];
+  assert.equal(name, "setpiece_join");
+  assert.match(cookie, /^[a-f0-9]{64}$/);
+  assert.ok(options.httpOnly && options.secure && options.maxAge > 0);
+  assert.equal(options.path, "/api/join");
+
+  const responses = await Promise.all([call("POST", { cookie }), call("POST", { cookie })]);
+  assert.deepEqual(responses.map(res => res.statusCode).sort(), [200, 201]);
+  assert.deepEqual(db.data.teamInvitesTable.map(invite => invite.useCount), [1, 0, 0]);
+  assert.equal(db.data.playersTable.length, 1);
+  assert.equal(db.data.playerJoinKeysTable.length, 1);
+  assert.notEqual(db.data.playerJoinKeysTable[0].keyHash, cookie);
+  assert.equal(db.data.playerJoinKeysTable[0].playerId, db.data.playersTable[0].id);
+
+  for (const token of ["synthetic", "another-link"]) {
+    const reopened = await call("GET", { token, cookie });
+    assert.equal(reopened.body.alreadyJoined, true);
+    assert.deepEqual(Object.keys(reopened.body).sort(), ["alreadyJoined", "clubName", "logoUrl", "teamName"]);
+    assert.deepEqual(reopened.cookies, []);
+  }
+  assert.equal((await call("GET", { token: "different-team", cookie })).body.alreadyJoined, false);
+  assert.equal((await call("GET")).statusCode, 410);
+
+  db.data.teamInvitesTable[0].revokedAt = new Date();
+  assert.equal((await call("GET", { cookie })).statusCode, 410);
+  assert.equal((await call("POST", { cookie })).statusCode, 410);
+});
+
+test("same-name legacy profile or another browser cannot be claimed or written from an invite", async () => {
+  const { db, call } = joinFixture([{
+    id: "legacy", teamId: "team", firstName: "  José   Fiktiv ", lastName: "SPIELER", notes: "private test fixture",
+  }]);
+  assert.equal((await call("POST")).statusCode, 400);
+  const info = await call("GET");
+  assert.equal(info.body.alreadyJoined, false);
+  const [, cookie] = info.cookies[0];
+  const blocked = await call("POST", { cookie, body: { ...syntheticJoinProfile, firstName: "Jose\u0301 FIKTIV" } });
+  assert.equal(blocked.statusCode, 409);
+  assert.deepEqual(Object.keys(blocked.body), ["error"]);
+  assert.equal(db.data.playersTable.length, 1);
+  assert.equal(db.data.playersTable[0].notes, "private test fixture");
+  assert.equal(db.data.teamInvitesTable[0].useCount, 0);
+  assert.equal((await call("POST", { cookie, token: "different-team", body: { ...syntheticJoinProfile, firstName: "José Fiktiv" } })).statusCode, 201);
+});
+
+test("concurrent registrations from different browsers with the same name cannot both create a player", async () => {
+  const { db, call } = joinFixture();
+  const first = await call("GET");
+  const second = await call("GET", { token: "another-link" });
+  const responses = await Promise.all([
+    call("POST", { cookie: first.cookies[0][1] }),
+    call("POST", { cookie: second.cookies[0][1], token: "another-link" }),
+  ]);
+  assert.deepEqual(responses.map(res => res.statusCode).sort(), [201, 409]);
+  assert.equal(db.data.playersTable.length, 1);
+  assert.equal(db.data.teamInvitesTable.reduce((sum, invite) => sum + invite.useCount, 0), 1);
 });

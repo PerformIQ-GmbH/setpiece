@@ -36,7 +36,9 @@ export default function JoinTeam() {
   const [, params] = useRoute('/join/:token');
   const token = params?.token || '';
 
-  const { data: teamInfo, isLoading, error } = useGetJoinInfo(token, { query: { queryKey: getGetJoinInfoQueryKey(token), enabled: !!token, retry: false } });
+  const { data: teamInfo, isLoading, isFetching, isFetchedAfterMount, error, refetch } = useGetJoinInfo(token, {
+    query: { queryKey: getGetJoinInfoQueryKey(token), enabled: !!token, retry: false, refetchOnMount: 'always' },
+  });
   const joinTeam = useJoinTeam();
 
   const [form, setForm] = useState({
@@ -44,7 +46,7 @@ export default function JoinTeam() {
     dominantFoot: '' as Foot | '', heading: 0, speed: 0, tags: [] as ProfileTag[],
   });
   const [step, setStep] = useState<1 | 2>(1);
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<'created' | 'existing' | null>(null);
   const profileComplete = !!form.dominantFoot && !!form.height && form.heading > 0 && form.speed > 0 && form.tags.length > 0;
   const toggleTag = (tag: ProfileTag) =>
     setForm(f => ({ ...f, tags: f.tags.includes(tag) ? f.tags.filter(t => t !== tag) : [...f.tags, tag] }));
@@ -54,7 +56,7 @@ export default function JoinTeam() {
     if (step === 1) { setStep(2); return; }
     if (!profileComplete || !form.dominantFoot) return;
     try {
-      await joinTeam.mutateAsync({
+      const result = await joinTeam.mutateAsync({
         token,
         data: {
           firstName: form.firstName,
@@ -68,7 +70,7 @@ export default function JoinTeam() {
           tags: form.tags,
         },
       });
-      setSubmitted(true);
+      setSubmitted(result.alreadyJoined ? 'existing' : 'created');
     } catch {
     }
   };
@@ -77,7 +79,7 @@ export default function JoinTeam() {
   const isGone = errorStatus === 410;
   const isNotFound = errorStatus === 404;
 
-  if (isLoading) {
+  if (isLoading || (isFetching && !isFetchedAfterMount)) {
     return (
       <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center">
         <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
@@ -105,22 +107,44 @@ export default function JoinTeam() {
     );
   }
 
-  if (submitted) {
+  if (submitted || (teamInfo?.alreadyJoined && !error)) {
+    const alreadyJoined = submitted !== 'created';
     return (
       <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center p-4">
         <div className="max-w-sm w-full text-center">
           <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
           </div>
-          <h1 className="text-xl font-bold text-white mb-2">Erfolgreich beigetreten!</h1>
+          <h1 className="text-xl font-bold text-white mb-2">
+            {alreadyJoined ? 'Dein Profil ist bereits angelegt' : 'Erfolgreich beigetreten!'}
+          </h1>
           <p className="text-sm text-gray-400">
-            Du wurdest zum Kader von <span className="text-emerald-400 font-semibold">{teamInfo?.teamName}</span> hinzugefügt.
-            Dein Trainer kann dich jetzt den Standardsituationen zuweisen.
+            {alreadyJoined ? 'Du bist bereits im Kader von ' : 'Du wurdest zum Kader von '}
+            <span className="text-emerald-400 font-semibold">{teamInfo?.teamName}</span>
+            {alreadyJoined ? '. Die Links zu deinen Standards bekommst du vom Trainer.' : ' hinzugefügt. Dein Trainer kann dich jetzt den Standardsituationen zuweisen.'}
           </p>
         </div>
       </div>
     );
   }
+
+  if (error || !teamInfo) {
+    return (
+      <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center p-4">
+        <div className="max-w-sm w-full text-center">
+          <h1 className="mb-2 text-xl font-bold text-white">Einladung konnte nicht geladen werden</h1>
+          <Button type="button" onClick={() => void refetch()}>Erneut versuchen</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const joinError = joinTeam.error as { status?: number; data?: { code?: string } } | null;
+  const joinErrorMessage = joinError?.status === 409
+    ? 'Bitte lass deinen Trainer die Anmeldung prüfen. Er kann ein bestehendes Profil bestätigen oder dich bei gleichem Namen im Kader hinzufügen.'
+    : joinError?.data?.code === 'JOIN_BROWSER_REQUIRED'
+      ? 'Erlaube Cookies für diese Website und lade den Einladungslink erneut.'
+      : 'Fehler beim Beitreten. Bitte versuche es nochmal.';
 
   return (
     <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center p-4">
@@ -218,8 +242,8 @@ export default function JoinTeam() {
           </>)}
 
           {joinTeam.isError && (
-            <div className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-400">
-              Fehler beim Beitreten. Bitte versuche es nochmal.
+            <div role="alert" className="p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-sm text-red-400">
+              {joinErrorMessage}
             </div>
           )}
 

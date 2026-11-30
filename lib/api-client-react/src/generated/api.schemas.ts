@@ -1192,10 +1192,15 @@ export interface CreateInviteBody {
 
 export interface JoinTeamInfo {
   teamName: string;
+  alreadyJoined: boolean;
   /** @nullable */
   clubName?: string | null;
   /** @nullable */
   logoUrl?: string | null;
+}
+
+export interface JoinTeamResult {
+  alreadyJoined: boolean;
 }
 
 export type JoinTeamBodyDominantFoot =

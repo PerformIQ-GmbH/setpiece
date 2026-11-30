@@ -56,6 +56,7 @@ export * from "./joinTeamBody";
 export * from "./joinTeamBodyDominantFoot";
 export * from "./joinTeamBodyTagsItem";
 export * from "./joinTeamInfo";
+export * from "./joinTeamResult";
 export * from "./listAuditEventsParams";
 export * from "./listPlayersParams";
 export * from "./listSetPiecesParams";
