@@ -1,10 +1,10 @@
-import { useRef, useMemo, useCallback, useState, useEffect, useImperativeHandle, forwardRef } from 'react';
-import { Stage, Layer, Group, Line, Circle as KonvaCircle } from 'react-konva';
+import { useRef, useMemo, useCallback, useState, useEffect, useLayoutEffect, useImperativeHandle, forwardRef } from 'react';
+import { Stage, Layer, Group, Line, Arrow, Circle as KonvaCircle } from 'react-konva';
 import type Konva from 'konva';
 import { PremiumPitch } from './PremiumPitch';
 import { OffensiveCornerPitch } from './OffensiveCornerPitch';
 import { TeamPlayerMarker, OpponentMarker, GoalkeeperMarker, BallMarker } from './markers';
-import { AnnotationLayer, AnnotationHandles, DrawingPreview } from './AnnotationLayer';
+import { AnnotationLayer, AnnotationHandles } from './AnnotationLayer';
 import { useEditorStore } from './editorStore';
 import type { Point, Annotation, AnnotationType, EditorTool, EntityMarker } from './types';
 import { entityPositionAtStep, finalizeDrawingPoints, findBallPass, findDrawingMarker, findRoleRun, moveAnnotationGeometry, rolePositionAtStep, type DrawingMarker, type DrawingPointResolver, type DrawingPreference } from './editorInteraction';
@@ -19,6 +19,13 @@ export function clampViewAxis(value: number, size: number, scale: number): numbe
 }
 
 const MAX_ZOOM = 4;
+
+function SnapRing({ markerRef }: { markerRef: React.Ref<Konva.Group> }) {
+  return <Group ref={markerRef} visible={false}>
+    <KonvaCircle stroke="#042f2e" strokeWidth={5} />
+    <KonvaCircle stroke="#5eead4" strokeWidth={2.5} />
+  </Group>;
+}
 
 const TOOL_HOTKEYS: Record<string, EditorTool> = {
   v: 'select',
@@ -96,8 +103,12 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const lightPitch = pitchTheme === 'light';
   const stageRef = useRef<Konva.Stage>(null);
   const [hoveredRoleId, setHoveredRoleId] = useState<string | null>(null);
-  const [cursorPoint, setCursorPoint] = useState<Point | null>(null);
-  const [draggedEndpointTarget, setDraggedEndpointTarget] = useState<DrawingMarker | undefined>();
+  const cursorPoint = useRef<Point | null>(null);
+  const previewLine = useRef<Konva.Line>(null);
+  const startSnapRing = useRef<Konva.Group>(null);
+  const endSnapRing = useRef<Konva.Group>(null);
+  const endpointSnapRing = useRef<Konva.Group>(null);
+  const selectedSnapRings = useRef<Konva.Group>(null);
 
   useEffect(() => {
     const container = stageRef.current?.container();
@@ -271,6 +282,52 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     return { marker, position: marker?.position ?? snapPosition(point, [], snapEnabled, undefined, pitchAnchors) };
   }, [findArrowSnap, snapEnabled, pitchAnchors]);
 
+  const canPreview = isDrawingTool && !readOnly && layerVisibility.actions && !layerLocked.actions;
+  const hideSnapRings = readOnly || animation.playing || animation.progress > 0;
+  const updateSnapRing = useCallback((ring: Konva.Group | null, marker?: DrawingMarker) => {
+    if (!ring) return;
+    if (!marker) {
+      ring.hide();
+      return;
+    }
+    const radius = marker.type === 'ball' ? 15 : 22;
+    for (const child of ring.getChildren()) (child as Konva.Circle).radius(radius);
+    ring.setAttrs({ ...toPixel(marker.position), visible: true });
+  }, [toPixel]);
+
+  // Konva draws the changed overlay on its next frame, without a React render
+  // of the board for every pointer event.
+  const refreshDrawingPreview = useCallback(() => {
+    if (!canPreview) return;
+    const fixed = useEditorStore.getState().drawingPoints;
+    const input = cursorPoint.current ? [...fixed, cursorPoint.current] : fixed;
+    const preview = finalizeDrawingPoints(input, resolveDrawingPoint, isRunTool);
+    const visible = fixed.length > 0 && preview.points.length > 1;
+    previewLine.current?.setAttrs({
+      points: visible ? annotationPath(activeTool, preview.points).flatMap(point => {
+        const { x, y } = toPixel(point);
+        return [x, y];
+      }) : [],
+      visible,
+    });
+    if (hideSnapRings) return;
+    updateSnapRing(startSnapRing.current, visibleMarkerRefs.find(marker => marker.id === preview.snappedStartRef));
+    updateSnapRing(endSnapRing.current, preview.snappedEndRef !== preview.snappedStartRef
+      ? visibleMarkerRefs.find(marker => marker.id === preview.snappedEndRef) : undefined);
+  }, [canPreview, resolveDrawingPoint, isRunTool, activeTool, toPixel, hideSnapRings, visibleMarkerRefs, updateSnapRing]);
+
+  useLayoutEffect(refreshDrawingPreview, [refreshDrawingPreview, drawingPoints]);
+
+  const setDrawingCursor = useCallback((point: Point | null) => {
+    cursorPoint.current = point;
+    refreshDrawingPreview();
+  }, [refreshDrawingPreview]);
+
+  const showEndpointSnap = useCallback((marker: DrawingMarker | undefined, dragging: boolean) => {
+    selectedSnapRings.current?.visible(!dragging);
+    updateSnapRing(endpointSnapRing.current, marker);
+  }, [updateSnapRing]);
+
   // At the touchline, the visible marker extends beyond the playable rectangle.
   const toDrawingPoint = useCallback((pixel: Point): Point | null => {
     if (geometry.containsPoint(pixel)) return toPct(pixel);
@@ -355,8 +412,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
 
     addAnnotation(ann);
     clearDrawingPoints();
-    setCursorPoint(null);
-  }, [activeTool, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length, addAnnotation, clearDrawingPoints, resolveDrawingPoint]);
+    setDrawingCursor(null);
+  }, [activeTool, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length, addAnnotation, clearDrawingPoints, resolveDrawingPoint, setDrawingCursor]);
 
   const pointToScreen = useCallback((point: Point): Point | null => {
     const container = stageRef.current?.container();
@@ -421,8 +478,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const cancelDrawingGesture = useCallback(() => {
     if (drawingGestureRef.current?.dragged) clearDrawingPoints();
     drawingGestureRef.current = null;
-    setCursorPoint(null);
-  }, [clearDrawingPoints]);
+    setDrawingCursor(null);
+  }, [clearDrawingPoints, setDrawingCursor]);
 
   const handleDrawingEnd = useCallback(() => {
     pinchRef.current = null;
@@ -434,11 +491,11 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const end = position && toDrawingPoint(position);
     if (!end) {
       clearDrawingPoints();
-      setCursorPoint(null);
+      setDrawingCursor(null);
       return;
     }
     finishDrawing([gesture.start, end]);
-  }, [contentPointer, toDrawingPoint, finishDrawing, clearDrawingPoints]);
+  }, [contentPointer, toDrawingPoint, finishDrawing, clearDrawingPoints, setDrawingCursor]);
 
   const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -500,14 +557,11 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       cancelDrawingGesture();
       return;
     }
-    if (!isDrawingTool || readOnly) {
-      if (cursorPoint) setCursorPoint(null);
-      return;
-    }
+    if (!canPreview) return;
     const pos = contentPointer();
     const point = pos && toDrawingPoint(pos);
     if (!point) {
-      setCursorPoint(null);
+      setDrawingCursor(null);
       return;
     }
     const gesture = drawingGestureRef.current;
@@ -517,8 +571,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       gesture.dragged = true;
       useEditorStore.getState().setDrawingPoints([gesture.start]);
     }
-    setCursorPoint(point);
-  }, [isDrawingTool, readOnly, cursorPoint, contentPointer, handlePinch, toDrawingPoint, cancelDrawingGesture]);
+    setDrawingCursor(point);
+  }, [canPreview, contentPointer, handlePinch, toDrawingPoint, cancelDrawingGesture, setDrawingCursor]);
 
   const handleStageInteraction = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     if (suppressDrawingClickRef.current) {
@@ -719,7 +773,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       }
       if (e.key === 'Escape') {
         drawingGestureRef.current = null;
-        setCursorPoint(null);
+        setDrawingCursor(null);
         state.setActiveTool('select');
         clearDrawingPoints();
         setSelectedAnnotationId(null);
@@ -794,7 +848,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [readOnly, activeRoleId, roles, onRoleClick, isDrawingTool, drawingPoints.length, finishDrawing, clearDrawingPoints,
+  }, [readOnly, activeRoleId, roles, onRoleClick, isDrawingTool, drawingPoints.length, finishDrawing, clearDrawingPoints, setDrawingCursor,
     setSelectedAnnotationId, setSelectedEntityId, deleteAnnotation, deleteEntity,
     setAnimationPlaying, moveAnnotation]);
 
@@ -878,16 +932,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   });
 
   const gridColor = lightPitch ? '#0f172a' : '#ffffff';
-  const previewInput = cursorPoint ? [...drawingPoints, cursorPoint] : drawingPoints;
-  const canPreview = isDrawingTool && !readOnly && layerVisibility.actions && !layerLocked.actions;
-  const preview = canPreview ? finalizeDrawingPoints(previewInput, resolveDrawingPoint, isRunTool) : null;
+  const PreviewShape = showArrowhead ? Arrow : Line;
   const selectedArrow = filteredAnnotations.find(ann => ann.id === selectedAnnotationId);
-  const highlightedMarkerIds = preview
-    ? [preview.snappedStartRef, preview.snappedEndRef]
-    : draggedEndpointTarget
-      ? [draggedEndpointTarget.id]
-      : [selectedArrow?.snappedStartRef, selectedArrow?.snappedEndRef];
-  const highlightedMarkers = visibleMarkerRefs.filter(marker => highlightedMarkerIds.includes(marker.id));
+  const highlightedMarkers = visibleMarkerRefs.filter(marker =>
+    marker.id === selectedArrow?.snappedStartRef || marker.id === selectedArrow?.snappedEndRef);
 
 
   return (
@@ -985,18 +1033,24 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           lockedTypes={{ actions: layerLocked.actions, zones: layerLocked.zones, labels: layerLocked.labels }}
         />
 
-        {preview && drawingPoints.length > 0 && (
-          <DrawingPreview
-            points={preview.points}
-            toPixel={toPixel}
-            color={strokeColor}
-            strokeWidth={strokeWidth}
-            dashed={isDashed}
-            curved={isCurved}
-            arrowhead={showArrowhead}
-          />
-        )}
       </Layer>
+      {canPreview && (
+        <Layer listening={false}>
+          <PreviewShape
+            ref={previewLine}
+            visible={false}
+            stroke={strokeColor}
+            strokeWidth={strokeWidth}
+            dash={isDashed ? [8, 5] : undefined}
+            lineCap="round"
+            lineJoin="round"
+            pointerLength={10}
+            pointerWidth={8}
+            fill={showArrowhead ? strokeColor : undefined}
+            opacity={0.6}
+          />
+        </Layer>
+      )}
 
       <Layer listening={activeTool === 'select'}>
         {entities.map((ent) => {
@@ -1176,16 +1230,28 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           );
         })}
       </Layer>
-      {!readOnly && !isPlaying && highlightedMarkers.length > 0 && (
+      {!hideSnapRings && (
         <Layer listening={false}>
-          {highlightedMarkers.map(marker => {
-            const pixel = toPixel(marker.position);
-            const radius = marker.type === 'ball' ? 15 : 22;
-            return <Group key={marker.id} x={pixel.x} y={pixel.y}>
-              <KonvaCircle radius={radius} stroke="#042f2e" strokeWidth={5} />
-              <KonvaCircle radius={radius} stroke="#5eead4" strokeWidth={2.5} />
-            </Group>;
-          })}
+          {canPreview ? (
+            <>
+              <SnapRing markerRef={startSnapRing} />
+              <SnapRing markerRef={endSnapRing} />
+            </>
+          ) : (
+            <>
+              <Group ref={selectedSnapRings}>
+                {highlightedMarkers.map(marker => {
+                  const pixel = toPixel(marker.position);
+                  const radius = marker.type === 'ball' ? 15 : 22;
+                  return <Group key={marker.id} {...pixel}>
+                    <KonvaCircle radius={radius} stroke="#042f2e" strokeWidth={5} />
+                    <KonvaCircle radius={radius} stroke="#5eead4" strokeWidth={2.5} />
+                  </Group>;
+                })}
+              </Group>
+              <SnapRing markerRef={endpointSnapRing} />
+            </>
+          )}
         </Layer>
       )}
       <Layer listening={!readOnly && activeTool === 'select'}>
@@ -1194,7 +1260,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           selectedId={selectedAnnotationId}
           onUpdatePoint={updateAnnotationPoint}
           findSnap={findArrowSnap}
-          showSnap={setDraggedEndpointTarget}
+          showSnap={showEndpointSnap}
           onUpdateRadius={updateAnnotationRadius}
           toPixel={toPixel}
           toPct={toPct}
