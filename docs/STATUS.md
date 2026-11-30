@@ -2,6 +2,12 @@
 
 **Stand 27.11.2026: Admin-Bereich, 39 Vorlagen, Anstoss-Kategorie und bezahlter Checkout sind live unter https://setpiece.performiq.ch/.**
 
+## Direktes Pfeil-Feedback im Editor 30.11.2026
+
+Lokal auf `fix/editor-arrow-latency` korrigiert. Zeichenvorschau und Endpunktgriff aktualisieren den Pfeil im Zeigerereignis direkt auf der Konva-Ebene. Beim Nachziehen speichert der Editor die Geometrie beim Loslassen und zeigt das Einrasten während der Bewegung. Der Browser-Regressionscheck prüft die neue Pfeilposition vor dem nächsten Animationsframe. Einrasten, Neuzuordnung und Verschieben gebundener Marker in Edge mit Maus bei 1440 px und emuliertem Touch bei 390 px geprüft.
+
+Produktionsbuild erfolgreich, 195 Standardtests bestanden und drei bedingt übersprungen. Der getrennte Browser-Regressionscheck nutzt den fiktiven Editor unter `tests/editor-audit.html` auf einem laufenden Vite-Server. Ausführung mit `node --test artifacts/setpiece/tests/editor-arrow-latency.test.mjs`. Für einen abweichenden Port `SETPIECE_EDITOR_TEST_URL` setzen.
+
 ## Spielerbeitritt, Pfeilbindung, A4-Druck und Spieleransicht 30.11.2026
 
 Umgesetzt auf `improve/player-workflow`. [PR #29](https://github.com/PerformIQ-GmbH/setpiece/pull/29) dokumentiert Merge und Linux-/Windows-Checks. Die Replit-Veröffentlichung erfolgt separat nach Sicherung, Wiederherstellungsprobe und Datenbankmigration.
