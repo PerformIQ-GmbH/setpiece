@@ -391,6 +391,7 @@ function drawMarkers(
     if (!showNames) continue;
     // Player name label with white backdrop for legibility on the green pitch.
     const labelText = player?.lastName || (isUnassigned ? 'offen' : role.name);
+    if (labelText === num) continue;
     drawTextWithBackdrop(layer, labelText, px.x, px.y + markerRadius + 3, {
       fontSize: Math.max(9, markerRadius * 0.72),
       width: markerRadius * 5,
