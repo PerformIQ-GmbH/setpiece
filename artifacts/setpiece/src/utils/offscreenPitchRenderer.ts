@@ -39,7 +39,6 @@ interface RenderOptions {
 const RENDER_W = 1400;
 const RENDER_H = 990;
 const PAD = 36;
-const MARKER_R = 26;
 
 const PRINT_PITCH = {
   background: '#ffffff',
@@ -311,6 +310,8 @@ function drawTextWithBackdrop(
     fontSize: opts.fontSize,
     fontFamily: 'Inter, sans-serif',
     fontStyle: 'bold',
+    wrap: 'none',
+    ellipsis: true,
     fill: opts.fill,
     align: 'center',
   }));
@@ -326,32 +327,35 @@ function drawMarkers(
   g: PitchGeometry,
   showNames: boolean,
 ) {
+  // Scale the print marks to the actual field, including small locker-sheet tiles.
+  const markerRadius = Math.min(17, Math.max(8, Math.max(g.pitchW, g.pitchH) * 0.018));
+  const outline = Math.max(1.5, markerRadius * 0.13);
   // Opponents / GK / ball first, players on top.
   for (const ent of board.entities) {
     const px = g.percentToPixel(entityPositionAtStep(ent, board.steps[stepIndex].id, board.entityStepPositions));
     if (ent.type === 'opponent') {
       const group = new Konva.Group({ x: px.x, y: px.y });
-      group.add(new Konva.Circle({ radius: MARKER_R, fill: '#7f1d1d', stroke: '#fca5a5', strokeWidth: 3 }));
+      group.add(new Konva.Circle({ radius: markerRadius, fill: '#7f1d1d', stroke: '#fca5a5', strokeWidth: outline }));
       group.add(new Konva.Text({
         text: String(ent.shirtNumber ?? ''),
-        fontSize: 22, fontFamily: 'Inter, sans-serif', fontStyle: 'bold',
+        fontSize: markerRadius * 1.08, fontFamily: 'Inter, sans-serif', fontStyle: 'bold',
         fill: '#ffffff', align: 'center', verticalAlign: 'middle',
-        width: MARKER_R * 2, height: MARKER_R * 2, x: -MARKER_R, y: -MARKER_R,
+        width: markerRadius * 2, height: markerRadius * 2, x: -markerRadius, y: -markerRadius,
       }));
       layer.add(group);
     } else if (ent.type === 'goalkeeper') {
       const group = new Konva.Group({ x: px.x, y: px.y });
-      group.add(new Konva.Circle({ radius: MARKER_R, fill: '#b45309', stroke: '#0b1f12', strokeWidth: 3 }));
+      group.add(new Konva.Circle({ radius: markerRadius, fill: '#b45309', stroke: '#0b1f12', strokeWidth: outline }));
       group.add(new Konva.Text({
         text: String(ent.shirtNumber ?? 'GK'),
-        fontSize: 20, fontFamily: 'Inter, sans-serif', fontStyle: 'bold',
+        fontSize: markerRadius, fontFamily: 'Inter, sans-serif', fontStyle: 'bold',
         fill: '#ffffff', align: 'center', verticalAlign: 'middle',
-        width: MARKER_R * 2, height: MARKER_R * 2, x: -MARKER_R, y: -MARKER_R,
+        width: markerRadius * 2, height: markerRadius * 2, x: -markerRadius, y: -markerRadius,
       }));
       layer.add(group);
     } else if (ent.type === 'ball') {
-      layer.add(new Konva.Circle({ x: px.x, y: px.y, radius: 13, fill: '#ffffff', stroke: '#0b1f12', strokeWidth: 2.5 }));
-      layer.add(new Konva.Circle({ x: px.x, y: px.y, radius: 4, fill: '#0b1f12' }));
+      layer.add(new Konva.Circle({ x: px.x, y: px.y, radius: markerRadius * 0.55, fill: '#ffffff', stroke: '#0b1f12', strokeWidth: outline }));
+      layer.add(new Konva.Circle({ x: px.x, y: px.y, radius: markerRadius * 0.17, fill: '#0b1f12' }));
     }
   }
 
@@ -368,18 +372,18 @@ function drawMarkers(
     const border = '#0b1f12';
 
     group.add(new Konva.Circle({
-      radius: MARKER_R, fill, stroke: border, strokeWidth: 3,
-      dash: isUnassigned ? [6, 4] : undefined,
+      radius: markerRadius, fill, stroke: border, strokeWidth: outline,
+      dash: isUnassigned ? [markerRadius * 0.3, markerRadius * 0.2] : undefined,
     }));
 
     const num = isUnassigned ? '?' : String(player?.shirtNumber ?? '');
     group.add(new Konva.Text({
       text: num,
-      fontSize: num.length > 2 ? 18 : 24,
+      fontSize: markerRadius * (num.length > 2 ? 0.85 : 1.08),
       fontFamily: 'Inter, sans-serif', fontStyle: 'bold',
       fill: '#ffffff',
       align: 'center', verticalAlign: 'middle',
-      width: MARKER_R * 2, height: MARKER_R * 2, x: -MARKER_R, y: -MARKER_R,
+      width: markerRadius * 2, height: markerRadius * 2, x: -markerRadius, y: -markerRadius,
     }));
 
     layer.add(group);
@@ -387,9 +391,9 @@ function drawMarkers(
     if (!showNames) continue;
     // Player name label with white backdrop for legibility on the green pitch.
     const labelText = player?.lastName || (isUnassigned ? 'offen' : role.name);
-    drawTextWithBackdrop(layer, labelText, px.x, px.y + MARKER_R + 4, {
-      fontSize: 14,
-      width: 110,
+    drawTextWithBackdrop(layer, labelText, px.x, px.y + markerRadius + 3, {
+      fontSize: Math.max(9, markerRadius * 0.72),
+      width: markerRadius * 5,
       fill: '#0b1f12',
     });
   }

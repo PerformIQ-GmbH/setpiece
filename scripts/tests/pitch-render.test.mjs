@@ -41,6 +41,8 @@ test('PDF renderer keeps player and annotation positions on the same metric fiel
       assert.equal(result.length, 1);
       const marker = nodes.find(n => n.kind === 'Group' && n.attrs.x != null);
       near(marker.attrs.x, expected.penaltySpots[0].x); near(marker.attrs.y, expected.penaltySpots[0].y);
+      assert.ok(marker.children.find(n => n.kind === 'Circle').attrs.radius <= 17);
+      assert.ok(marker.children.find(n => n.kind === 'Text').attrs.fontSize < 19);
       const zone = nodes.find(n => n.kind === 'Circle' && Math.abs((n.attrs.radius ?? 0) - Math.min(expected.pitchW, expected.pitchH) * .05) < 1e-6);
       assert.ok(zone); near(zone.attrs.x, marker.attrs.x); near(zone.attrs.y, marker.attrs.y);
       for (const line of nodes.filter(n => n.kind === 'Line')) {

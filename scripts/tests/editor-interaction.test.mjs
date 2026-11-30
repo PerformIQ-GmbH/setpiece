@@ -350,7 +350,7 @@ test('PDF uses the default variant unless requested, then draws each entity and 
   assert.deepEqual(renderSetPieceSteps({ ...options, variantId: b.id }).map(image => image.stepLabel), ['B1', 'B2']);
   const g = geometry.buildPitchGeometry({ width: 700, height: 900, pad: 36, orientation: 'half' });
   const markers = stage => stage.children[1].children
-    .filter(node => (node.kind === 'Group' && node.attrs.x != null) || (node.kind === 'Circle' && node.attrs.radius === 13))
+    .filter(node => (node.kind === 'Group' && node.attrs.x != null) || (node.kind === 'Circle' && node.attrs.fill === '#ffffff'))
     .map(({ attrs: { x, y } }) => ({ x, y }));
   const initial = [...entities.map(entity => entity.position), roles[0].startPosition];
   for (const stage of stages.slice(0, 3)) assert.deepEqual(markers(stage), initial.map(g.percentToPixel));
