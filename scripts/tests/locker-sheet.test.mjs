@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+import { addPrintPhase } from "../../artifacts/setpiece/src/utils/printPhase.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const ts = createRequire(import.meta.url)("typescript");
@@ -13,6 +14,7 @@ const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOpt
 const mod = { exports: {} };
 vm.runInNewContext(compiled, { module: mod, exports: mod.exports, require: (name) => {
   if (name === "./pitchGeometry") return { pitchOrientationForCategory: () => "half", buildPitchGeometry: () => ({ pitchW: 68, pitchH: 52.5 }) };
+  if (name === "./printPhase.ts") return { addPrintPhase };
   throw new Error(`unexpected import ${name}`);
 } });
 const { buildLockerSheet, tilesPerPage, categoryDe, isDefensive } = mod.exports;

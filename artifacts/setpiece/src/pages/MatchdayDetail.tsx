@@ -167,7 +167,7 @@ export default function MatchdayDetail() {
             phases: renderSetPieceSteps({
               boardData: board!, variantId: v.id, roles, assignments, players: playerList,
               category: sp.category, ...phaseCanvasSize(sp.category), showNames: false,
-            }).map(ph => ({ label: ph.stepLabel, dataUrl: ph.dataUrl, aspect: ph.aspect })),
+            }).map(ph => ({ ...ph, label: ph.stepLabel })),
           })),
         };
       });
@@ -205,10 +205,11 @@ export default function MatchdayDetail() {
     if (!matchday) return;
     setExportingPDF(true);
     try {
-      const [jsPDFMod, { renderSetPieceSteps }, QRCodeMod] = await Promise.all([
+      const [jsPDFMod, { renderSetPieceSteps }, QRCodeMod, { addPrintPhase }] = await Promise.all([
         import('jspdf'),
         import('@/utils/offscreenPitchRenderer'),
         import('qrcode'),
+        import('@/utils/printPhase'),
       ]);
       const jsPDF = jsPDFMod.default;
       const QRCode = QRCodeMod.default ?? QRCodeMod;
@@ -546,7 +547,7 @@ export default function MatchdayDetail() {
             }
             const imgX = (PW_L - imgW) / 2;
             const imgY = topPad;
-            pdf.addImage(stepImage.dataUrl, 'PNG', imgX, imgY, imgW, imgH);
+            addPrintPhase(pdf, stepImage, imgX, imgY, imgW, imgH);
 
             // Legend strip beneath the diagram.
             const legendY = imgY + imgH + 3;
@@ -595,15 +596,14 @@ export default function MatchdayDetail() {
 
     let cx = x + 22;
     const drawArrow = (sx: number, sy: number, ex: number, ey: number, dashed: boolean) => {
-      pdf.setLineWidth(1.4);
+      pdf.setLineWidth(0.45);
       pdf.setDrawColor(11, 31, 18);
-      if (dashed) pdf.setLineDashPattern([1.2, 1], 0);
+      if (dashed) pdf.setLineDashPattern([1.8, 1.25], 0);
       else pdf.setLineDashPattern([], 0);
-      pdf.line(sx, sy, ex, ey);
+      pdf.line(sx, sy, ex - 1.35, ey);
       pdf.setLineDashPattern([], 0);
-      // Arrowhead triangle.
       pdf.setFillColor(11, 31, 18);
-      pdf.triangle(ex, ey, ex - 1.6, ey - 1, ex - 1.6, ey + 1, 'F');
+      pdf.triangle(ex, ey, ex - 1.8, ey - 0.76, ex - 1.8, ey + 0.76, 'F');
     };
     const drawCircle = (px: number, py: number, fill: [number, number, number], label: string) => {
       pdf.setFillColor(fill[0], fill[1], fill[2]);

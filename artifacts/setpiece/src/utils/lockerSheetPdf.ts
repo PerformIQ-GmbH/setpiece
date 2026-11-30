@@ -9,11 +9,12 @@
  * Aufrufer (renderSetPieceSteps), damit diese Datei ohne DOM testbar bleibt.
  */
 import type { jsPDF } from 'jspdf';
+import { addPrintPhase, type PrintPhase } from './printPhase.ts';
 import { buildPitchGeometry, pitchOrientationForCategory } from './pitchGeometry';
 
 export type SheetFormat = 'a4' | 'a3';
 
-export interface SheetPhase { label: string; dataUrl: string; aspect: number }
+export interface SheetPhase extends PrintPhase { label: string }
 
 export interface SheetVariant {
   name: string;
@@ -271,7 +272,7 @@ function drawTile(
   const bigW = Math.min(innerW, bigH * big.aspect);
   const bh = bigW / big.aspect;
   const bx = x + (w - bigW) / 2;
-  pdf.addImage(big.dataUrl, 'PNG', bx, cy, bigW, bh, undefined, 'FAST');
+  addPrintPhase(pdf, big, bx, cy, bigW, bh);
   pdf.setDrawColor(...HAIR);
   pdf.setLineWidth(0.2 * s);
   pdf.rect(bx, cy, bigW, bh);
@@ -297,7 +298,7 @@ function drawTile(
     pdf.setFontSize(8 * s);
     pdf.text('›', sx + arrowW / 2, sy + shh / 2 + 1.2 * s, { align: 'center' });
     sx += arrowW;
-    pdf.addImage(phase.dataUrl, 'PNG', sx, sy, sw, shh, undefined, 'FAST');
+    addPrintPhase(pdf, phase, sx, sy, sw, shh);
     pdf.setDrawColor(...HAIR);
     pdf.rect(sx, sy, sw, shh);
     stepBadge(pdf, sx + 0.6 * s, sy + 0.6 * s, String(i + 2), s * 0.8);

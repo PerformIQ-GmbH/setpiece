@@ -542,7 +542,10 @@ export default function SetPieceEditor() {
       });
 
       if (mode === 'full') {
-        const { renderSetPieceSteps } = await import('@/utils/offscreenPitchRenderer');
+        const [{ renderSetPieceSteps }, { addPrintPhase }] = await Promise.all([
+          import('@/utils/offscreenPitchRenderer'),
+          import('@/utils/printPhase'),
+        ]);
 
         const stepImages = renderSetPieceSteps({
           boardData: buildBoardDataPayload(),
@@ -624,7 +627,7 @@ export default function SetPieceEditor() {
             imgW = imgH * aspect;
           }
           const imgX = (PW - imgW) / 2;
-          pdf.addImage(step.dataUrl, 'PNG', imgX, imgTop, imgW, imgH);
+          addPrintPhase(pdf, step, imgX, imgTop, imgW, imgH);
         }
 
         pdf.addPage();

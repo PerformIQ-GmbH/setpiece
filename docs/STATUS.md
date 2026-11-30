@@ -11,7 +11,9 @@ Lokal auf `improve/player-workflow` umgesetzt. Veröffentlichung steht aus.
 - **Alex · A4-Druck:** Kompaktere Marker und Nummern, separate Rollenliste mit Spielern und Ersatz. «Drucken» im Editor, auf Smartphones über «Weitere Editoraktionen». Beide PDF-Downloads bei 390 und 1366 px geprüft und als A4 gerendert.
 - **Mia · Spieleransicht:** Aufgaben nach erforderlich und optional gruppiert, Rollen vorne, verständliche Status und klarere Quizaktion. Vorher-nachher-Ansichten beruhen auf denselben fiktiven Daten. Mobile und Desktop-Browserabnahme bei 320, 390 und 1280 px.
 
-Gesamtprüfung auf Node 24 mit pnpm 11.25.0 erfolgreich. Produktionsbuild inklusive Typecheck, 194 Tests bestanden und drei bedingt übersprungen. Physische Mobilgeräte wurden nicht getestet.
+- **Nachtrag zum Druck:** Gerade und gebogene Pfeile werden als Vektorpfade in Standard-PDF, Garderobenaushang (A4/A3) und Detailmappe gezeichnet. Die schlanke Linie und die kleine Spitze verwenden deckende Druckfarben. Laufwege bleiben gestrichelt. Alle vier PDF-Optionen mit fiktiven Daten im Browser geprüft, Ergebnisse gerendert und die PDF-Vektorbefehle verifiziert.
+
+Gesamtprüfung auf Node 24 mit pnpm 11.25.0 erfolgreich. Produktionsbuild inklusive Typecheck, 195 Tests bestanden und drei bedingt übersprungen. Physische Mobilgeräte und ein Papierausdruck wurden nicht getestet.
 
 Vor dem App-Rollout die additive Migration [20261130_player_join_key.sql](../lib/db/migrations/20261130_player_join_key.sql) in der Zielumgebung anwenden. Produktive Altdubletten wurden nicht bereinigt.
 

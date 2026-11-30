@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import * as boardVariants from '../../artifacts/setpiece/src/components/editor/boardVariants.ts';
 import * as editorTypes from '../../artifacts/setpiece/src/components/editor/types.ts';
 import * as interaction from '../../artifacts/setpiece/src/components/editor/editorInteraction.ts';
+import * as pathUtils from '../../artifacts/setpiece/src/components/editor/pathUtils.ts';
 import * as geometry from '../../artifacts/setpiece/src/utils/pitchGeometry.ts';
 
 const require = createRequire(import.meta.url);
@@ -347,6 +348,7 @@ function capturePitchRenderer() {
     konva: Konva, './pitchGeometry': geometry,
     '../components/editor/boardVariants': boardVariants,
     '../components/editor/editorInteraction': interaction,
+    '../components/editor/pathUtils': pathUtils,
   }, { document: { createElement: () => ({ style: {} }), body: { appendChild() {}, removeChild() {} } } });
   return { renderSetPieceSteps, stages };
 }

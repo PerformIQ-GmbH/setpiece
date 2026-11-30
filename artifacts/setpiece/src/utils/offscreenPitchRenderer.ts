@@ -1,6 +1,8 @@
 import Konva from 'konva';
 import { entityPositionAtStep, rolePositionAtStep } from '../components/editor/editorInteraction';
 import { loadBoardData, projectBoardVariant } from '../components/editor/boardVariants';
+import { annotationPath } from '../components/editor/pathUtils';
+import type { PrintArrow, PrintPhase } from './printPhase';
 import type { Annotation, VariantBoardData, BoardData } from '../components/editor/types';
 import { arcToPoints, buildPitchGeometry, pitchOrientationForCategory, type PitchGeometry } from './pitchGeometry';
 
@@ -151,8 +153,8 @@ function tunedColor(input: string, isGhost: boolean): string {
   if (isGhost) return '#1e3a8a';
   const c = (input || '').toLowerCase();
   // Replace washed/bright tones with denser equivalents that pop on green.
-  if (c === '#ffffff' || c === 'white') return '#0b1f12';
-  if (c === '#10b981' || c === '#34d399') return '#065f46';
+  if (['#ffffff', '#fff', '#f4f7f6', 'white'].includes(c)) return '#0b1f12';
+  if (['#10b981', '#34d399', '#37d89a'].includes(c)) return '#065f46';
   if (c === '#f59e0b' || c === '#fbbf24') return '#b45309';
   if (c === '#a855f7' || c === '#c084fc') return '#6b21a8';
   if (c === '#ec4899' || c === '#f472b6') return '#9d174d';
@@ -162,85 +164,26 @@ function tunedColor(input: string, isGhost: boolean): string {
   return input;
 }
 
-function drawAnnotations(layer: Konva.Layer, annotations: Annotation[], g: PitchGeometry) {
+function drawAnnotations(layer: Konva.Layer, annotations: Annotation[], g: PitchGeometry, markerRadii: Map<string, number>) {
   const { pitchW, pitchH } = g;
+  const arrows: PrintArrow[] = [];
 
   for (const ann of annotations) {
     const drawColor = tunedColor(ann.color, !!ann.ghost);
-    const isRun = ann.type === 'run_path' || ann.type === 'curved_run';
-    const isPass = ann.type === 'pass_line' || ann.type === 'curved_cross';
-    const effectiveDashed = isRun;
-    const effectiveArrowhead = isRun || isPass;
-    const isCurved = ann.type === 'curved_run' || ann.type === 'curved_cross';
-
     switch (ann.type) {
       case 'run_path':
       case 'pass_line':
       case 'curved_run':
       case 'curved_cross': {
         if (ann.points.length < 2) continue;
-        const flat: number[] = [];
-        for (const p of ann.points) {
-          const px = g.percentToPixel(p);
-          flat.push(px.x, px.y);
-        }
-
-        // Bold, fully opaque arrows tuned for print legibility.
-        const baseWidth = Math.max(ann.strokeWidth ?? 3, 3);
-        const strokeW = baseWidth * 1.9 + 2.5;
-        const haloW = strokeW + 3;
-        const haloColor = '#0b1f12';
-
-        if (effectiveArrowhead) {
-          // Dark halo behind the arrow so it pops against the green pitch.
-          layer.add(new Konva.Arrow({
-            points: flat,
-            stroke: haloColor,
-            strokeWidth: haloW,
-            dash: effectiveDashed ? [16, 10] : undefined,
-            tension: isCurved ? 0.4 : undefined,
-            lineCap: 'round',
-            lineJoin: 'round',
-            pointerLength: 18,
-            pointerWidth: 16,
-            fill: haloColor,
-            opacity: 1,
-          }));
-          layer.add(new Konva.Arrow({
-            points: flat,
-            stroke: drawColor,
-            strokeWidth: strokeW,
-            dash: effectiveDashed ? [16, 10] : undefined,
-            tension: isCurved ? 0.4 : undefined,
-            lineCap: 'round',
-            lineJoin: 'round',
-            pointerLength: 16,
-            pointerWidth: 14,
-            fill: drawColor,
-            opacity: 1,
-          }));
-        } else {
-          layer.add(new Konva.Line({
-            points: flat,
-            stroke: haloColor,
-            strokeWidth: haloW,
-            dash: effectiveDashed ? [16, 10] : undefined,
-            tension: isCurved ? 0.4 : undefined,
-            lineCap: 'round',
-            lineJoin: 'round',
-            opacity: 1,
-          }));
-          layer.add(new Konva.Line({
-            points: flat,
-            stroke: drawColor,
-            strokeWidth: strokeW,
-            dash: effectiveDashed ? [16, 10] : undefined,
-            tension: isCurved ? 0.4 : undefined,
-            lineCap: 'round',
-            lineJoin: 'round',
-            opacity: 1,
-          }));
-        }
+        const endRadius = ann.snappedEndRef ? markerRadii.get(ann.snappedEndRef) : undefined;
+        arrows.push({
+          points: annotationPath(ann.type, ann.points).map(g.percentToPixel),
+          color: drawColor,
+          strokeWidth: Math.max(2.8, Math.min(5.8, (ann.strokeWidth ?? 3) + 0.8)),
+          dashed: ann.type === 'run_path' || ann.type === 'curved_run',
+          endInset: endRadius === undefined ? 0 : endRadius + 2,
+        });
         break;
       }
       case 'zone_circle': {
@@ -279,6 +222,7 @@ function drawAnnotations(layer: Konva.Layer, annotations: Annotation[], g: Pitch
       }
     }
   }
+  return arrows;
 }
 
 function drawTextWithBackdrop(
@@ -326,9 +270,8 @@ function drawMarkers(
   stepIndex: number,
   g: PitchGeometry,
   showNames: boolean,
+  markerRadius: number,
 ) {
-  // Scale the print marks to the actual field, including small locker-sheet tiles.
-  const markerRadius = Math.min(17, Math.max(8, Math.max(g.pitchW, g.pitchH) * 0.018));
   const outline = Math.max(1.5, markerRadius * 0.13);
   // Opponents / GK / ball first, players on top.
   for (const ent of board.entities) {
@@ -400,10 +343,8 @@ function drawMarkers(
   }
 }
 
-export interface StepImage {
+export interface StepImage extends PrintPhase {
   stepLabel: string;
-  dataUrl: string;
-  aspect: number; // width / height
 }
 
 export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
@@ -428,6 +369,12 @@ export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
   const orientation = pitchOrientationForCategory(category);
   const halfPitch = orientation === 'half';
   const geometry = buildPitchGeometry({ width, height, pad: PAD, orientation });
+  // Scale the print marks to the actual field, including small locker-sheet tiles.
+  const markerRadius = Math.min(17, Math.max(8, Math.max(geometry.pitchW, geometry.pitchH) * 0.018));
+  const markerRadii = new Map(roles.map(role => [role.id, markerRadius]));
+  for (const entity of board.entities) {
+    markerRadii.set(entity.id, entity.type === 'ball' ? markerRadius * 0.55 : markerRadius);
+  }
 
   const container = document.createElement('div');
   container.style.position = 'absolute';
@@ -451,15 +398,18 @@ export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
       } else {
         drawPremiumPitch(pitchLayer, width, height, halfPitch);
       }
+      const arrows = drawAnnotations(pitchLayer, stepAnns, geometry, markerRadii);
       stage.add(pitchLayer);
 
       const contentLayer = new Konva.Layer();
-      drawAnnotations(contentLayer, stepAnns, geometry);
-      drawMarkers(contentLayer, roles, assignments, players, board, si, geometry, showNames);
+      drawMarkers(contentLayer, roles, assignments, players, board, si, geometry, showNames, markerRadius);
+      const exportConfig = { pixelRatio: 2, mimeType: 'image/png' };
+      const background = arrows.length ? stage.toDataURL(exportConfig) : undefined;
       stage.add(contentLayer);
 
-      const dataUrl = stage.toDataURL({ pixelRatio: 2, mimeType: 'image/png' });
-      results.push({ stepLabel: step.label || `Phase ${si + 1}`, dataUrl, aspect: width / height });
+      const dataUrl = background ?? stage.toDataURL(exportConfig);
+      const vectors = background ? { width, arrows, markersDataUrl: contentLayer.toDataURL(exportConfig) } : undefined;
+      results.push({ stepLabel: step.label || `Phase ${si + 1}`, dataUrl, aspect: width / height, vectors });
 
       stage.destroy();
     }
