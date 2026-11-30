@@ -4,7 +4,7 @@
 
 ## Spielerbeitritt, Pfeilbindung, A4-Druck und Spieleransicht 30.11.2026
 
-Auf `improve/player-workflow` umgesetzt und als [GitHub-Entwurf PR #29](https://github.com/PerformIQ-GmbH/setpiece/pull/29) für die Prüfung bereitgestellt. Die Linux- und Windows-Checks sind beim PR dokumentiert. Merge und Veröffentlichung stehen aus.
+Umgesetzt auf `improve/player-workflow`. [PR #29](https://github.com/PerformIQ-GmbH/setpiece/pull/29) dokumentiert Merge und Linux-/Windows-Checks. Die Replit-Veröffentlichung erfolgt separat nach Sicherung, Wiederherstellungsprobe und Datenbankmigration.
 
 - **Nora · Spielerbeitritt:** Der Einladungslink erkennt neue Einträge im selben Browser wieder. Parallele Anfragen und Wiederholungen verbrauchen die Einladung einmal. Bei gleichnamigen Altprofilen, gelöschten Cookies oder einem anderen Browser folgt ein Hinweis an den Spieler, den Trainer zu kontaktieren. Bestehende Profile und Zuweisungen wurden beibehalten. Leo prüfte den Ablauf unabhängig. Isolierte PostgreSQL-Abnahme mit zwölf parallelen Anfragen und Browser-Abnahme bei 390 px einschliesslich Tab-Schliessen und Tokenwechsel erfolgreich.
 - **Leo · Editor:** Pfeilstart und -ende können an Ball oder Spieler einrasten. Ein türkiser Ring zeigt die Bindung beim Zeichnen und beim Nachziehen eines Endpunkts. Verschobene Marker nehmen gebundene Endpunkte in der aktiven Phase mit. Geprüft in Edge bei 1440 px mit Maus und 390 px mit emuliertem Touch.
