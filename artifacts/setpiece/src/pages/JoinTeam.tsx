@@ -35,7 +35,10 @@ function Rating({ label, hint, value, onChange }: { label: string; hint: string;
 export default function JoinTeam() {
   const [, params] = useRoute('/join/:token');
   const token = params?.token || '';
+  return <JoinTeamForm key={token} token={token} />;
+}
 
+function JoinTeamForm({ token }: { token: string }) {
   const { data: teamInfo, isLoading, isFetching, isFetchedAfterMount, error, refetch } = useGetJoinInfo(token, {
     query: { queryKey: getGetJoinInfoQueryKey(token), enabled: !!token, retry: false, refetchOnMount: 'always' },
   });
