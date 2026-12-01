@@ -2,6 +2,19 @@
 
 **Stand 27.11.2026: Admin-Bereich, 39 Vorlagen, Anstoss-Kategorie und bezahlter Checkout sind live unter https://setpiece.performiq.ch/.**
 
+
+## 13 Spielszenen und Vorlagen vom 01.12.2026
+
+Der Vorlagenimport enthält neun Eckball- und vier Freistossvorlagen mit Rollen, gegnerischer Staffelung, Lauf- und Ballwegen, Ausweichlösung und Trainingsrückmeldung. Sichtbare Aktionen und modellierte Zwischenkontakte sind in den Vorlagentexten gekennzeichnet. Die 13 geschnittenen MP4 liegen lokal im Szenenordner unter `2611-Tore-Standard/Schnitte`.
+
+`schnittliste.json` ordnet lokale Dateien, Vorlagen und Inhalts-Hashes zu. Nach Ablage der MP4 unter den angegebenen `storagePath`-Werten kann der bestehende Vorlagenimport die Videoreferenzen über `SETPIECE_2611_MEDIA_BASE_URL` anlegen. Die Variable erwartet die HTTPS-Basis des Speichers mit abschliessendem Schrägstrich. Der lokale Stand umfasst keine Veröffentlichung in der Livebibliothek. Alle MP4 wurden vollständig decodiert. Die Vorschau wurde in Edge bei 1366 und 390 px geprüft, inklusive Wiedergabe jedes Clips. Der Produktionsbuild war erfolgreich. 196 Tests bestanden, drei waren unter den lokalen Bedingungen übersprungen. Der Import wurde mit einer simulierten Datenbank geprüft.
+
+## Eckball-Defensive vom 01.12.2026
+
+Drei lokale Katalogvorlagen mit insgesamt sechs Taktikvarianten. Atlético spielt im Trainingsmodell mit neun Mannzuordnungen und einem Raumspieler. PSG staffelt Zonen und Mannzuordnungen mit zwei getrennten Rückraumaufgaben. Paris FC staffelt die beiden Flügelverteidiger und weist die dritte Anspielstation ausdrücklich zu. Jede Vorlage enthält eigene Rollenaufträge für die direkte und die kurze Ecke. Die Detailansicht zeigt die Nummern der zehn eigenen Rollen und die A-Nummern der Angreifer.
+
+Die sechs geschnittenen MP4 und die lokale `DEF-Vorlagen.html` liegen unter `Schnitte` im DEF-Szenenordner. `schnittliste.json` enthält die Quellzeiten und die gehashten Speicherpfade. `SETPIECE_2611_DEF_MEDIA_BASE_URL` bindet die Dateien nach der Ablage unter den angegebenen `storagePath`-Werten über den bestehenden Import ein. Die HTTPS-Basis endet mit einem Schrägstrich. Die Clip-Zuordnung bleibt unabhängig vom früheren Standardtore-Paket. Alle sechs MP4 wurden vollständig decodiert. Die Vorschau und der Variantenwechsel in der lokalen App wurden in Edge bei 1366 und 390 px geprüft. Der Build und 197 Tests liefen erfolgreich. Die Veröffentlichung in der Livebibliothek steht aus.
+
 ## Direktes Pfeil-Feedback im Editor 30.11.2026
 
 Die Korrektur liegt auf `fix/editor-arrow-latency`. GitHub dokumentiert den Merge und die Checks. Die Replit-Veröffentlichung erfolgt separat. Zeichenvorschau und Endpunktgriff aktualisieren den Pfeil im Zeigerereignis direkt auf der Konva-Ebene. Beim Nachziehen speichert der Editor die Geometrie beim Loslassen und zeigt das Einrasten während der Bewegung. Der Browser-Regressionscheck prüft die neue Pfeilposition vor dem nächsten Animationsframe. Einrasten, Neuzuordnung und Verschieben gebundener Marker in Edge mit Maus bei 1440 px und emuliertem Touch bei 390 px geprüft.

@@ -4,14 +4,14 @@ import type { SetPieceTemplate } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SetPieceThumbnail } from '@/components/SetPieceThumbnail';
+import type { BoardData, BoardVariant } from '@/components/editor/types';
 import { VideoClipList } from '@/components/VideoClips';
 import { AGAINST_LABELS, categoryLabel } from '@/lib/templateFilters';
 import { LevelBadge, Pill } from './TemplateCard';
 
-/** Step names of the first variant, for the step buttons under the drawing. */
-function stepLabels(boardData: SetPieceTemplate['boardData']): string[] {
-  const variants = (boardData as { variants?: { steps?: { label?: string; sortOrder?: number }[] }[] } | null | undefined)?.variants;
-  return [...(variants?.[0]?.steps ?? [])].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((s, i) => s.label || `Schritt ${i + 1}`);
+function stepLabels(variant: BoardVariant | undefined): string[] {
+  const steps = Array.isArray(variant?.steps) ? variant.steps.filter(Boolean) : [];
+  return steps.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0)).map((s, i) => s.label || `Schritt ${i + 1}`);
 }
 
 const segment = (active: boolean) =>
@@ -36,11 +36,21 @@ export function TemplateDetail({ template, onClose, onUse, busy, useLabel = 'Fü
 }) {
   const hasClip = !!template?.media?.length;
   const [view, setView] = useState<'video' | 'board'>('video');
+  const [variantId, setVariantId] = useState<string | null>(null);
   const [step, setStep] = useState<number | null>(null);
-  useEffect(() => { setView(template?.media?.length ? 'video' : 'board'); setStep(null); }, [template?.id]);
+  useEffect(() => {
+    setView(template?.media?.length ? 'video' : 'board');
+    setVariantId(null);
+    setStep(null);
+  }, [template?.id]);
 
+  const boardData = template?.boardData as Partial<BoardData> | null | undefined;
+  const variants = Array.isArray(boardData?.variants) ? boardData.variants.filter(Boolean) : [];
+  const variant = variants.find(item => item.id === (variantId ?? boardData?.defaultVariantId)) ?? variants[0];
+  const hasVariants = variants.length > 1;
+  const showAssignments = hasVariants && Array.isArray(variant?.entities) && variant.entities.some(entity => entity?.type === 'opponent' && entity.label);
+  const steps = stepLabels(variant);
   const p = template?.profile;
-  const steps = template ? stepLabels(template.boardData) : [];
   return (
     <Dialog open={!!template} onOpenChange={open => { if (!open) onClose(); }}>
       <DialogContent className="max-h-[92vh] max-w-2xl gap-0 overflow-y-auto p-0 sm:p-0">
@@ -63,11 +73,32 @@ export function TemplateDetail({ template, onClose, onUse, busy, useLabel = 'Fü
                 ? <VideoClipList clips={template.media!} />
                 : (
                   <div className="space-y-2">
+                    {hasVariants && (
+                      <div className="flex flex-wrap gap-1 rounded-xl bg-white/[0.05] p-1" role="group" aria-label="Variante der Zeichnung">
+                        {variants.map((item, index) => (
+                          <button key={item.id} type="button" aria-pressed={variant?.id === item.id} className={segment(variant?.id === item.id)}
+                            onClick={() => {
+                              if (item.id === variant?.id) return;
+                              setVariantId(item.id);
+                              setStep(null);
+                            }}>
+                            {item.name || `Variante ${index + 1}`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {hasVariants && (variant?.recognitionCue || variant?.teamSignal) && (
+                      <dl className="space-y-2 rounded-xl border border-white/[0.06] p-3 text-sm">
+                        {variant.recognitionCue && <div><dt className="font-semibold text-white">Erkennung</dt><dd className="text-muted-foreground">{variant.recognitionCue}</dd></div>}
+                        {variant.teamSignal && <div><dt className="font-semibold text-white">Teamsignal</dt><dd className="text-muted-foreground">{variant.teamSignal}</dd></div>}
+                      </dl>
+                    )}
                     <div className="overflow-hidden rounded-xl border border-white/[0.06] bg-[#102e28]">
                       <SetPieceThumbnail
-                        boardData={template.boardData} category={template.category} roles={template.defaultRoles} imageUrl={template.previewImageUrl}
+                        boardData={boardData} category={template.category} roles={template.defaultRoles} imageUrl={template.previewImageUrl}
+                        variantId={variant?.id} showAssignments={showAssignments}
                         stepIndex={step} className="block aspect-[4/3] w-full"
-                        label={`Zeichnung: ${template.title}${step !== null ? `, ${steps[step]}` : ''}`}
+                        label={`Zeichnung: ${template.title}${hasVariants && variant?.name ? `, ${variant.name}` : ''}${step !== null && steps[step] ? `, ${steps[step]}` : ''}`}
                       />
                     </div>
                     {steps.length > 1 && (
@@ -80,7 +111,9 @@ export function TemplateDetail({ template, onClose, onUse, busy, useLabel = 'Fü
                         ))}
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground">Grün: Läufe. Weiss: Weg des Balls. Rot: Gegner. Die Zeichnung ist eine Vorlage, du passt sie im Editor an dein Team an.</p>
+                    <p className="text-xs text-muted-foreground">
+                      {showAssignments ? 'Grüne Nummern entsprechen der Rollenliste. Rot mit A markiert die Angreifer, TW den Torwart. Gestrichelt sind Läufe, weiss ist der Ballweg.' : 'Grün: Läufe. Weiss: Weg des Balls. Rot: Gegner. Die Zeichnung ist eine Vorlage, du passt sie im Editor an dein Team an.'}
+                    </p>
                   </div>
                 )}
 
@@ -135,13 +168,18 @@ export function TemplateDetail({ template, onClose, onUse, busy, useLabel = 'Fü
                 <details className="rounded-xl border border-white/[0.06] bg-white/[0.02]">
                   <summary className="min-h-11 cursor-pointer list-none px-4 py-3 text-sm font-bold text-white">Rollen ({template.defaultRoles.length})</summary>
                   <ul className="space-y-2 px-4 pb-4 text-sm">
-                    {template.defaultRoles.map((r, i) => (
-                      <li key={r.id ?? i}>
-                        <span className="font-semibold text-white">{r.name}</span>
-                        {r.description && <span className="text-muted-foreground">: {r.description}</span>}
-                        {r.coachingPoint && <span className="block text-xs text-muted-foreground">Tipp: {r.coachingPoint}</span>}
-                      </li>
-                    ))}
+                    {template.defaultRoles.map((r, i) => {
+                      const task = hasVariants && r.id ? variant?.roleTasks?.[r.id] : undefined;
+                      const description = task?.description ?? r.description;
+                      const coachingPoint = task?.coachingPoint ?? r.coachingPoint;
+                      return (
+                        <li key={r.id ?? i}>
+                          <span className="font-semibold text-white">{showAssignments && <span className="text-primary">{i + 1}. </span>}{r.name}</span>
+                          {description && <span className="text-muted-foreground">: {description}</span>}
+                          {coachingPoint && <span className="block text-xs text-muted-foreground">Tipp: {coachingPoint}</span>}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </details>
               )}

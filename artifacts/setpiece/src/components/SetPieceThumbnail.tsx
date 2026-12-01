@@ -8,22 +8,24 @@ function isPoint(point: Partial<Point> | null | undefined): point is Point {
   return !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], className, stepIndex, label }: {
+export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], className, stepIndex, variantId, showAssignments, label }: {
   boardData?: Partial<BoardData> | null;
   category: string;
   imageUrl?: string | null;
-  roles?: { startPosition?: Partial<Point> | null }[] | null;
+  roles?: { id?: string | null; startPosition?: Partial<Point> | null }[] | null;
   /** Replaces the default small size, e.g. "h-full w-full" to fill a media area. */
   className?: string;
   /** Show one step of the drawing (its runs and passes, positions at its start) instead of the overview. */
   stepIndex?: number | null;
+  variantId?: string;
+  showAssignments?: boolean;
   /** Spoken description; without it the drawing is decorative. */
   label?: string;
 }) {
   const arrowId = useId();
   const [failedImage, setFailedImage] = useState<string>();
   const variants = Array.isArray(boardData?.variants) ? boardData.variants.filter(Boolean) : [];
-  const variant = variants.find(item => item.id === boardData?.defaultVariantId) ?? variants[0];
+  const variant = variants.find(item => item.id === (variantId ?? boardData?.defaultVariantId)) ?? variants[0];
   const board = variant ?? boardData;
   const annotations = (Array.isArray(board?.annotations) ? board.annotations : [])
     .filter(annotation => annotation && Array.isArray(annotation.points) && annotation.points.some(isPoint));
@@ -33,15 +35,21 @@ export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], c
   const visibleAnnotations = annotations.filter(annotation => !step || !annotation.stepId ||
     annotation.stepId === step.id || !steps.some(item => item.id === annotation.stepId));
   const entities = (Array.isArray(board?.entities) ? board.entities : []).filter(Boolean);
-  const rolePositions = Object.values(board?.stepPositions?.[step?.id ?? ''] ?? {}).filter(isPoint);
-  if (!rolePositions.length) rolePositions.push(...(roles ?? []).map(role => role.startPosition).filter(isPoint));
+  const positions = board?.stepPositions?.[step?.id ?? ''] ?? {};
+  const rolePositions = Object.values(positions).filter(isPoint);
+  const visibleRoles: { position: Point; number?: number }[] = showAssignments || !rolePositions.length
+    ? (roles ?? []).flatMap((role, index) => {
+        const position = (role.id && positions[role.id]) || role.startPosition;
+        return isPoint(position) ? [{ position, number: showAssignments ? index + 1 : undefined }] : [];
+      })
+    : rolePositions.map(position => ({ position }));
   const entityPositions = entities.flatMap(entity => {
     const position = board?.entityStepPositions?.[step?.id ?? '']?.[entity.id] ?? entity.position;
-    return isPoint(position) ? [{ position, type: entity.type }] : [];
+    return isPoint(position) ? [{ position, type: entity.type, label: entity.label }] : [];
   });
   const thumbnailClass = className ?? 'h-20 w-28 shrink-0 rounded-md border border-white/10 sm:h-24 sm:w-32';
 
-  if (!annotations.length && !rolePositions.length && !entityPositions.length) {
+  if (!annotations.length && !visibleRoles.length && !entityPositions.length) {
     return imageUrl && imageUrl !== failedImage
       ? <img alt="" src={imageUrl} loading="lazy" onError={() => setFailedImage(imageUrl)} className={`${thumbnailClass} object-cover`} />
       : null;
@@ -83,13 +91,24 @@ export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], c
           const pass = annotation.type === 'pass_line' || annotation.type === 'curved_cross';
           return <polyline key={key} points={points.map(point => `${point.x},${point.y}`).join(' ')} fill="none" stroke={color} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={run || (!pass && annotation.dashed) ? '3 2' : undefined} markerEnd={run || pass || annotation.arrowhead ? `url(#${arrowId})` : undefined} />;
         })}
-      {rolePositions.map((position, index) => {
+      {visibleRoles.map(({ position, number }, index) => {
         const { x, y } = toPixel(position);
-        return <circle key={index} cx={x} cy={y} r="3" fill="#5ee59d" stroke="#102e28" />;
+        return (
+          <g key={index}>
+            <circle cx={x} cy={y} r="3" fill="#5ee59d" stroke="#102e28" />
+            {number !== undefined && <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="3.5" fontWeight="700" fill="#102e28">{number}</text>}
+          </g>
+        );
       })}
-      {entityPositions.map(({ position, type }, index) => {
+      {entityPositions.map(({ position, type, label: entityLabel }, index) => {
         const { x, y } = toPixel(position);
-        return <circle key={index} cx={x} cy={y} r={type === 'ball' ? 2 : 2.8} fill={type === 'ball' ? '#fff' : '#fca5a5'} stroke="#102e28" />;
+        const markerLabel = showAssignments && (type === 'opponent' ? entityLabel : type === 'goalkeeper' ? 'TW' : undefined);
+        return (
+          <g key={index}>
+            <circle cx={x} cy={y} r={type === 'ball' ? 2 : 2.8} fill={type === 'ball' ? '#fff' : markerLabel === 'TW' ? '#fcd78c' : '#fca5a5'} stroke="#102e28" />
+            {markerLabel && <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="3.1" fontWeight="700" fill="#102e28">{markerLabel}</text>}
+          </g>
+        );
       })}
     </svg>
   );

@@ -8,11 +8,29 @@
 //   pnpm --filter @workspace/scripts template-library -- --apply (writes)
 import { db, setPieceTemplatesTable } from "@workspace/db";
 import { LIBRARY } from "./library-data";
+import { standardtore2611Media } from "./library-standardtore-2611";
+import { defensiveCorners2611Media } from "./library-defensive-corners-2611";
 
 
-async function sync(apply: boolean): Promise<void> {
+function readPublishedBase(variable: string): URL | undefined {
+  const mediaBase = process.env[variable]?.trim();
+  if (!mediaBase) return undefined;
+  const url = new URL(mediaBase);
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash || !url.pathname.endsWith("/")) {
+    throw new Error(`${variable} muss eine HTTPS-Basis-URL mit abschliessendem Schrägstrich sein.`);
+  }
+  return url;
+}
+
+async function sync(apply: boolean, novemberOnly: boolean): Promise<void> {
+  const goalMediaBase = readPublishedBase("SETPIECE_2611_MEDIA_BASE_URL");
+  const defenceMediaBase = readPublishedBase("SETPIECE_2611_DEF_MEDIA_BASE_URL");
+  if (apply && novemberOnly && (!goalMediaBase || !defenceMediaBase)) {
+    throw new Error("Für --2611 --apply müssen beide Medien-Basis-URLs gesetzt sein.");
+  }
+  const entries = novemberOnly ? LIBRARY.filter(entry => entry.slug.startsWith("2611-")) : LIBRARY;
   const slugs = new Set<string>();
-  for (const e of LIBRARY) {
+  for (const e of entries) {
     if (slugs.has(e.slug)) throw new Error(`Duplicate slug ${e.slug}`);
     slugs.add(e.slug);
   }
@@ -20,16 +38,21 @@ async function sync(apply: boolean): Promise<void> {
   const existing = new Set(rows.map((r) => r.slug));
   // Templates an admin saved from the editor are the source of truth; never overwrite them.
   const handEdited = new Set(rows.filter((r) => r.boardData && "editedByAdminAt" in r.boardData).map((r) => r.slug));
-  for (const e of LIBRARY) {
-    if (handEdited.has(e.slug)) { console.log(`skip   ${e.slug} – im Editor bearbeitet`); continue; }
+  const pending = entries.filter(e => {
+    if (handEdited.has(e.slug)) { console.log(`skip   ${e.slug} – im Editor bearbeitet`); return false; }
     console.log(`${existing.has(e.slug) ? "update" : "insert"} ${e.slug} – ${e.title}`);
-    if (!apply) continue;
-    // Board and clips only overwrite when the library entry has them, so older entries keep their DB values.
-    const { slug, boardData, media, ...text } = e;
-    const set = { ...text, ...(boardData ? { boardData } : {}), ...(media ? { media } : {}) };
-    await db.insert(setPieceTemplatesTable).values(e).onConflictDoUpdate({ target: setPieceTemplatesTable.slug, set });
-  }
+    return true;
+  });
+  if (apply && pending.length) await db.transaction(async tx => {
+    for (const e of pending) {
+      // Board and clips only overwrite when present, so older entries keep their DB values.
+      const { slug, boardData, media: existingMedia, ...text } = e;
+      const media = standardtore2611Media(slug, goalMediaBase) ?? defensiveCorners2611Media(slug, defenceMediaBase) ?? existingMedia;
+      const set = { ...text, ...(boardData ? { boardData } : {}), ...(media ? { media } : {}) };
+      await tx.insert(setPieceTemplatesTable).values({ ...e, media }).onConflictDoUpdate({ target: setPieceTemplatesTable.slug, set });
+    }
+  });
   console.log(apply ? "Library synced." : "Dry run. Re-run with --apply to write.");
 }
 
-sync(process.argv.includes("--apply")).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
+sync(process.argv.includes("--apply"), process.argv.includes("--2611")).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
