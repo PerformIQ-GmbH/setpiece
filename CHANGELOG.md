@@ -1,5 +1,11 @@
 # Änderungen
 
+## Standardszenen November · unveröffentlicht
+
+- 13 Angriffs- und 3 Defensivvorlagen mit 19 geschnittenen Clips. Die DEF-Vorlagen zeigen direkte und kurze Ecken als eigene Varianten, mit nummerierten Rollen und Angreifern.
+- Die Vorlagendetailansicht zeigt je Variante die Zeichnung, das Teamsignal und die Rollenaufträge.
+- Betrieb: Nach dem Medien-Upload die 16 Vorlagen gezielt mit dem Vorlagenimport `--2611` einspielen.
+
 ## Spielerbeitritt, Editor und Druck · unveröffentlicht
 
 - Spieler sehen bei Rückkehr im selben Browser, dass ihr Profil bereits angelegt ist. Wiederholte Anfragen erzeugen keine neuen Kadereinträge.

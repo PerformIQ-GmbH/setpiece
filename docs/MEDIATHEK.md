@@ -47,6 +47,19 @@ MEDIA_LIBRARY_BASE_URLS=https://storage.googleapis.com/setpiece-mediathek/
 
 Für die Vorlagen der Bibliothek ist das nicht nötig, die kommen über `scripts/src/template-library.ts`.
 
+## November-Paket mit 16 Vorlagen
+
+Die beiden Schnittlisten in den lokalen Schnittordnern enthalten die 19 Objektpfade. MP4s unter dem jeweiligen `storagePath` ablegen und für alle Dateien den öffentlichen HTTP-Teilabruf prüfen. Für den gezielten Import beide Basis-URLs mit abschliessendem Schrägstrich setzen.
+
+```sh
+export SETPIECE_2611_MEDIA_BASE_URL=https://storage.googleapis.com/setpiece-mediathek/
+export SETPIECE_2611_DEF_MEDIA_BASE_URL=https://storage.googleapis.com/setpiece-mediathek/
+pnpm --filter @workspace/scripts template-library --2611
+pnpm --filter @workspace/scripts template-library --2611 --apply
+```
+
+Der erste Lauf listet die geplanten Änderungen. Den zweiten Lauf mit verifiziertem Datenbankziel gemäss [Deployment](DEPLOYMENT.md) ausführen. Der Modus `--2611` betrifft ausschliesslich die November-Serien und schützt im Editor überarbeitete Vorlagen.
+
 ## Vorlagen als Admin bearbeiten
 
 Vince (und weitere Admins) zeichnen Vorlagen im normalen Editor und veröffentlichen sie für alle Teams:

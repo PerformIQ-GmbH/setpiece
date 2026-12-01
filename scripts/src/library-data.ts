@@ -1,8 +1,10 @@
-// Vorlagen der Bibliothek (reine Daten, ohne Datenbank). Zeichnungen stehen in library-specs.ts.
+// Vorlagen der Bibliothek ohne Datenbankzugriff. Zeichnungen stehen bei den jeweiligen Vorlagendaten.
 import type { InsertSetPieceTemplate } from "@workspace/db";
 import { buildBoard } from "./library-board";
 import { SPECS } from "./library-specs";
 import { PROFILES } from "./library-profiles";
+import { STANDARDTORE_2611 } from "./library-standardtore-2611";
+import { DEFENSIVE_CORNERS_2611 } from "./library-defensive-corners-2611";
 
 type Entry = Omit<InsertSetPieceTemplate, "slug"> & { slug: string };
 
@@ -643,4 +645,4 @@ function withBoard(e: Entry): Entry {
   return { ...e, defaultRoles: roles, boardData: buildBoard(spec, roles), profile };
 }
 
-export const LIBRARY: Entry[] = RAW.map(withBoard);
+export const LIBRARY: Entry[] = [...RAW.map(withBoard), ...STANDARDTORE_2611, ...DEFENSIVE_CORNERS_2611];

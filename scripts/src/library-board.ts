@@ -40,7 +40,7 @@ function bendPath(points: Pt[], bend = 5): Pt[] {
   return [a, { x: round(Math.min(100, Math.max(0, (a.x + b.x) / 2 - (dy / len) * bend))), y: round(Math.min(100, Math.max(0, (a.y + b.y) / 2 + (dx / len) * bend))) }, b];
 }
 
-export function buildBoard(spec: BoardSpec, roles: RoleIn[]): Record<string, unknown> {
+export function buildBoard(spec: BoardSpec, roles: RoleIn[]) {
   const steps = spec.steps.map((label, i) => ({ id: `s${i + 1}`, label, sortOrder: i }));
   const byName = new Map(roles.map((r) => [r.name, r]));
   const where = new Map<string, Pt>(roles.map((r) => [r.id, { x: r.startPosition.x, y: r.startPosition.y }]));

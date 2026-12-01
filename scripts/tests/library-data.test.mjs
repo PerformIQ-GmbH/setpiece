@@ -14,7 +14,7 @@ function load(name) {
   if (cache[name]) return cache[name];
   const out = ts.transpileModule(fs.readFileSync(path.join(dir, `${name}.ts`), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const module = { exports: {} };
-  vm.runInNewContext(out, { module, exports: module.exports, require: (n) => load(n.replace('./', '')) });
+  vm.runInNewContext(out, { URL, module, exports: module.exports, require: (n) => load(n.replace('./', '')) });
   return (cache[name] = module.exports);
 }
 // Objects from the vm context have another prototype; compare plain JSON copies.
@@ -149,4 +149,128 @@ test('clip templates: markers apart, runs chain, passes start at the ball holder
       for (const p of roleAt('s1')) assert.ok(p[1] >= 52.5, `${slug}: attacker in the opponent half at kick-off`);
     }
   }
+});
+
+test('November goal clips map one-to-one to playable templates with continuous ball paths', () => {
+  const batch = LIBRARY.filter(e => e.slug.startsWith('2611-') && !e.category.startsWith('defensive_'));
+  const { standardtore2611Media } = load('library-standardtore-2611');
+  const base = new URL('https://example.test/');
+  assert.equal(batch.length, 13);
+  assert.equal(batch.filter(e => e.category.includes('corner')).length, 9);
+  assert.equal(batch.filter(e => e.profile.needsHeader).length, 9);
+  const clipNumbers = new Set();
+  for (const e of batch) {
+    const [clip] = standardtore2611Media(e.slug, base);
+    const number = e.description.match(/^Referenzszene ([0-9]{2})\./)?.[1];
+    assert.ok(number, e.slug);
+    clipNumbers.add(number);
+    assert.match(clip.videoId, new RegExp(`^clips/2611/${number}-${e.slug.slice(5)}-[0-9a-f]{10}\\.mp4$`));
+    assert.equal(clip.url, base.href + clip.videoId);
+    assert.equal(standardtore2611Media(e.slug), undefined);
+
+    const [variant] = e.boardData.variants;
+    assert.equal(Object.keys(variant.roleTasks).length, e.defaultRoles.length, e.slug);
+    const passes = variant.annotations.filter(a => a.snappedStartRef === 'ball-1');
+    assert.equal(new Set(passes.map(a => a.stepId)).size, passes.length, e.slug);
+    for (const pass of passes) {
+      const step = variant.steps.findIndex(s => s.id === pass.stepId);
+      assert.deepEqual(pass.points[0], variant.entityStepPositions[pass.stepId]['ball-1'], e.slug);
+      const next = variant.steps[step + 1];
+      if (next) assert.deepEqual(pass.points.at(-1), variant.entityStepPositions[next.id]['ball-1'], e.slug);
+    }
+    const goal = passes.at(-1).points.at(-1);
+    assert.ok(goal.y < 1 && goal.x >= 44.6 && goal.x <= 55.4, e.slug);
+  }
+  assert.deepEqual([...clipNumbers].sort(), Array.from({ length: 13 }, (_, i) => String(i + 1).padStart(2, '0')));
+  assert.equal(standardtore2611Media('near-post-flick', base), undefined);
+});
+
+test('defensive corner templates keep direct and short assignments selectable and import six dated clips', () => {
+  const batch = LIBRARY.filter(e => e.slug.startsWith('2611-def-'));
+  const { defensiveCorners2611Media } = load('library-defensive-corners-2611');
+  const base = new URL('https://example.test/');
+  assert.equal(batch.length, 3);
+  const files = [];
+  for (const e of batch) {
+    const ids = e.defaultRoles.map(role => role.id);
+    assert.equal(ids.length, 10, e.slug);
+    assert.deepEqual(e.boardData.requiredVariantIds, ['v1', 'kurz']);
+    const [direct, short] = e.boardData.variants;
+    assert.deepEqual([direct.id, short.id], ['v1', 'kurz']);
+    assert.notEqual(direct.recognitionCue, short.recognitionCue);
+    assert.notEqual(direct.roleTasks.r1.description, short.roleTasks.r1.description);
+    assert.notDeepEqual(direct.stepPositions.s1.r1, short.stepPositions.s1.r1);
+    for (const variant of [direct, short]) {
+      assert.deepEqual(Object.keys(variant.roleTasks), ids);
+      const attackers = variant.entities.filter(e => e.type === 'opponent');
+      assert.deepEqual(attackers.map(e => e.label), attackers.map((_, i) => `A${i + 1}`));
+      const ball = variant.entityStepPositions.s1['ball-1'];
+      assert.deepEqual(ball, { x: e.category.endsWith('left') ? 0.7 : 99.3, y: 0.9 });
+      assert.ok(Object.values(variant.stepPositions.s1).every(p => dist(metres(e, p), metres(e, ball)) >= 9.15), e.slug);
+      const passes = variant.annotations.filter(a => a.snappedStartRef === 'ball-1');
+      for (const pass of passes) {
+        assert.deepEqual(pass.points[0], variant.entityStepPositions[pass.stepId]['ball-1'], e.slug);
+        const next = variant.steps[variant.steps.findIndex(step => step.id === pass.stepId) + 1];
+        if (next) assert.deepEqual(pass.points.at(-1), variant.entityStepPositions[next.id]['ball-1'], e.slug);
+      }
+    }
+    assert.equal(defensiveCorners2611Media(e.slug), undefined);
+    const clips = defensiveCorners2611Media(e.slug, base);
+    assert.equal(clips.length, e.slug.includes('paris-fc') ? 4 : 1);
+    for (const clip of clips) {
+      assert.equal(clip.url, base.href + clip.videoId);
+      assert.match(clip.videoId, /^clips\/2611-def\/0[1-6]-.+-[a-f0-9]{10}\.mp4$/);
+      files.push(clip.videoId);
+    }
+  }
+  assert.equal(new Set(files).size, 6);
+  assert.equal(defensiveCorners2611Media('near-post-flick', base), undefined);
+});
+
+test('November-only import requires both media batches and leaves legacy and admin rows alone', async () => {
+  const prior = { slug: 'near-post-flick', title: 'Legacy choice', boardData: {} };
+  const edited = { slug: '2611-def-psg-mischdeckung', title: 'Admin choice', boardData: { editedByAdminAt: 'fixture' } };
+  let rows = new Map([[prior.slug, prior], [edited.slug, edited]]);
+  let writes = 0;
+  const db = {
+    select: () => ({ from: async () => [...rows.values()] }),
+    transaction: async callback => {
+      const staged = new Map(rows);
+      await callback({
+        insert: () => ({ values: entry => ({ onConflictDoUpdate: async ({ set }) => {
+          writes++;
+          staged.set(entry.slug, staged.has(entry.slug) ? { ...staged.get(entry.slug), ...set } : entry);
+        } }) }),
+      });
+      rows = staged;
+    },
+  };
+  const command = ts.transpileModule(fs.readFileSync(path.join(dir, 'template-library.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const run = (argv, env = {}) => new Promise((resolve, reject) => {
+    const mod = { exports: {} };
+    vm.runInNewContext(command, {
+      URL,
+      module: mod, exports: mod.exports,
+      require: name => name === '@workspace/db'
+        ? { db, setPieceTemplatesTable: { slug: 'slug', boardData: 'boardData' } }
+        : load(name.replace('./', '')),
+      process: { argv, env, exit: code => code && reject(new Error('Import aborted')) || resolve() },
+      console: { log() {}, error: reject },
+    });
+  });
+  await run(['--2611']);
+  assert.equal(writes, 0);
+  await assert.rejects(run(['--2611', '--apply']), /beide Medien/);
+  assert.equal(writes, 0);
+  await run(['--2611', '--apply'], {
+    SETPIECE_2611_MEDIA_BASE_URL: 'https://example.test/',
+    SETPIECE_2611_DEF_MEDIA_BASE_URL: 'https://example.test/',
+  });
+  assert.equal(writes, 15);
+  assert.equal(rows.size, 17);
+  assert.equal(rows.get(prior.slug), prior);
+  assert.equal(rows.get(edited.slug), edited);
+  assert.equal([...rows.values()].filter(row => row.media?.length).length, 15);
 });
