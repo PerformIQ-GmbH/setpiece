@@ -2,11 +2,12 @@ import { useRef, useState } from 'react';
 import { DraftPitch } from './DraftPitch';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { AiDraft } from '@/lib/aiDraft';
 
 export type ExistingDraftRole = { id: string; name: string };
 
-const selectClass = 'min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const triggerClass = 'min-h-11 w-full min-w-0 rounded-lg bg-background px-3.5 text-left text-sm';
 
 export function DraftReview({ draft, onDraftChange, sourceImage, existingRoles, roleMap, onRoleMapChange, selectedSuggestions, onSuggestionsChange, busy }: {
   draft: AiDraft;
@@ -59,15 +60,16 @@ export function DraftReview({ draft, onDraftChange, sourceImage, existingRoles, 
             const number = arrowId ? markedArrows.indexOf(arrowId) + 1 : 0;
             return number && arrowId ? <label key={issue.id} className="block space-y-1 text-sm">
               <span className="block break-words"><span className="mr-1.5 font-semibold text-amber-200">{number}.</span>{issue.message}</span>
-              <select className={selectClass} value="" onChange={event => {
-                const choice = event.target.value;
+              <Select value="" onValueChange={choice => {
                 if (choice === 'pass' || choice === 'run' || choice === 'omit') resolveArrow(arrowId, choice);
               }}>
-                <option value="">Pfeil prüfen</option>
-                <option value="pass">Als Pass zeichnen</option>
-                <option value="run">Als Laufweg zeichnen</option>
-                <option value="omit">Pfeil weglassen</option>
-              </select>
+                <SelectTrigger className={triggerClass}><SelectValue placeholder="Pfeil prüfen" /></SelectTrigger>
+                <SelectContent className="z-[70] rounded-xl">
+                  <SelectItem value="pass" className="min-h-10 rounded-md text-sm">Als Pass zeichnen</SelectItem>
+                  <SelectItem value="run" className="min-h-10 rounded-md text-sm">Als Laufweg zeichnen</SelectItem>
+                  <SelectItem value="omit" className="min-h-10 rounded-md text-sm">Pfeil weglassen</SelectItem>
+                </SelectContent>
+              </Select>
             </label> : <p key={issue.id} className="break-words text-sm">{issue.message}</p>;
           })}
         </div>}
@@ -101,12 +103,13 @@ export function DraftReview({ draft, onDraftChange, sourceImage, existingRoles, 
               <div className="space-y-2 pb-3">
                 {existingRoles ? <label className="block space-y-1 text-sm">
                   <span>Bestehende Rolle für «{role.name}»</span>
-                  <select className={selectClass} required value={roleMap[role.id] ?? ''}
-                    onChange={event => onRoleMapChange({ ...roleMap, [role.id]: event.target.value })}>
-                    <option value="">Rolle wählen</option>
-                    {existingRoles.map(existing => <option key={existing.id} value={existing.id}
-                      disabled={roleMap[role.id] !== existing.id && Object.values(roleMap).includes(existing.id)}>{existing.name}</option>)}
-                  </select>
+                  <Select required value={roleMap[role.id] || undefined} onValueChange={value => onRoleMapChange({ ...roleMap, [role.id]: value })}>
+                    <SelectTrigger className={triggerClass}><SelectValue placeholder="Rolle wählen" /></SelectTrigger>
+                    <SelectContent className="z-[70] rounded-xl">
+                      {existingRoles.map(existing => <SelectItem key={existing.id} value={existing.id} className="min-h-10 rounded-md text-sm"
+                        disabled={roleMap[role.id] !== existing.id && Object.values(roleMap).includes(existing.id)}>{existing.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </label> : <label className="block space-y-1 text-sm">
                   <span>Name der Rolle {index + 1}</span>
                   <Input value={role.name} required maxLength={80} onChange={event => onDraftChange({ ...draft, roles: draft.roles.map(item => item.id === role.id ? { ...item, name: event.target.value } : item) })} />

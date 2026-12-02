@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, ReactElement } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useListTemplates } from '@workspace/api-client-react';
-import { Camera, FileText, Loader2, RotateCw } from 'lucide-react';
+import { Braces, Camera, ChevronDown, FileText, Loader2, Play, RotateCw } from 'lucide-react';
 import { KiSteps } from '@/components/KiSteps';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { categoryLabel, sortTemplates } from '@/lib/templateFilters';
 import { AiDraftRequestError, aiDraftCategories, analyzeAiDraft, prepareAiDraftImage, saveAiDraft } from '@/lib/aiDraft';
@@ -16,7 +17,6 @@ import type { ExistingDraftRole } from './DraftReview';
 
 const noCrop = { left: 0, right: 0, top: 0, bottom: 0 };
 const cropLabels = { left: 'Links', right: 'Rechts', top: 'Oben', bottom: 'Unten' };
-const selectClass = 'min-h-11 w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 function jsonExample(category: AiDraftCategory) {
   const left = category.endsWith('_left');
@@ -81,9 +81,14 @@ export function AiDraftImport({ trigger, ...props }: ImportProps) {
           <DialogTitle>{props.variant ? 'Variante mit KI importieren' : 'Standard mit KI importieren'}</DialogTitle>
           <DialogDescription>{props.variant ? 'Übertrage eine Ecke und ordne die erkannten Rollen zu.' : 'Übertrage eine Ecke als privaten Entwurf in den Editor.'}</DialogDescription>
         </DialogHeader>
-        <details className="rounded-lg border border-border">
-          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">So funktioniert der Import (Animation)</summary>
-          <div className="border-t border-border p-3"><KiSteps guide="import" /></div>
+        <details className="group rounded-xl border border-border bg-muted/20">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-3.5 text-sm font-medium transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span className="flex size-6 items-center justify-center rounded-full bg-primary/15 text-primary"><Play className="size-3" aria-hidden="true" /></span>
+            So funktioniert der Import
+            <span className="text-xs font-normal text-muted-foreground">Kurze Animation</span>
+            <ChevronDown className="ml-auto size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+          </summary>
+          <div className="border-t border-border p-3 sm:p-4"><KiSteps guide="import" /></div>
         </details>
         {open && <ImportForm {...props} close={() => setOpen(false)} setSaving={busy => { saving.current = busy; }} />}
       </DialogContent>
@@ -252,23 +257,34 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
           <Button type="button" variant={source === 'text' ? 'default' : 'outline'} aria-pressed={source === 'text'} className="min-h-11 flex-1 sm:flex-none" onClick={() => changeSource('text')}><FileText className="mr-2 size-4" /> Text</Button>
         </div>}
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="min-w-0 space-y-1 text-sm font-semibold">
-            <span>Standardtyp</span>
-            <select value={category} disabled={!!variant} onChange={event => {
-              const next = aiDraftCategories.find(item => item === event.target.value);
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <p id="ai-category-label" className="text-sm font-semibold">Standardtyp</p>
+            <Select value={category} disabled={!!variant} onValueChange={value => {
+              const next = aiDraftCategories.find(item => item === value);
               if (next) setCategory(next);
-            }} className={selectClass}>
-              {aiDraftCategories.map(item => <option key={item} value={item}>{categoryLabel(item)}</option>)}
-            </select>
-          </label>
-          <label className="min-w-0 space-y-1 text-sm font-semibold">
-            <span>Tor in der Quelle</span>
-            <select value={direction} onChange={event => setDirection(event.target.value === 'down' ? 'down' : 'up')} className={selectClass}>
-              <option value="up">Oben</option>
-              <option value="down">Unten</option>
-            </select>
-          </label>
+            }}>
+              <SelectTrigger aria-labelledby="ai-category-label" className="min-h-11 w-full rounded-lg bg-background px-3.5 text-left text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="z-[70] rounded-xl">
+                {aiDraftCategories.map(item => <SelectItem key={item} value={item} className="min-h-10 rounded-md text-sm">{categoryLabel(item)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <p id="ai-direction-label" className="text-sm font-semibold">Tor in der Quelle</p>
+            <Select value={direction} onValueChange={value => setDirection(value === 'down' ? 'down' : 'up')}>
+              <SelectTrigger aria-labelledby="ai-direction-label" className="min-h-11 w-full rounded-lg bg-background px-3.5 text-left text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="z-[70] rounded-xl">
+                <SelectItem value="up" className="min-h-10 rounded-md text-sm">Oben im Bild</SelectItem>
+                <SelectItem value="down" className="min-h-10 rounded-md text-sm">Unten im Bild</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">Auf welcher Seite der Skizze liegt das Tor?</p>
+          </div>
         </div>
 
         {source === 'photo' ? <div className="space-y-3">
@@ -312,18 +328,26 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
             <span>Hinweis für die Analyse <span className="font-normal text-muted-foreground">(optional)</span></span>
             <Textarea value={notes} maxLength={1000} rows={2} placeholder="Z. B. Gestrichelte Pfeile sind Laufwege." onChange={event => setNotes(event.target.value)} />
           </label>
-        </div> : <div>
-          <label className="block space-y-1 text-sm font-semibold">
-            <span>{canUseFreeText ? 'Ablauf beschreiben oder Entwurf einfügen' : 'Entwurf als JSON einfügen'}</span>
-            <Textarea value={text} required maxLength={24000} rows={6} onChange={event => setText(event.target.value)}
+        </div> : <div className="space-y-3">
+          {!canUseFreeText && <div className="flex gap-3 rounded-xl border border-border bg-muted/30 p-3.5">
+            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary"><Braces className="size-4" aria-hidden="true" /></span>
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold">Fertigen Entwurf einfügen</p>
+              <p className="mt-0.5 text-muted-foreground">Füge hier einen Entwurf im JSON-Format ein, zum Beispiel aus Claude. Der Foto-Import ist für dein Team noch nicht aktiviert.</p>
+            </div>
+          </div>}
+          <div className="space-y-1.5">
+            <label htmlFor="ai-draft-text" className="block text-sm font-semibold">{canUseFreeText ? 'Ablauf beschreiben oder Entwurf einfügen' : 'Entwurf'}</label>
+            <Textarea id="ai-draft-text" value={text} required maxLength={24000} rows={7} onChange={event => setText(event.target.value)}
+              className={`rounded-xl bg-background px-3.5 py-3 text-sm ${canUseFreeText ? '' : 'font-mono text-xs leading-relaxed'}`}
               placeholder={canUseFreeText ? 'Z. B. Ecke links: Kurzer Pass zur ersten Anspielstation, während der zweite Spieler zum Pfosten läuft.' : '{ "title": "Kurze Ecke", … }'} />
-            {canUseFreeText && <span className="block text-xs font-normal text-muted-foreground">Beschreibe Ausgangspositionen, Pässe und Laufwege für bis zu drei Phasen.</span>}
-          </label>
-          {!text.trim() && <Button type="button" variant="ghost" size="sm" className="mt-1 min-h-10" onClick={() => setText(jsonExample(category))}>JSON-Beispiel einfügen</Button>}
+            {canUseFreeText && <p className="text-xs text-muted-foreground">Beschreibe Ausgangspositionen, Pässe und Laufwege für bis zu drei Phasen.</p>}
+            {!text.trim() && <Button type="button" variant="outline" size="sm" className="min-h-10 rounded-lg" onClick={() => setText(jsonExample(category))}><Braces className="mr-1.5 size-4" aria-hidden="true" />Beispiel einfügen</Button>}
+          </div>
         </div>}
       </fieldset>
 
-      {status.limit > 0 && <p className="text-xs text-muted-foreground">{status.remaining} von {status.limit} Analysen verfügbar</p>}
+      {status.limit > 0 && <p className="inline-flex w-fit items-center gap-2 rounded-full bg-muted/50 px-3 py-1 text-xs text-muted-foreground"><span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />{status.remaining} von {status.limit} Analysen diesen Monat</p>}
       {busy === 'analyzing' && <p role="status" className="text-sm text-muted-foreground">{source === 'photo' ? 'Die Skizze wird gelesen …' : 'Der Entwurf wird vorbereitet …'}</p>}
       {error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">

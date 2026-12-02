@@ -5,6 +5,7 @@ import { Link } from 'wouter';
 import { KiSteps } from '@/components/KiSteps';
 import { LANG } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent } from '@/components/ui/card';
 
 type Team = { id: string; name: string };
@@ -56,11 +57,13 @@ export function TeamMcpSettings({ teams, userId }: { teams: Team[]; userId: stri
       <p className="text-sm text-muted-foreground">{de
         ? 'Claude, ChatGPT und kompatible Assistenten können Vorlagen suchen und private Entwürfe für das ausgewählte Team anlegen.'
         : 'Claude, ChatGPT and compatible assistants can find templates and create private drafts for the selected team.'}</p>
-      <label className="block text-sm font-medium" htmlFor="mcp-team">Team</label>
-      <select id="mcp-team" className="max-w-full min-h-11 rounded-lg border border-border bg-background px-3 text-sm" value={team.id}
-        disabled={save.isPending} onChange={event => { setSelectedId(event.target.value); setCopyStatus(''); save.reset(); }}>
-        {data?.map(entry => entry && <option key={entry.team.id} value={entry.team.id}>{entry.team.name}</option>)}
-      </select>
+      <p id="mcp-team-label" className="text-sm font-medium">Team</p>
+      <Select value={team.id} disabled={save.isPending} onValueChange={value => { setSelectedId(value); setCopyStatus(''); save.reset(); }}>
+        <SelectTrigger aria-labelledby="mcp-team-label" className="min-h-11 w-full max-w-sm rounded-lg bg-background px-3.5 text-left text-sm"><SelectValue /></SelectTrigger>
+        <SelectContent className="rounded-xl">
+          {data?.map(entry => entry && <SelectItem key={entry.team.id} value={entry.team.id} className="min-h-10 rounded-md text-sm">{entry.team.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
       <p className="text-sm text-muted-foreground" role="status">{connection.enabled
         ? (connection.available ? (de ? 'Zugriff aktiv' : 'Access active') : (de ? 'Zugriff wegen fehlender Tarifberechtigung gesperrt' : 'Access blocked by current plan'))
         : (de ? 'Zugriff deaktiviert' : 'Access disabled')}</p>
