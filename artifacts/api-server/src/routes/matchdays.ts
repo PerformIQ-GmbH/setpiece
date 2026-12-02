@@ -1,10 +1,11 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray } from "drizzle-orm";
 import { db, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
-import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, parseParam } from "../lib/authorization";
+import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, requireTeamMembership, parseParam } from "../lib/authorization";
 import { checkEntitlement } from "../lib/entitlements";
 import { suggestAssignments, type SuggestionMode } from "../lib/roleSuitability";
 import { z } from "zod/v4";
+import { teamPlayerContent } from "../lib/variantContent";
 
 const router: IRouter = Router();
 
@@ -80,8 +81,9 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
 });
 
 router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const matchdayId = parseParam(req.params.matchdayId);
   const [matchday] = await db
@@ -104,8 +106,9 @@ router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<voi
     const [sp] = await db
       .select()
       .from(setPiecesTable)
-      .where(eq(setPiecesTable.id, mdsp.setPieceId));
-    if (sp) setPieces.push(sp);
+      .where(and(eq(setPiecesTable.id, mdsp.setPieceId), eq(setPiecesTable.teamId, teamId)));
+    const visible = sp && role === "player" ? teamPlayerContent(sp)?.piece : sp;
+    if (visible) setPieces.push(visible);
   }
 
   res.json({ ...matchday, setPieces });

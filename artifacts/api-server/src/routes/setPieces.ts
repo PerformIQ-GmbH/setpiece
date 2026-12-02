@@ -11,14 +11,14 @@ import {
   auditEventsTable,
   usersTable,
 } from "@workspace/db";
-import { requireTeamAccess, requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
+import { requireTeamMembership, requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
 import { checkEntitlement } from "../lib/entitlements";
 import { evaluateRolesForPlayers } from "../lib/roleSuitability";
 import { inArray } from "drizzle-orm";
 import { z } from "zod/v4";
 import { normalizeMedia } from "../lib/videoClip";
 import { isAdminUser, slugify } from "../lib/platformAdmin";
-import { isVariantBoard, publishContent, preservePublication, preserveLegacyPublication, remapBoardRoleIds, withoutPublication, PublicationValidationError } from "../lib/variantContent";
+import { isVariantBoard, publishContent, preservePublication, preserveLegacyPublication, remapBoardRoleIds, withoutPublication, teamPlayerContent, PublicationValidationError } from "../lib/variantContent";
 
 const router: IRouter = Router();
 
@@ -50,8 +50,9 @@ const listSetPiecesQuerySchema = z.object({
 });
 
 router.get("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const qParsed = listSetPiecesQuerySchema.safeParse(req.query);
   if (!qParsed.success) {
@@ -69,7 +70,7 @@ router.get("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
     pieces = pieces.filter((p) => p.status === statusFilter);
   }
 
-  res.json(pieces);
+  res.json(role === "player" ? pieces.flatMap((piece) => teamPlayerContent(piece)?.piece ?? []) : pieces);
 });
 
 router.post("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
@@ -162,8 +163,9 @@ router.post("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
 });
 
 router.get("/teams/:teamId/set-pieces/:setPieceId", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const setPieceId = parseParam(req.params.setPieceId);
 
@@ -181,6 +183,13 @@ router.get("/teams/:teamId/set-pieces/:setPieceId", async (req, res): Promise<vo
     .select()
     .from(setPieceRolesTable)
     .where(eq(setPieceRolesTable.setPieceId, setPieceId));
+
+  if (role === "player") {
+    const published = teamPlayerContent(piece, roles);
+    if (!published) { res.status(404).json({ error: "Set piece not found" }); return; }
+    res.json({ ...published.piece, roles: published.roles, assignments: [] });
+    return;
+  }
 
   const allAssignments = [];
   for (const role of roles) {
@@ -315,7 +324,7 @@ router.patch("/teams/:teamId/set-pieces/:setPieceId/status", async (req, res): P
 });
 
 router.get("/teams/:teamId/set-pieces/:setPieceId/match-pack", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const setPieceId = parseParam(req.params.setPieceId);
@@ -619,7 +628,7 @@ router.put("/teams/:teamId/set-pieces/:setPieceId/save-as-template", async (req,
 });
 
 router.get("/teams/:teamId/set-pieces/:setPieceId/preview", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const setPieceId = parseParam(req.params.setPieceId);

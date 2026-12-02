@@ -4,11 +4,11 @@ import type { Request, Response, NextFunction } from "express";
 
 type MemberRole = "head_coach" | "assistant_coach" | "player";
 
-export async function requireTeamAccess(
+export async function requireTeamMembership(
   req: Request,
   res: Response,
   requiredRoles?: MemberRole[],
-): Promise<string | null> {
+): Promise<{ teamId: string; role: MemberRole } | null> {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
     return null;
@@ -42,7 +42,11 @@ export async function requireTeamAccess(
     }
   }
 
-  return teamId;
+  return { teamId, role: membership.role };
+}
+
+export async function requireTeamAccess(req: Request, res: Response, requiredRoles?: MemberRole[]): Promise<string | null> {
+  return (await requireTeamMembership(req, res, requiredRoles))?.teamId ?? null;
 }
 
 export function requireCoachAccess(req: Request, res: Response): Promise<string | null> {

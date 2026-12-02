@@ -11,11 +11,12 @@ import { resetAllTips } from '@/components/editor/ContextualTip';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VideoClipEditor } from '@/components/VideoClips';
 import { SaveAsTemplateDialog } from '@/components/SaveAsTemplateDialog';
+import { AiDraftImport } from '@/components/ai-drafts/AiDraftImport';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine } from 'lucide-react';
 import { recordBoardVideo, shareOrDownloadVideo, videoExportSupported } from '@/components/editor/videoExport';
 import { clampViewAxis } from '@/components/editor/EditorCanvas';
 import { FIFA_PITCH } from '@/utils/pitchGeometry';
@@ -27,6 +28,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
 import { t } from '@/lib/i18n';
 import { editorKeyboardBlocked } from '@/components/editor/keyboardScope';
+import { aiDraftCategories, useAiDraftStatus } from '@/lib/aiDraft';
+import type { AiDraftResult } from '@/lib/aiDraft';
 
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 
@@ -44,6 +47,8 @@ export default function SetPieceEditor() {
   const { data: team } = useGetTeam(teamId);
   const { data: setPiece, isLoading, refetch } = useGetSetPiece(teamId, setPieceId);
   const { data: players } = useListPlayers(teamId);
+  const { data: aiDraftStatus } = useAiDraftStatus(teamId);
+  const aiDraftCategory = aiDraftCategories.find(item => item === setPiece?.category);
 
   const createRole = useCreateRole();
   const updateRole = useUpdateRole();
@@ -116,6 +121,7 @@ export default function SetPieceEditor() {
   const setEditorView = useEditorStore((s) => s.setView);
 
   const canvasRef = useRef<HTMLDivElement>(null);
+  const variantPanelRef = useRef<HTMLDivElement>(null);
   const canvasHandleRef = useRef<EditorCanvasHandle>(null);
   const [canvasSize, setCanvasSize] = useState({ width: 600, height: 500 });
 
@@ -164,6 +170,7 @@ export default function SetPieceEditor() {
   });
 
   const dirtyRef = useRef(false);
+  const loadingImportedVariant = useRef(false);
   const boardRevisionRef = useRef(0);
   const pendingSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingBoardWrite = useRef<Promise<boolean>>(Promise.resolve(true));
@@ -191,6 +198,7 @@ export default function SetPieceEditor() {
     dirtyRef.current = false;
     setSaveState('saved');
     return useEditorStore.subscribe((next, previous) => {
+      if (loadingImportedVariant.current) return;
       if (
         next.variants === previous.variants && next.activeVariantId === previous.activeVariantId &&
         next.defaultVariantId === previous.defaultVariantId && next.requiredVariantIds === previous.requiredVariantIds &&
@@ -307,6 +315,40 @@ export default function SetPieceEditor() {
       pendingSaveTimerRef.current = null;
     }
     return saveBoardData(buildBoardDataPayload());
+  };
+
+  const prepareVariantImport = async () => {
+    await Promise.all(pendingMetadataWrites.current);
+    if (pendingSaveTimerRef.current) {
+      clearTimeout(pendingSaveTimerRef.current);
+      pendingSaveTimerRef.current = null;
+    }
+    await pendingBoardWrite.current;
+    if (dirtyRef.current && !await saveBoardData()) {
+      throw new Error('Die Editor-Änderungen konnten nicht gespeichert werden. Versuche es erneut.');
+    }
+    const latest = (await refetch()).data;
+    if (!latest || latest.id !== setPieceId) throw new Error('Der aktuelle Standard konnte nicht geladen werden.');
+    return latest.versionNumber;
+  };
+
+  const showImportedVariant = async ({ variantId }: AiDraftResult) => {
+    try {
+      const latest = (await refetch({ throwOnError: true })).data;
+      const board = latest?.boardData as Partial<BoardData> | null | undefined;
+      if (!latest || !board || !variantId || !board.variants?.some(variant => variant.id === variantId)) throw new Error();
+      loadingImportedVariant.current = true;
+      try {
+        useEditorStore.getState().loadBoardData({ ...board, activeVariantId: variantId }, latest.roles);
+      } finally {
+        loadingImportedVariant.current = false;
+      }
+      setActiveRoleId(null);
+      toast({ title: 'Variante als Entwurf hinzugefügt', description: 'Die Variante ist im Editor ausgewählt.' });
+      requestAnimationFrame(() => variantPanelRef.current?.querySelector('select')?.focus());
+    } catch {
+      toast({ title: 'Variante gespeichert', description: 'Aktualisiere die Seite, um die neue Variante im Editor zu sehen.' });
+    }
   };
 
   const handlePublish = async () => {
@@ -1092,13 +1134,22 @@ export default function SetPieceEditor() {
         </div>
       </header>
 
-      <div className="shrink-0" inert={publishing} data-tutorial="variants">
+      <div ref={variantPanelRef} className="shrink-0" inert={publishing} data-tutorial="variants">
         <VariantPanel
           key={activeVariantId}
           variants={variants}
           activeVariant={activeVariant}
           defaultVariantId={defaultVariantId}
           requiredVariantIds={requiredVariantIds}
+          importAction={aiDraftCategory && aiDraftStatus?.enabled && (aiDraftStatus.photoEnabled || aiDraftStatus.textEnabled) ? (
+            <AiDraftImport key={setPieceId} teamId={teamId} status={aiDraftStatus}
+              variant={{ setPieceId, roles: setPiece.roles, category: aiDraftCategory, beforeSave: prepareVariantImport }}
+              onSaved={showImportedVariant} trigger={
+                <Button type="button" size="sm" variant="outline" className="min-h-10 px-3 text-xs">
+                  <ScanLine className="mr-1 size-3.5" /> Variante mit KI importieren
+                </Button>
+              } />
+          ) : undefined}
           onSelect={(id) => {
             if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
             useEditorStore.getState().switchVariant(id);

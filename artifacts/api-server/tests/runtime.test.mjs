@@ -10,7 +10,7 @@ import express from 'express';
 
 const require = createRequire(import.meta.url);
 const serverDirectory = fileURLToPath(new URL('..', import.meta.url));
-const temporary = await mkdtemp(path.join(os.tmpdir(), 'setpiece-runtime-'));
+const temporary = await mkdtemp(path.join(os.tmpdir(), '.setpiece-runtime-'));
 const publicDirectory = path.join(temporary, 'setpiece/dist/public');
 await mkdir(path.join(publicDirectory, 'assets'), { recursive: true });
 await writeFile(path.join(publicDirectory, 'index.html'), '<!doctype html><title>Synthetic SETPIECE</title>');
@@ -51,6 +51,7 @@ const loadApp = await compile('app.ts', {
   './lib/webhookHandlers': 'exports.WebhookHandlers = {};',
   './middlewares/authMiddleware': 'exports.authMiddleware = globalThis.__setpieceRuntimeTest.authMiddleware;',
   './routes': 'module.exports = globalThis.__setpieceRuntimeTest.apiRouter;',
+  './routes/mcp': 'exports.makeMcpRouter = () => (_req, _res, next) => next();',
   '@workspace/api-zod': 'exports.HealthCheckResponse = { parse: value => value };',
   'pino-http': 'module.exports = () => (_req, _res, next) => next();',
 });
@@ -113,6 +114,15 @@ test('API routes retain auth and unknown API routes return JSON 404', async () =
 test('production fails explicitly when the frontend build is absent', async () => {
   const { mountFrontend } = (await compile('lib/frontend.ts'))();
   assert.throws(() => mountFrontend(express(), path.join(temporary, 'missing')), /Frontend build missing/);
+});
+
+test('malformed AI request bodies are rejected without returning player or sketch content', async () => {
+  const response = await fetch(url + '/api/teams/synthetic/ai-drafts/analyze', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"synthetic-private-sketch"',
+  });
+  assert.equal(response.status, 400);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { code: 'input_invalid', error: 'Invalid AI draft payload' });
 });
 
 test('startup opens the public port without migrations, seeding or Stripe calls', async () => {

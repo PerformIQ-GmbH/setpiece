@@ -16,3 +16,5 @@ export * from "./auditEvents";
 export * from "./teamInvites";
 export * from "./pilotAccess";
 export * from "./complimentaryAccess";
+export * from "./aiDrafts";
+export * from "./mcp";

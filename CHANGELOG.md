@@ -1,6 +1,13 @@
 # Änderungen
 
-## Standardszenen November · unveröffentlicht
+## KI-Import und Agentenzugriff für den Team-Tarif · 02.12.2026
+
+- Offensive und defensive Ecken aus einer Handskizze, einem Tafelbild oder Text importieren. Trainer prüfen Rollen, Laufwege und Pässe, bevor sie den Standard im Editor speichern.
+- Einen Import als Variante übernehmen und den vorhandenen Rollen zuordnen. Spieler behalten bis zur nächsten Freigabe die veröffentlichte Version.
+- Der Head Coach kann MCP für sein Team freigeben oder widerrufen. Verbundene Assistenten durchsuchen die kuratierte Bibliothek und erstellen private Entwürfe mit Editor-Link.
+- Die Aktivierung und Abnahme des Piloten sind im [Betriebshandbuch](docs/DEPLOYMENT.md#team-pilot-für-ki-import-und-mcp) beschrieben.
+
+## Standardszenen November · veröffentlicht am 01.12.2026
 
 - 13 Angriffs- und 3 Defensivvorlagen mit 19 geschnittenen Clips. Die DEF-Vorlagen zeigen direkte und kurze Ecken als eigene Varianten, mit nummerierten Rollen und Angreifern.
 - Die Vorlagendetailansicht zeigt je Variante die Zeichnung, das Teamsignal und die Rollenaufträge.

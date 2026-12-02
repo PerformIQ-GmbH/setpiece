@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
-import { useRoute, useLocation } from 'wouter';
+import { useRoute, useLocation, useSearch } from 'wouter';
 import {
   getListSetPiecesQueryKey, useGetTeam, useListTemplates, useListSetPieces, useCreateSetPiece, useCloneSetPiece,
   useDeleteSetPiece, useUpdateSetPieceStatus,
@@ -16,7 +16,9 @@ import { SetPieceThumbnail } from '@/components/SetPieceThumbnail';
 import { PlaybookSelect } from '@/components/PlaybookSelect';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Archive, ArchiveRestore, Copy, Loader2, MoreHorizontal, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Copy, Loader2, MoreHorizontal, Plus, ScanLine, Sparkles, Trash2 } from 'lucide-react';
+import { AiDraftImport } from '@/components/ai-drafts/AiDraftImport';
+import { useAiDraftStatus } from '@/lib/aiDraft';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { TemplateDetail } from '@/components/templates/TemplateDetail';
 import { TemplateFilterBar } from '@/components/templates/TemplateFilterBar';
@@ -58,7 +60,9 @@ export default function Templates() {
 
 function TeamPlaybook({ teamId }: { teamId: string }) {
   const [, setLocation] = useLocation();
+  const search = useSearch();
   const { data: team } = useGetTeam(teamId);
+  const { data: aiDraftStatus } = useAiDraftStatus(teamId);
   const { data: templates } = useListTemplates();
   const { data: setPieces, refetch: refetchSP } = useListSetPieces(teamId, undefined, {
     query: { queryKey: getListSetPiecesQueryKey(teamId), refetchOnMount: 'always' },
@@ -87,6 +91,19 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
   const [collectionError, setCollectionError] = useState('');
   const [blankOpen, setBlankOpen] = useState(false);
   const [form, setForm] = useState({ title: '', category: 'offensive_corner_left' });
+  const openedTemplateLink = useRef<string | null>(null);
+  const linkedTemplateId = new URLSearchParams(search).get('vorlage');
+  useEffect(() => {
+    if (openedTemplateLink.current === linkedTemplateId) return;
+    if (!linkedTemplateId) {
+      openedTemplateLink.current = null;
+      return;
+    }
+    if (!templates) return;
+    openedTemplateLink.current = linkedTemplateId;
+    const linkedTemplate = templates.find(template => template.id === linkedTemplateId);
+    if (linkedTemplate) setDetail(linkedTemplate);
+  }, [linkedTemplateId, templates]);
 
   const allTemplates = templates ?? [];
   const shownTemplates = useMemo(() => sortTemplates(filterTemplates(allTemplates, filters)), [allTemplates, filters]);
@@ -265,9 +282,17 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
           <h1 className="font-display text-2xl font-bold text-white">Playbook</h1>
           <p className="mt-1 text-sm text-muted-foreground">Deine Standards und die Vorlagenbibliothek</p>
         </div>
-        <Button size="sm" className="min-h-10" onClick={() => setBlankOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> Leeren Standard anlegen
-        </Button>
+        <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
+          {aiDraftStatus?.enabled && (aiDraftStatus.photoEnabled || aiDraftStatus.textEnabled) && (
+            <AiDraftImport teamId={teamId} status={aiDraftStatus} onSaved={result => {
+              void queryClient.invalidateQueries({ queryKey: getListSetPiecesQueryKey(teamId) });
+              setLocation(result.editorPath);
+            }} trigger={<Button variant="outline" size="sm" className="min-h-11"><ScanLine className="mr-2 size-4" /> Mit KI importieren</Button>} />
+          )}
+          <Button size="sm" className="min-h-11" onClick={() => setBlankOpen(true)}>
+            <Plus className="mr-2 h-4 w-4" /> Leeren Standard anlegen
+          </Button>
+        </div>
       </div>
 
       {setPieces && (pieces.length > 0 || collections.length > 0) && (
