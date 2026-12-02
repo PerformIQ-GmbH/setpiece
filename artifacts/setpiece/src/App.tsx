@@ -15,6 +15,7 @@ import NotFound from "./pages/not-found";
 import { InstallPrompt } from "./components/InstallPrompt";
 
 import { Contact, Privacy } from "./pages/PublicInfo";
+import KiVerbinden from "./pages/KiVerbinden";
 import { PublicFooter } from "./components/PublicLayout";
 
 const Landing = lazy(() => import("./pages/Landing"));
@@ -80,6 +81,7 @@ function AppRouter() {
       <Route path="/teams/:teamId/readiness" component={Readiness} />
       <Route path="/teams/:teamId/ghost/:setPieceId" component={GhostMode} />
       <Route path="/pricing" component={Pricing} />
+      <Route path="/ki-verbinden" component={KiVerbinden} />
       <Route path="/kontakt" component={Contact} />
       <Route path="/datenschutz" component={Privacy} />
       <Route path="/settings" component={Settings} />
