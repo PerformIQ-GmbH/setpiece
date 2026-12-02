@@ -7,7 +7,16 @@ id = "3B4_FFSkEVBkAeYMFRJ2e"
 [[services]]
 localPort = 8080
 name = "API Server"
-paths = ["/api"]
+# MCP und OAuth liegen bewusst ausserhalb von /api (feste Pfade laut MCP-Spezifikation).
+paths = [
+  "/api",
+  "/mcp",
+  "/authorize",
+  "/token",
+  "/revoke",
+  "/.well-known/oauth-authorization-server",
+  "/.well-known/oauth-protected-resource",
+]
 
 [services.development]
 run = "npm exec --yes --package=pnpm@11.25.0 -- pnpm --filter @workspace/api-server run dev"
