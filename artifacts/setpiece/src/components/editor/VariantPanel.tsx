@@ -1,14 +1,16 @@
 import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { ChevronDown, Copy } from 'lucide-react';
 
 type VariantPatch = { name?: string; recognitionCue?: string; teamSignal?: string };
 
 export interface VariantPanelProps {
   variants: { id: string; name: string }[];
-  activeVariant: { id: string; name: string; recognitionCue: string; teamSignal: string };
+  activeVariant: { id: string; name: string; recognitionCue: string; teamSignal: string; coachingNotes?: unknown };
   defaultVariantId: string;
   onSelect: (id: string) => void;
   onDuplicate: () => void;
+  importAction?: ReactNode;
   onUpdate: (patch: VariantPatch) => void;
   onSetDefault: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -69,7 +71,7 @@ function VariantField({ label, value, placeholder, maxLength, required, onCommit
   );
 }
 
-export function VariantPanel({ variants, activeVariant, defaultVariantId, onSelect, onDuplicate, onUpdate, onSetDefault, onDelete, requiredVariantIds = variants.map((variant) => variant.id), onSetRequired }: VariantPanelProps) {
+export function VariantPanel({ variants, activeVariant, defaultVariantId, onSelect, onDuplicate, importAction, onUpdate, onSetDefault, onDelete, requiredVariantIds = variants.map((variant) => variant.id), onSetRequired }: VariantPanelProps) {
   const selectId = useId();
   const isDefault = activeVariant.id === defaultVariantId;
   const isRequired = requiredVariantIds.includes(activeVariant.id);
@@ -97,6 +99,7 @@ export function VariantPanel({ variants, activeVariant, defaultVariantId, onSele
           <Copy className="h-3.5 w-3.5" aria-hidden="true" />
           Alternative kopieren
         </button>
+        {importAction}
       </div>
       <details className="group">
         <summary className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
@@ -108,6 +111,12 @@ export function VariantPanel({ variants, activeVariant, defaultVariantId, onSele
           <VariantField label="Gegner erkennen" value={activeVariant.recognitionCue} placeholder="Z. B. der erste Pfosten ist frei" maxLength={240} onCommit={(recognitionCue) => onUpdate({ recognitionCue })} />
           <VariantField label="Teamsignal" value={activeVariant.teamSignal} placeholder="Z. B. eine Hand heben" maxLength={240} onCommit={(teamSignal) => onUpdate({ teamSignal })} />
         </div>
+        {typeof activeVariant.coachingNotes === 'string' && activeVariant.coachingNotes.trim() && (
+          <div className="my-2 rounded-lg border border-border bg-background p-2 text-sm">
+            <h3 className="mb-1 text-xs font-semibold">Coachinghinweise für diese Variante</h3>
+            <p className="whitespace-pre-line break-words text-muted-foreground">{activeVariant.coachingNotes}</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-2">
           {onSetRequired && (
             <label className="inline-flex min-h-10 items-center gap-2 text-xs font-medium">

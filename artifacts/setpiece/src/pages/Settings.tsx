@@ -9,6 +9,7 @@ import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { motion } from 'framer-motion';
 import { PilotAccessPanel } from '@/components/PilotAccessPanel';
 import { teamPlanLabel, tierLabel } from '@/lib/team-plan';
+import { TeamMcpSettings } from '@/components/TeamMcpSettings';
 
 const BASE = import.meta.env.BASE_URL || '/';
 
@@ -110,6 +111,7 @@ export default function Settings() {
         </motion.div>
 
         {team && <PilotAccessPanel team={team} onRedeemed={() => { void refetch(); }} />}
+        {!!teams?.length && auth?.user?.id && <TeamMcpSettings teams={teams} userId={auth.user.id} />}
         {team && (
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <Card className="bg-card border-border mb-6">

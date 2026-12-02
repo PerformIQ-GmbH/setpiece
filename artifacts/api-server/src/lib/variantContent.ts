@@ -97,10 +97,26 @@ export function playerContent(piece: Piece, roles: ContentRole[]): { piece: Piec
   const publication = piece.boardData?.publishedContent as PublishedContent | undefined;
   if (publication) {
     // Deleted/reassigned roles cannot be resurrected by a publication snapshot.
-    return { publication, piece: { ...piece, ...publication, boardData: publication.boardData }, roles: publication.roles.filter(role => roles.some(current => current.id === role.id)) };
+    return {
+      publication,
+      piece: { ...piece, boardData: publication.boardData, title: publication.title,
+        description: publication.description ?? null, coachingNotes: publication.coachingNotes ?? null },
+      roles: publication.roles.filter(role => roles.some(current => current.id === role.id)),
+    };
   }
   if (isVariantBoard(piece.boardData)) return null;
   return { piece, roles };
+}
+
+/** Signed-in team players may read the published drawing, while coach history stays private. */
+export function teamPlayerContent<T extends Piece>(piece: T, roles: ContentRole[] = []) {
+  const content = playerContent(piece, roles);
+  if (!content) return null;
+  const { title, description, coachingNotes, boardData } = content.piece;
+  return {
+    piece: { ...piece, title, description, coachingNotes, boardData, lastSavedBoardSnapshot: null, previewImageUrl: null },
+    roles: content.roles,
+  };
 }
 
 export function variantTask(piece: Piece, role: ContentRole, variantId?: string) {

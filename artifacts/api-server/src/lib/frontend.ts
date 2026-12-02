@@ -15,6 +15,6 @@ export function mountFrontend(app: Express, publicDirectory: string) {
       return;
     }
     res.set("Cache-Control", "no-cache");
-    res.sendFile(indexFile);
+    res.sendFile("index.html", { root: publicDirectory });
   });
 }

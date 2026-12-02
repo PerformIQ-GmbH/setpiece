@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable, auditEventsTable } from "@workspace/db";
-import { requireCoachAccess, requireTeamAccess, parseParam } from "../lib/authorization";
+import { requireCoachAccess, parseParam } from "../lib/authorization";
 import { z } from "zod/v4";
 
 const router: IRouter = Router();
@@ -41,7 +41,7 @@ async function verifyPlayerBelongsToTeam(playerId: string, teamId: string): Prom
 }
 
 router.get("/teams/:teamId/set-pieces/:setPieceId/roles", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const setPieceId = parseParam(req.params.setPieceId);
@@ -145,7 +145,7 @@ router.delete("/teams/:teamId/set-pieces/:setPieceId/roles/:roleId", async (req,
 });
 
 router.get("/teams/:teamId/set-pieces/:setPieceId/assignments", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const setPieceId = parseParam(req.params.setPieceId);

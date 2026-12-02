@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, playersTable, playerReadinessTable, matchdaySetPiecesTable, matchdaysTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, quizAttemptsTable } from "@workspace/db";
-import { requireTeamAccess } from "../lib/authorization";
+import { requireCoachAccess } from "../lib/authorization";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskReadiness, isVariantBoard } from "../lib/variantContent";
 
@@ -14,7 +14,7 @@ const readinessQuerySchema = z.object({
 });
 
 router.get("/teams/:teamId/readiness", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const parsed = readinessQuerySchema.safeParse(req.query);

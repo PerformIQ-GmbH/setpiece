@@ -1,19 +1,35 @@
 # Status · SETPIECE
 
-**Stand 27.11.2026: Admin-Bereich, 39 Vorlagen, Anstoss-Kategorie und bezahlter Checkout sind live unter https://setpiece.performiq.ch/.**
+**Stand 02.12.2026. SETPIECE ist mit 55 Vorlagen live. Der KI-Import und Remote-MCP sind lokal umgesetzt.**
 
+
+## November-Standards live
+
+[PR #31](https://github.com/PerformIQ-GmbH/setpiece/pull/31) ist als `f700668f293347fdc5891c1f31c2e11d7d986f36` gemergt. [Linux- und Windows-CI](https://github.com/PerformIQ-GmbH/setpiece/actions/runs/46759000004) bestanden. Replit veröffentlichte `f9a7fbc` mit identischem Dateibaum `6cedcf10c0d4e813b85f0d44a7650664472f17c1`.
+
+Vor den Datenbankschritten wurde ein verschlüsseltes Produktionsbackup ausserhalb des Arbeitsrepo im Replit-Konto erstellt und mit PostgreSQL 16.10 isoliert wiederhergestellt. Für den portablen Restore wurden ausschliesslich die anbieterspezifischen `pg_attver`-Attribute ausgefiltert. Die Zeilenzahlen der Kernobjekte stimmten überein. Die ausstehende additive Beitrittsmigration wurde an der Kopie erprobt und für Entwicklung und Produktion bestätigt.
+
+Die 19 MP4 liefern HTTP 206 mit korrektem Typ und Länge. Nach dem Trockenlauf mit 16 geplanten Eingaben schrieb der gezielte Import 16 neue Vorlagen. Die öffentliche App lieferte beim Livecheck um **01.12.2026 23:30 Uhr Zürich** das neue Varianten-Bundle `/assets/index-CsIf9IWl.js` und Health 200. Die öffentliche API lieferte 55 Vorlagen, darunter exakt 16 aus dem Import, 19 zugeordnete MP4 und drei DEF-Vorlagen mit jeweils zwei Varianten und zehn Rollen.
+
+## KI-Import und Remote-MCP für den Team-Tarif · 02.12.2026
+
+Lokal umgesetzt auf `plan/ki-standardentwurf-und-mcp`. Nora verantwortete Entwurfsdienst, Bildverarbeitung und Zugriffsregeln. Mia baute Foto-/Texteinstieg, Vorschau und Variantenabgleich. Leo prüfte die Datenbank- und Spielerpfade unabhängig. Alex integrierte Remote-MCP und die teambezogene Freigabe in den Einstellungen.
+
+Trainer können eine offensive oder defensive Ecke aus einer einzelnen Skizze oder einem Text übernehmen. Der Import zeichnet Rollen, Gegner, Ball und bis zu drei Phasen im bestehenden Editor. Kameraausschnitt, Korrekturen und gewählte Vorschläge sind vor dem Speichern prüfbar. Ein erneuter Aufruf mit derselben UUID erzeugt keinen zweiten Entwurf. Beim Variantenimport bleiben bestehende Veröffentlichungen bis zur nächsten Freigabe bestehen. MCP bietet die kuratierte Bibliothek und private Entwürfe im gewählten Team an. Der Head Coach kann die Verbindung für das Team aktivieren oder widerrufen.
+
+Die Abnahme auf isoliertem PostgreSQL und in Edge umfasste Rechte, Fremdteam, Downgrade, Widerruf, mehrere gleichzeitige Anfragen, Kontingent, atomare Speicherung, Spieleransicht und OAuth mit PKCE. 218 Tests bestanden, drei bestehende bedingte Tests wurden übersprungen. Foto-/Textvorschau, Variantenübergabe und MCP-Einstellungen wurden bei 390 und 1280 px mit fiktiver API geprüft. Produktionsbuild und lokaler Start mit Einstellungsseite und MCP-Discovery waren erfolgreich. Der Bildanbieter war in den Tests simuliert. Die Qualitätsprobe mit 30 Skizzen, der Vergleich in vier Teams und die Verbindung mit je einem echten Claude- und ChatGPT-Workspace stehen aus. Merge, Deployment und Live-Abnahme stehen aus. [Pilotbetrieb](DEPLOYMENT.md#team-pilot-für-ki-import-und-mcp)
 
 ## 13 Spielszenen und Vorlagen vom 01.12.2026
 
 Der Vorlagenimport enthält neun Eckball- und vier Freistossvorlagen mit Rollen, gegnerischer Staffelung, Lauf- und Ballwegen, Ausweichlösung und Trainingsrückmeldung. Sichtbare Aktionen und modellierte Zwischenkontakte sind in den Vorlagentexten gekennzeichnet. Die 13 geschnittenen MP4 liegen lokal im Szenenordner unter `2611-Tore-Standard/Schnitte`.
 
-`schnittliste.json` ordnet lokale Dateien, Vorlagen und Inhalts-Hashes zu. Nach Ablage der MP4 unter den angegebenen `storagePath`-Werten kann der bestehende Vorlagenimport die Videoreferenzen über `SETPIECE_2611_MEDIA_BASE_URL` anlegen. Die Variable erwartet die HTTPS-Basis des Speichers mit abschliessendem Schrägstrich. Der lokale Stand umfasst keine Veröffentlichung in der Livebibliothek. Alle MP4 wurden vollständig decodiert. Die Vorschau wurde in Edge bei 1366 und 390 px geprüft, inklusive Wiedergabe jedes Clips. Der Produktionsbuild war erfolgreich. 196 Tests bestanden, drei waren unter den lokalen Bedingungen übersprungen. Der Import wurde mit einer simulierten Datenbank geprüft.
+`schnittliste.json` ordnet lokale Dateien, Vorlagen und Inhalts-Hashes zu. Nach Ablage der MP4 unter den angegebenen `storagePath`-Werten kann der bestehende Vorlagenimport die Videoreferenzen über `SETPIECE_2611_MEDIA_BASE_URL` anlegen. Die Variable erwartet die HTTPS-Basis des Speichers mit abschliessendem Schrägstrich. Alle MP4 wurden vollständig decodiert. Die Vorschau wurde in Edge bei 1366 und 390 px geprüft, inklusive Wiedergabe jedes Clips. Der Produktionsbuild war erfolgreich. 196 Tests bestanden, drei waren unter den lokalen Bedingungen übersprungen. Der Import wurde mit einer simulierten Datenbank geprüft.
 
 ## Eckball-Defensive vom 01.12.2026
 
 Drei lokale Katalogvorlagen mit insgesamt sechs Taktikvarianten. Atlético spielt im Trainingsmodell mit neun Mannzuordnungen und einem Raumspieler. PSG staffelt Zonen und Mannzuordnungen mit zwei getrennten Rückraumaufgaben. Paris FC staffelt die beiden Flügelverteidiger und weist die dritte Anspielstation ausdrücklich zu. Jede Vorlage enthält eigene Rollenaufträge für die direkte und die kurze Ecke. Die Detailansicht zeigt die Nummern der zehn eigenen Rollen und die A-Nummern der Angreifer.
 
-Die sechs geschnittenen MP4 und die lokale `DEF-Vorlagen.html` liegen unter `Schnitte` im DEF-Szenenordner. `schnittliste.json` enthält die Quellzeiten und die gehashten Speicherpfade. `SETPIECE_2611_DEF_MEDIA_BASE_URL` bindet die Dateien nach der Ablage unter den angegebenen `storagePath`-Werten über den bestehenden Import ein. Die HTTPS-Basis endet mit einem Schrägstrich. Die Clip-Zuordnung bleibt unabhängig vom früheren Standardtore-Paket. Alle sechs MP4 wurden vollständig decodiert. Die Vorschau und der Variantenwechsel in der lokalen App wurden in Edge bei 1366 und 390 px geprüft. Der Build und 197 Tests liefen erfolgreich. Die Veröffentlichung in der Livebibliothek steht aus.
+Die sechs geschnittenen MP4 und die lokale `DEF-Vorlagen.html` liegen unter `Schnitte` im DEF-Szenenordner. `schnittliste.json` enthält die Quellzeiten und die gehashten Speicherpfade. `SETPIECE_2611_DEF_MEDIA_BASE_URL` bindet die Dateien nach der Ablage unter den angegebenen `storagePath`-Werten über den bestehenden Import ein. Die HTTPS-Basis endet mit einem Schrägstrich. Die Clip-Zuordnung bleibt unabhängig vom früheren Standardtore-Paket. Alle sechs MP4 wurden vollständig decodiert. Die Vorschau und der Variantenwechsel in der lokalen App wurden in Edge bei 1366 und 390 px geprüft. Der Build und 197 Tests liefen erfolgreich.
 
 ## Direktes Pfeil-Feedback im Editor 30.11.2026
 

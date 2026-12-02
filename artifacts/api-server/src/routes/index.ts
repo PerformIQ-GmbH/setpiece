@@ -18,10 +18,14 @@ import demoRouter from "./demo";
 import billingRouter from "./billing";
 import invitesRouter from "./invites";
 import platformAdminRouter from "./platformAdmin";
+import aiDraftsRouter from "./aiDrafts";
+import { mcpSettingsRouter } from "./mcp";
 
 const router: IRouter = Router();
 
 router.use(authRouter);
+router.use(aiDraftsRouter);
+router.use(mcpSettingsRouter);
 router.use(platformAdminRouter);
 router.use(teamsRouter);
 router.use(membershipsRouter);

@@ -485,7 +485,7 @@ function readinessFixture(initial) {
   load("artifacts/api-server/src/routes/readiness.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
     "../lib/variantContent": variantContent, "../lib/videoClip": videoClip,
-    "../lib/authorization": { async requireTeamAccess() { return "team"; } },
+    "../lib/authorization": { async requireCoachAccess() { return "team"; } },
   });
   return { db, ...h };
 }
@@ -788,7 +788,7 @@ function matchdayFixture(initial) {
   const db = database(initial), h = harness();
   load("artifacts/api-server/src/routes/matchdays.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
-    "../lib/entitlements": {}, "../lib/roleSuitability": {},
+    "../lib/entitlements": {}, "../lib/roleSuitability": {}, "../lib/variantContent": variantContent,
     "../lib/authorization": { async requireCoachAccess() { return "team"; }, parseParam: value => value },
   });
   return { db, ...h };

@@ -73,6 +73,28 @@ Beschreibung und Kennzahlen: [ADMIN](ADMIN.md).
 - **Migration:** `lib/db/migrations/20261127_complimentary_access.sql` ist additiv (zwei neue Tabellen `complimentary_access` und `complimentary_access_events`) und wurde auf keiner Datenbank angewandt. Nach Backup in Entwicklung und Produktion gezielt ausführen; Replit-Vorschläge zum Löschen von Tabellen nicht bestätigen. Rückweg: beide Tabellen löschen. Ohne Migration laufen Teamabfragen und Kennzahlen weiter, Benutzersuche und Gratiszugang melden Fehler.
 - **Prüfschritte nach dem Deployment:** (1) Abgemeldet `GET /api/platform-admin/stats` ergibt 401. (2) Mit einem normalen Konto 403. (3) Mit `admin@performiq.ch` (E-Mail bestätigt) erscheint «Admin» im Menü und `/admin` zeigt Zahlen. (4) Testteam: Gratiszugang vergeben, Plan in Einstellungen prüfen, widerrufen; Protokollzeile in `complimentary_access_events` kontrollieren. Keine echten Spielerdaten dafür verwenden.
 
+## Team-Pilot für KI-Import und MCP
+
+Zuerst ein Backup und eine isolierte Testdatenbank bereitstellen. Die additiven Migrationen `20261202_ai_drafts.sql` und `20261202_mcp_connections.sql` anwenden, bevor der Pilot aktiviert wird. Die Produktivfreigabe für den Bildanbieter richtet sich nach der vereinbarten Verarbeitung von Vereinsmaterial. Im Test fiktive Teams, Rollen und Tafelfotos verwenden.
+
+| Einstellung | Pilotbetrieb |
+| --- | --- |
+| `SETPIECE_AI_DRAFTS_ENABLED=true` | Foto- und Texteinstieg für berechtigte Trainer im Team-Tarif. Standardmässig aus. |
+| `SETPIECE_AI_DRAFTS_TEAM_IDS` | Im Pilot die vorgesehenen Team-IDs kommagetrennt setzen. Ein leerer Wert lässt alle berechtigten Teams zu. |
+| `SETPIECE_AI_DRAFTS_MONTHLY_LIMIT` | Analysen pro Team und UTC-Kalendermonat. Standard 30. Analyseversuche zählen ab Reservierung, auch bei einem späteren Providerfehler oder Abbruch. |
+| `SETPIECE_AI_DRAFTS_OPENAI_API_KEY` und `SETPIECE_AI_DRAFTS_MODEL` | Serverseitige Konfiguration für Foto und Freitext über die Responses API. Ohne diese beiden Werte können Trainer weiterhin gültiges Entwurfs-JSON einfügen. |
+| `SETPIECE_MCP_ENABLED=true` | Separater Schalter für den Remote-Connector. Der Head Coach aktiviert den Zugang danach unter «Einstellungen» für das ausgewählte Team. |
+| `SETPIECE_MCP_ORIGIN` | Kanonische HTTPS-Origin der SETPIECE-App ohne Pfad. Fällt auf `https://` + `APP_DOMAIN` zurück. Der Connector verwendet `/mcp`. |
+| `SETPIECE_MCP_CLIENTS` | JSON-Liste vorab registrierter Clients. Jeder Client hat `id`, `name`, `redirectUris` und optional `secret` mit mindestens 32 Zeichen. Exakte HTTPS-Callbacks eintragen. Der Server unterstützt PKCE S256, öffentliche Clients (`none`) und optionale Secrets via `client_secret_post`. |
+
+In Claude «Use your own OAuth client» wählen und die registrierte Client-ID verwenden. Für ChatGPT die Callback-URL aus der Verwaltung dieses Connectors übernehmen. Die beiden echten Workspace-Verbindungen in der Testumgebung einzeln abnehmen. Der OAuth-Dialog bindet jede Verbindung an genau ein Team. Der Widerruf in den SETPIECE-Einstellungen deaktiviert alle Tokens und offenen Autorisierungscodes dieses Teams. [Claude Custom Connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp) · [ChatGPT MCP-Authentifizierung](https://developers.openai.com/plugins/build/auth)
+
+Die Abnahme umfasst Entwurfserstellung per Foto und Text, Wiederholung mit derselben UUID, Import als Variante mit Rollenabgleich, unveränderte Spieleransicht bis zur nächsten Freigabe, Fremdteam, Downgrade, Widerruf, Kontingent und Provider-Ausfall. Die PostgreSQL-Regressionen laufen mit `SETPIECE_AI_TEST_DATABASE_URL` gegen die isolierte Loopback-Datenbank `setpiece_ai_test` in automatisch angelegten Testschemata. Für den Pilot mit 30 fiktiven Skizzen Dauer, taktische Korrekturen und Providerverbrauch pro brauchbarem Entwurf erfassen. Vier Teams vergleichen den Import mit dem Zeichnen derselben Szene im Editor. Abnahmekriterien und Ablauf stehen im [Pilotplan](PLAN-KI-STANDARDENTWURF-UND-MCP.md).
+
+`SETPIECE_MCP_TEST_BROWSER_CHANNEL=msedge` ergänzt bei laufender isolierter Testdatenbank den echten Browser-POST des OAuth-Dialogs. Der Test fängt die Weiterleitung auf einen fiktiven Client ab.
+
+Zum Pausieren die Flags ausschalten und neu deployen. Für einen dauerhaften Widerruf zuerst die betroffenen Team-Verbindungen entfernen. Die Migrationen können für einen späteren Neustart liegen bleiben.
+
 ## Release und Liveabnahme
 
 - PR, Head-SHA und grüne Linux-/Windows-Checks dokumentieren; Reviewer bestätigt Auth-, Zugriffs- und Zahlungsänderungen.

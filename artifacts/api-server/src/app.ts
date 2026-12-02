@@ -1,4 +1,4 @@
-import express, { type Express } from "express";
+import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
@@ -9,6 +9,7 @@ import healthRouter from "./routes/health";
 import { logger } from "./lib/logger";
 import { WebhookHandlers } from "./lib/webhookHandlers";
 import { mountFrontend } from "./lib/frontend";
+import { makeMcpRouter } from "./routes/mcp";
 
 const app: Express = express();
 
@@ -31,6 +32,8 @@ app.use(
     },
   }),
 );
+app.use(cookieParser());
+app.use(makeMcpRouter());
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",")
   : [];
@@ -56,7 +59,6 @@ app.use(
     },
   }),
 );
-app.use(cookieParser());
 app.use('/api', (_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
@@ -94,6 +96,11 @@ app.post(
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
+const rejectInvalidAiBody: ErrorRequestHandler = (error, _req, res, next) => {
+  if (![400, 413, 415].includes(error?.status)) { next(error); return; }
+  res.status(error.status).json({ code: "input_invalid", error: "Invalid AI draft payload" });
+};
+app.use("/api/teams/:teamId/ai-drafts", rejectInvalidAiBody);
 app.use("/api", healthRouter, authMiddleware, router);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });

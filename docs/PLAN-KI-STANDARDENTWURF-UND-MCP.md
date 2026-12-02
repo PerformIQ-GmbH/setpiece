@@ -1,6 +1,6 @@
 # SETPIECE · Skizzenimport und Agentenzugriff im Team-Tarif
 
-Stand 01.12.2026 · Produktvorschlag von Alex · zur Entscheidung
+Stand 02.12.2026 · Umsetzung von Vince beauftragt · Pilotfreigabe offen
 
 ## Empfehlung
 
