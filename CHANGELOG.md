@@ -5,6 +5,7 @@
 - Offensive und defensive Ecken aus einer Handskizze, einem Tafelbild oder Text importieren. Trainer prüfen Rollen, Laufwege und Pässe, bevor sie den Standard im Editor speichern.
 - Einen Import als Variante übernehmen und den vorhandenen Rollen zuordnen. Spieler behalten bis zur nächsten Freigabe die veröffentlichte Version.
 - Der Head Coach kann MCP für sein Team freigeben oder widerrufen. Verbundene Assistenten durchsuchen die kuratierte Bibliothek und erstellen private Entwürfe mit Editor-Link.
+- Animierte Anleitungen für «Mit KI importieren» und die Claude-Verbindung: öffentlich unter `/ki-verbinden`, in den Einstellungen unter «KI-Assistenten verbinden (MCP)» und im Import-Dialog.
 - Die Aktivierung und Abnahme des Piloten sind im [Betriebshandbuch](docs/DEPLOYMENT.md#team-pilot-für-ki-import-und-mcp) beschrieben.
 
 ## Standardszenen November · veröffentlicht am 01.12.2026

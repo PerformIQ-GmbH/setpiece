@@ -3,6 +3,7 @@ import type { FormEvent, ReactElement } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useListTemplates } from '@workspace/api-client-react';
 import { Camera, FileText, Loader2, RotateCw } from 'lucide-react';
+import { KiSteps } from '@/components/KiSteps';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -80,6 +81,10 @@ export function AiDraftImport({ trigger, ...props }: ImportProps) {
           <DialogTitle>{props.variant ? 'Variante mit KI importieren' : 'Standard mit KI importieren'}</DialogTitle>
           <DialogDescription>{props.variant ? 'Übertrage eine Ecke und ordne die erkannten Rollen zu.' : 'Übertrage eine Ecke als privaten Entwurf in den Editor.'}</DialogDescription>
         </DialogHeader>
+        <details className="rounded-lg border border-border">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">So funktioniert der Import (Animation)</summary>
+          <div className="border-t border-border p-3"><KiSteps guide="import" /></div>
+        </details>
         {open && <ImportForm {...props} close={() => setOpen(false)} setSaving={busy => { saving.current = busy; }} />}
       </DialogContent>
     </Dialog>

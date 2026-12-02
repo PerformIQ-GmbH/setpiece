@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plug } from 'lucide-react';
+import { Link } from 'wouter';
+import { KiSteps } from '@/components/KiSteps';
 import { LANG } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -73,6 +75,13 @@ export function TeamMcpSettings({ teams, userId }: { teams: Team[]; userId: stri
         </Button>
       </>}
       {save.error && <p className="text-sm text-destructive" role="alert">{save.error.message}</p>}
+      {de && <details className="rounded-lg border border-border">
+        <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">So verbindest du Claude (Animation)</summary>
+        <div className="space-y-3 border-t border-border p-3">
+          <KiSteps guide="connect" />
+          <p className="text-sm text-muted-foreground">Alle Schritte mit Hinweisen: <Link href="/ki-verbinden" className="text-primary underline underline-offset-4">Anleitung ansehen</Link></p>
+        </div>
+      </details>}
       {connection.endpoint && <div className="space-y-2">
         <label className="block text-sm font-medium" htmlFor="mcp-url">{de ? 'MCP-Server-Adresse' : 'MCP server URL'}</label>
         <div className="flex flex-wrap gap-2">
