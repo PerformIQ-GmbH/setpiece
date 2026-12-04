@@ -9,6 +9,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 async function getCredentials() {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+  const publishableKey = process.env.STRIPE_PUBLISHABLE_KEY?.trim();
+  if (secretKey && publishableKey) return { secretKey, publishableKey };
+  if (secretKey || publishableKey) throw new Error("Configure both Stripe API keys");
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? 'repl ' + process.env.REPL_IDENTITY
@@ -79,12 +84,18 @@ export async function getStripeSync(): Promise<StripeSyncClient> {
     const { StripeSync } = await import('stripe-replit-sync');
     const secretKey = await getStripeSecretKey();
 
+    const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+    if (process.env.STRIPE_SECRET_KEY?.trim() && !stripeWebhookSecret) {
+      throw new Error("STRIPE_WEBHOOK_SECRET is required with direct Stripe API credentials");
+    }
+
     stripeSync = new StripeSync({
       poolConfig: {
         connectionString: process.env.DATABASE_URL!,
         max: 2,
       },
       stripeSecretKey: secretKey,
+      stripeWebhookSecret,
       stripeApiVersion: STRIPE_API_VERSION,
     });
   }

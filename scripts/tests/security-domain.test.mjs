@@ -157,7 +157,7 @@ const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: 
 function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret" }) {
   const db = database(initial);
   const h = harness();
-  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "@workspace/db": { db, ...schema }, "drizzle-orm": orm }, clock);
+  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "node:net": require("node:net"), "@workspace/db": { db, ...schema }, "drizzle-orm": orm }, clock, { process: { env: googleEnv } });
   const hashes = [];
   const sentEmails = [];
   load("artifacts/api-server/src/routes/auth.ts", {
@@ -424,6 +424,17 @@ test("login IP limits cannot be bypassed by changing email or supplying an untru
   const res = response();
   assert.equal(f.auth.limitAuthAttempts(request({ email: "fresh@example.invalid" }), res, "login"), false);
   assert.equal(res.statusCode, 429);
+});
+
+test("Google edge throttling requires one valid proxy address and separates clients", () => {
+  const f = authFixture({}, Date, undefined, { SETPIECE_GOOGLE_EDGE: "true" });
+  const bad = response();
+  assert.equal(f.auth.limitAuthAttempts(request({}, { headers: { "x-setpiece-client-ip": "192.0.2.1, 192.0.2.2" } }), bad, "register"), false);
+  assert.equal(bad.statusCode, 503);
+  const first = { headers: { "x-setpiece-client-ip": "192.0.2.1" } };
+  for (let n = 0; n < 20; n++) assert.equal(f.auth.limitAuthAttempts(request({}, first), response(), "register"), true);
+  assert.equal(f.auth.limitAuthAttempts(request({}, first), response(), "register"), false);
+  assert.equal(f.auth.limitAuthAttempts(request({}, { headers: { "x-setpiece-client-ip": "2001:db8::1" } }), response(), "register"), true);
 });
 
 function quizFixture(initial, link = { teamId: "team", playerScope: ["player"] }) {

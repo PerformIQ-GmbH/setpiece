@@ -9,8 +9,9 @@ export function PublicFooter() {
     <nav aria-label="Informationen" className="flex flex-wrap gap-x-6 gap-y-3">
       <Link href="/pricing" className="hover:text-foreground">Preise</Link>
       <Link href="/ki-verbinden" className="hover:text-foreground">KI &amp; Claude</Link>
-      <Link href="/kontakt" className="hover:text-foreground">Kontakt & Anbieter</Link>
+      <Link href="/kontakt" className="hover:text-foreground">Impressum</Link>
       <Link href="/datenschutz" className="hover:text-foreground">Datenschutz</Link>
+      <Link href="/agb" className="hover:text-foreground">AGB</Link>
     </nav>
   </footer>;
 }

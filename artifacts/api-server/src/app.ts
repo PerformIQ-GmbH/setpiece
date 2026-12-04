@@ -21,7 +21,7 @@ app.use(
         return {
           id: req.id,
           method: req.method,
-          url: req.url?.split("?")[0],
+          url: req.url?.split("?")[0].replace(/^(\/(?:api\/)?(?:p|join)\/)[^/]+/, "$1[redacted]"),
         };
       },
       res(res) {
@@ -32,6 +32,14 @@ app.use(
     },
   }),
 );
+if (process.env.SETPIECE_MIGRATION_FREEZE === "true") {
+  app.use("/api", healthRouter);
+  app.use((_req, res) => {
+    res.set({ "Cache-Control": "no-store", "Retry-After": "300" });
+    res.status(503).json({ error: "SETPIECE maintenance in progress" });
+  });
+}
+
 app.use(cookieParser());
 app.use(makeMcpRouter());
 const allowedOrigins = process.env.ALLOWED_ORIGINS
@@ -87,9 +95,13 @@ app.post(
       await WebhookHandlers.processWebhook(req.body as Buffer, sig);
       res.status(200).json({ received: true });
     } catch (error: unknown) {
+      if (error instanceof Error && 'type' in error && error.type === 'StripeSignatureVerificationError') {
+        logger.error('Stripe webhook signature rejected');
+        res.status(400).json({ error: 'Invalid webhook signature' });
+        return;
+      }
       logger.error({ err: error instanceof Error ? error.message : String(error) }, 'Webhook error');
-      const invalidSignature = error instanceof Error && error.name === 'StripeSignatureVerificationError';
-      res.status(invalidSignature ? 400 : 500).json({ error: 'Webhook processing error' });
+      res.status(500).json({ error: 'Webhook processing error' });
     }
   }
 );

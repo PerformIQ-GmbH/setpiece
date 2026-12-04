@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { isIP } from "node:net";
 import { type Request, type Response } from "express";
 import { db, sessionsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
@@ -97,7 +98,16 @@ export function limitAuthAttempts(req: Request, res: Response, action: AuthActio
   const limits = AUTH_LIMITS[action];
   const rawIdentity = action === "reset_password" ? req.body?.token : req.body?.email;
   const identity = typeof rawIdentity === "string" ? rawIdentity.trim().toLowerCase().slice(0, 1024) : "";
-  const keys = [{ key: `${action}:ip:${req.ip || req.socket?.remoteAddress || "unknown"}`, limit: limits.ip }];
+  let clientIp = req.ip || req.socket?.remoteAddress || "unknown";
+  if (process.env.SETPIECE_GOOGLE_EDGE === "true") {
+    const edgeIp = req.headers["x-setpiece-client-ip"];
+    if (typeof edgeIp !== "string" || !isIP(edgeIp)) {
+      res.status(503).json({ error: "Login temporarily unavailable" });
+      return false;
+    }
+    clientIp = edgeIp;
+  }
+  const keys = [{ key: `${action}:ip:${clientIp}`, limit: limits.ip }];
   if (identity) {
     keys.push({ key: `${action}:identity:${crypto.createHash("sha256").update(identity).digest("hex")}`, limit: limits.identity });
   }

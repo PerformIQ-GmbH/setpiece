@@ -179,6 +179,10 @@ export default function Register() {
             </svg>
             Mit Google fortfahren
           </Button>
+          <p className="mt-4 text-sm text-muted-foreground">
+            Für dein Konto gelten die <Link href="/agb" className="text-primary underline">AGB</Link>.
+            Informationen zur Datenbearbeitung findest du unter <Link href="/datenschutz" className="text-primary underline">Datenschutz</Link>.
+          </p>
         </div>
 
         <p className="text-center text-sm text-muted-foreground mt-6">
