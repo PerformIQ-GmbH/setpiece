@@ -70,6 +70,7 @@ function MemberPricing() {
     {team && <PilotAccessPanel team={team} onRedeemed={() => { void refetch(); }} />}
     <PlanGrid member currentTier={team?.tier} onSelect={handleUpgrade} loadingTier={loadingTier ?? (!team ? 'team-loading' : null)} />
     <p className="mt-6 text-sm leading-relaxed text-muted-foreground">Kostenpflichtige Tarife werden monatlich abgerechnet. Massgeblich sind die Angaben im Checkout. Dein bestehendes Abo verwaltest du in den Einstellungen.</p>
+    <p className="mt-4 text-sm"><Link href="/agb" className="text-primary underline">AGB einsehen</Link></p>
     <p className="mt-4 text-sm"><Link href="/kontakt" className="text-primary underline">Fragen zum Tarif?</Link></p>
   </div></CoachLayout>;
 }

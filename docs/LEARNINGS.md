@@ -2,6 +2,8 @@
 
 Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STATUS, Geschäftsentscheide in DECISIONS.
 
+- **03.12.2026 · Stripe-Webhooks:** Das Stripe-SDK kennzeichnet ungültige Signaturen über `error.type`. Der allgemeine `error.name` lautet bei diesem SDK-Fehler `Error`. Die SETPIECE-API liefert 400 für ungültige Signaturen und 500 für erneut zustellbare Verarbeitungsfehler.
+
 - **30.11.2026 · Spielerbeitritt:** Ein vorhandener Name verhindert eine zweite Selbstregistrierung im selben Team. Die Rückkehrmeldung braucht den teamspezifisch gehashten Browserbeleg aus `player_join_keys`. Der Beleg bleibt getrennt von öffentlichen API-Antworten und bestehenden Spieler-Projektionen.
 - **30.11.2026 · Druck:** Export-Marker nach der tatsächlich gerenderten Spielfeldgrösse skalieren. Tests für geometrische Positionen sollten die Markertypen anhand stabiler Merkmale erkennen, da sich die Grösse unabhängig von der Geometrie ändern kann.
 - **30.11.2026 · PDF-Pfeile:** Vektorpfade zwischen Spielfeldbild und transparentem Markerbild zeichnen. So bleiben die Linien beim Vergrössern scharf, und Marker decken gebundene Endpunkte weiterhin korrekt ab.

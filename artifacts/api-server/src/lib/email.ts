@@ -1,11 +1,15 @@
 import { Resend } from "resend";
-
-let cachedSettings: { apiKey: string; fromEmail: string } | null = null;
+import { logger } from "./logger";
 
 async function getResendCredentials(): Promise<{
   apiKey: string;
   fromEmail: string;
 }> {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const fromEmail = process.env.RESEND_FROM_EMAIL?.trim();
+  if (apiKey && fromEmail) return { apiKey, fromEmail };
+  if (apiKey || fromEmail) throw new Error("Configure both RESEND_API_KEY and RESEND_FROM_EMAIL");
+
   const hostname = process.env.REPLIT_CONNECTORS_HOSTNAME;
   const xReplitToken = process.env.REPL_IDENTITY
     ? "repl " + process.env.REPL_IDENTITY
@@ -62,7 +66,7 @@ export async function sendVerificationEmail(
 
   try {
     const { client, fromEmail } = await getResendClient();
-    await client.emails.send({
+    const { error } = await client.emails.send({
       from: `SETPIECE <${fromEmail}>`,
       to,
       subject: "Verify your SETPIECE account",
@@ -75,8 +79,9 @@ export async function sendVerificationEmail(
         </div>
       `,
     });
-  } catch (err) {
-    console.error("Failed to send verification email:", err);
+    if (error) logger.error({ providerError: error.name }, "Resend rejected verification email");
+  } catch {
+    logger.error("Verification email dispatch failed");
   }
 }
 
@@ -89,7 +94,7 @@ export async function sendPasswordResetEmail(
 
   try {
     const { client, fromEmail } = await getResendClient();
-    await client.emails.send({
+    const { error } = await client.emails.send({
       from: `SETPIECE <${fromEmail}>`,
       to,
       subject: "Reset your SETPIECE password",
@@ -102,7 +107,8 @@ export async function sendPasswordResetEmail(
         </div>
       `,
     });
-  } catch (err) {
-    console.error("Failed to send password reset email:", err);
+    if (error) logger.error({ providerError: error.name }, "Resend rejected password reset email");
+  } catch {
+    logger.error("Password reset email dispatch failed");
   }
 }

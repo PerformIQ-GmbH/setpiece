@@ -1,5 +1,10 @@
 # Änderungen
 
+## Google-Cloud-Migration · vorbereitet
+
+- Bereitet den Betrieb in Zürich, die Übernahme der Replit-Daten und die Weiterverwendung von Stripe und Resend vor.
+- Ergänzt die SETPIECE-Seiten für Datenschutz, AGB und Impressum.
+
 ## KI-Import und Agentenzugriff für den Team-Tarif · 02.12.2026
 
 - Offensive und defensive Ecken aus einer Handskizze, einem Tafelbild oder Text importieren. Trainer prüfen Rollen, Laufwege und Pässe, bevor sie den Standard im Editor speichern.

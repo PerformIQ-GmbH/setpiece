@@ -53,7 +53,10 @@ const loadApp = await compile('app.ts', {
   './routes': 'module.exports = globalThis.__setpieceRuntimeTest.apiRouter;',
   './routes/mcp': 'exports.makeMcpRouter = () => (_req, _res, next) => next();',
   '@workspace/api-zod': 'exports.HealthCheckResponse = { parse: value => value };',
-  'pino-http': 'module.exports = () => (_req, _res, next) => next();',
+  'pino-http': `module.exports = ({ serializers }) => (req, _res, next) => {
+    globalThis.__setpieceRuntimeTest.state.logs.push(serializers.req(req));
+    next();
+  };`,
 });
 const previousEnvironment = process.env.NODE_ENV;
 process.env.NODE_ENV = 'production';
@@ -146,5 +149,71 @@ test('startup opens the public port without migrations, seeding or Stripe calls'
   } finally {
     if (previousPort === undefined) delete process.env.PORT;
     else process.env.PORT = previousPort;
+  }
+});
+
+test('request logs redact invitation and player tokens as well as query parameters', async () => {
+  for (const [pathname, logged] of [
+    ['/p/synthetic-token/quiz', '/p/[redacted]/quiz'],
+    ['/api/join/synthetic-token', '/api/join/[redacted]'],
+    ['/api/auth/verify-email?token=synthetic-token', '/api/auth/verify-email'],
+  ]) {
+    await (await fetch(url + pathname)).text();
+    assert.equal(state.logs.at(-1).url, logged);
+  }
+});
+
+test('direct Stripe credentials require an explicit signing secret for webhook sync', async () => {
+  const loadStripe = await compile('lib/stripeClient.ts', {
+    stripe: 'module.exports = class Stripe { constructor(key) { this.key = key; } };',
+    'stripe-replit-sync': 'exports.StripeSync = class StripeSync { constructor(config) { this.config = config; } };',
+  });
+  const previous = process.env;
+  process.env = {
+    ...previous,
+    STRIPE_SECRET_KEY: 'sk_test_synthetic',
+    STRIPE_PUBLISHABLE_KEY: 'pk_test_synthetic',
+    STRIPE_WEBHOOK_SECRET: '',
+  };
+  try {
+    const { getStripeSync, getUncachableStripeClient } = loadStripe();
+    assert.equal((await getUncachableStripeClient()).key, 'sk_test_synthetic');
+    await assert.rejects(getStripeSync(), /STRIPE_WEBHOOK_SECRET/);
+    process.env.STRIPE_WEBHOOK_SECRET = 'whsec_synthetic';
+    assert.equal((await getStripeSync()).config.stripeWebhookSecret, 'whsec_synthetic');
+  } finally {
+    process.env = previous;
+  }
+});
+
+test('migration freeze serves health and puts all app and integration traffic on hold', async () => {
+  const previous = process.env.SETPIECE_MIGRATION_FREEZE;
+  process.env.SETPIECE_MIGRATION_FREEZE = 'true';
+  let frozen;
+  try {
+    const { default: frozenApp } = loadApp();
+    frozen = frozenApp.listen(0, '127.0.0.1');
+    await new Promise(resolve => frozen.once('listening', resolve));
+    const origin = `http://127.0.0.1:${frozen.address().port}`;
+    assert.equal((await fetch(origin + '/api/healthz')).status, 200);
+    const before = state.authCalls;
+    for (const [method, path] of [
+      ['GET', '/'],
+      ['POST', '/api/billing/webhook'],
+      ['GET', '/api/auth/verify-email'],
+      ['GET', '/api/p/synthetic'],
+      ['POST', '/mcp'],
+      ['POST', '/token'],
+    ]) {
+      const response = await fetch(origin + path, { method });
+      assert.equal(response.status, 503, path);
+      assert.equal(response.headers.get('retry-after'), '300');
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+    }
+    assert.equal(state.authCalls, before);
+  } finally {
+    if (previous === undefined) delete process.env.SETPIECE_MIGRATION_FREEZE;
+    else process.env.SETPIECE_MIGRATION_FREEZE = previous;
+    if (frozen) await new Promise(resolve => frozen.close(resolve));
   }
 });

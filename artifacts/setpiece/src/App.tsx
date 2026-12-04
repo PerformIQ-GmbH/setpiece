@@ -14,7 +14,7 @@ import Pricing from "./pages/Pricing";
 import NotFound from "./pages/not-found";
 import { InstallPrompt } from "./components/InstallPrompt";
 
-import { Contact, Privacy } from "./pages/PublicInfo";
+import { Contact, Privacy, Terms } from "./pages/PublicInfo";
 import KiVerbinden from "./pages/KiVerbinden";
 import { PublicFooter } from "./components/PublicLayout";
 
@@ -83,7 +83,9 @@ function AppRouter() {
       <Route path="/pricing" component={Pricing} />
       <Route path="/ki-verbinden" component={KiVerbinden} />
       <Route path="/kontakt" component={Contact} />
+      <Route path="/impressum" component={Contact} />
       <Route path="/datenschutz" component={Privacy} />
+      <Route path="/agb" component={Terms} />
       <Route path="/settings" component={Settings} />
       <Route path="/admin" component={Admin} />
       <Route path="/join/:token" component={JoinTeam} />

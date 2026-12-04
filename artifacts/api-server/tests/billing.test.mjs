@@ -83,7 +83,7 @@ const stripeClient = {
   getStripeSync: async () => ({ processWebhook: async (_payload, signature) => {
     if (signature !== 'synthetic-valid-signature') {
       const error = new Error('invalid synthetic signature');
-      error.name = 'StripeSignatureVerificationError';
+      error.type = 'StripeSignatureVerificationError';
       throw error;
     }
   } }),

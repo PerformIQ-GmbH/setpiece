@@ -19,5 +19,6 @@ Nur dauerhafte Entscheidungen mit Grund und Reichweite festhalten. Testergebniss
 | 26.11.2026 | Onboarding: Spieler-Schritt freiwillig, Selbstregistrierung per Einladungslink ist der Hauptweg | Wunsch Vince. Trainer müssen keine Kaderdaten abtippen; Spieler tragen ihr Profil selbst ein, Rollenvorschläge nutzen es |
 | 30.11.2026 | Einladungslinks erkennen das vorhandene Profil im selben Browser und Team | Der Browserbeleg gilt bis zu einem Jahr. Bei Namensgleichheit ohne Beleg verweist die App an den Trainer. Bestehende Profile und Zuweisungen bleiben erhalten. |
 | 01.12.2026 | KI-Entwurfsimport und optionale MCP-Verbindung für den Team-Tarif umsetzen | Auftrag von Vince. Foto und Text verwenden den vorhandenen Editor. MCP erstellt private Entwürfe im vom Trainer ausgewählten Team. Anbieter, Pilotkontingent und Kundeneinführung werden nach der Pilotabnahme entschieden. |
+| 03.12.2026 | Google Cloud für SETPIECE bis CHF 50 pro Monat freigegeben | Entscheid Vince. Betrag gilt für das SETPIECE-Projekt. Erste isolierte Prüfung in Zürich mit fiktiven Daten. Der Budgetalarm informiert über Kostenentwicklungen. |
 
 Quelle für Rollen und Routing: [PerformIQ Company OS](https://github.com/PerformIQ-GmbH/performiq-company-os/blob/main/ops/AI_DELIVERY_WORKFLOW.md). Daraus werden keine Freigaben anderer Produkte abgeleitet.

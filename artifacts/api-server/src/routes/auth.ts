@@ -224,7 +224,6 @@ router.post("/auth/forgot-password", async (req: Request, res: Response) => {
   });
 
   await sendPasswordResetEmail(emailLower, token, getOrigin(req));
-  req.log.info({ email: emailLower }, "Password reset email sent");
 });
 
 router.post("/auth/reset-password", async (req: Request, res: Response) => {
