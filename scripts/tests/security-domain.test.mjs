@@ -279,7 +279,7 @@ test("verified Google login removes credentials and sessions planted by an unver
   const f = authFixture({
     usersTable: [{ id: "coach", email: "coach@example.invalid", emailVerified: false, passwordHash: "planted-hash", authProvider: "email" }],
     sessionsTable: [{ sid: "planted-session", sess: { user: { id: "coach" } } }],
-  }, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  }, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   const res = await invoke(f.routes, "GET /auth/google/callback", googleRequest());
   assert.equal(res.redirected, "/dashboard");
   assert.equal(f.db.data.usersTable[0].passwordHash, null);
@@ -293,14 +293,19 @@ test("Google linking requires a verified email and preserves an already verified
   const invalid = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: false });
   assert.equal((await invoke(invalid.routes, "GET /auth/google/callback", googleRequest())).redirected, "/login?error=google_profile_failed");
   assert.equal(invalid.db.data.sessionsTable.length, 0);
-  const valid = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  const external = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  assert.equal((await invoke(external.routes, "GET /auth/google/callback", googleRequest())).redirected, "/login?error=google_profile_failed");
+  assert.equal(external.db.data.sessionsTable.length, 0);
+  const gmail = authFixture({}, Date, { id: "google-id", email: "synthetic-coach@gmail.com", verified_email: true });
+  assert.equal((await invoke(gmail.routes, "GET /auth/google/callback", googleRequest())).redirected, "/dashboard");
+  const valid = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   assert.equal((await invoke(valid.routes, "GET /auth/google/callback", googleRequest())).redirected, "/dashboard");
   assert.equal(valid.db.data.usersTable[0].passwordHash, "verified-hash");
 });
 
 test("Google reads current credentials under its user lock instead of overwriting a concurrent verified password", async () => {
   const f = authFixture({ usersTable: [{ id: "coach", email: "coach@example.invalid", emailVerified: false, passwordHash: "planted-hash", authProvider: "email" }] },
-    Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+    Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   f.db.beforeTransaction = () => {
     Object.assign(f.db.data.usersTable[0], { emailVerified: true, passwordHash: "newly-verified-hash" });
   };
@@ -316,11 +321,11 @@ test("Google claim invalidates old tokens and rolls back credentials, sessions a
     passwordResetTokensTable: [{ id: "r1", userId: "coach", usedAt: null }],
     emailVerificationTokensTable: [{ id: "v1", userId: "coach", usedAt: null }],
   };
-  const f = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  const f = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   await invoke(f.routes, "GET /auth/google/callback", googleRequest());
   assert.ok(f.db.data.passwordResetTokensTable[0].usedAt instanceof Date);
   assert.ok(f.db.data.emailVerificationTokensTable[0].usedAt instanceof Date);
-  const failed = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  const failed = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   failed.db.failDelete = true;
   const res = await invoke(failed.routes, "GET /auth/google/callback", googleRequest());
   assert.equal(res.redirected, "/login?error=google_failed");
@@ -331,7 +336,7 @@ test("Google claim invalidates old tokens and rolls back credentials, sessions a
 });
 
 test("new Google identities and a simultaneous email registration cannot create duplicate identities", async () => {
-  const f = authFixture({}, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+  const f = authFixture({}, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   await invoke(f.routes, "GET /auth/google/callback", googleRequest());
   assert.equal(f.db.data.usersTable.length, 1);
   assert.equal(f.db.data.usersTable[0].emailVerified, true);
@@ -350,7 +355,7 @@ test("new Google identities and a simultaneous email registration cannot create 
 for (const endpoint of ["POST /auth/login", "POST /mobile-auth/token-exchange"]) {
   test(`${endpoint}: Google claim revokes a login that was still verifying the old password`, async () => {
     const f = authFixture({ usersTable: [{ id: "coach", email: "coach@example.invalid", emailVerified: false, passwordHash: "hash:planted-password", authProvider: "email" }] },
-      Date, { id: "google-id", email: "coach@example.invalid", verified_email: true });
+      Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
     let compareStarted, releaseCompare;
     const started = new Promise(resolve => { compareStarted = resolve; });
     const held = new Promise(resolve => { releaseCompare = resolve; });
