@@ -57,10 +57,11 @@ const googleProfileSchema = z.object({
   id: z.string().min(1),
   email: emailSchema,
   verified_email: z.literal(true),
+  hd: z.string().trim().min(1).optional(),
   given_name: z.string().optional(),
   family_name: z.string().optional(),
   picture: z.string().optional(),
-});
+}).refine(({ email, hd }) => email.endsWith("@gmail.com") || hd !== undefined);
 
 function getOrigin(req: Request): string {
   // Reset tokens and OAuth codes must never be sent to a request-controlled host.
@@ -354,8 +355,6 @@ router.get("/auth/google", (req: Request, res: Response) => {
     redirect_uri: callbackUrl,
     response_type: "code",
     scope: "openid email profile",
-    access_type: "offline",
-    prompt: "consent",
     state: statePayload,
   });
 
