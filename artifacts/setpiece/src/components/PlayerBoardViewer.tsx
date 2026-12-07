@@ -303,7 +303,10 @@ export function PlayerBoardViewer({
   const homeKey = `${homeView.zoom.toFixed(3)}:${homeView.pan.x.toFixed(1)}:${homeView.pan.y.toFixed(1)}`;
   useEffect(() => { setZoom(homeView.zoom); setPan(homeView.pan); }, [homeKey]);
   // With a focus view the markers keep a constant on-screen size, so zooming separates crowded players.
-  const markerScale = focus ? 0.72 / zoom : 1;
+  // Without a focus view the marker size follows the field width (full size from 520 px) and never grows with zoom,
+  // so crowded players separate on phones. Teammates and opponents are drawn smaller than the player's own marker.
+  const markerScale = (focus ? 0.72 : Math.max(0.55, Math.min(1, width / 520))) / zoom;
+  const otherScale = activeRoleId ? markerScale * 0.85 : markerScale;
   const stageRef = useRef<Konva.Stage>(null);
   const lastTouchRef = useRef<{
     dist?: number;
@@ -631,14 +634,14 @@ export function PlayerBoardViewer({
                 const px = toPixel(safe(position));
                 if (ent.type === 'opponent') {
                   return (
-                    <Group key={ent.id} x={px.x} y={px.y} scaleX={markerScale} scaleY={markerScale}>
+                    <Group key={ent.id} x={px.x} y={px.y} scaleX={otherScale} scaleY={otherScale}>
                       <OpponentMarker x={0} y={0} shirtNumber={ent.shirtNumber} isDimmed={true} />
                     </Group>
                   );
                 }
                 if (ent.type === 'goalkeeper') {
                   return (
-                    <Group key={ent.id} x={px.x} y={px.y} scaleX={markerScale} scaleY={markerScale}>
+                    <Group key={ent.id} x={px.x} y={px.y} scaleX={otherScale} scaleY={otherScale}>
                       <GoalkeeperMarker x={0} y={0} shirtNumber={ent.shirtNumber} isDimmed={false} />
                     </Group>
                   );
@@ -667,7 +670,7 @@ export function PlayerBoardViewer({
                 const player = assignment ? playerMap.get(assignment.playerId) : undefined;
 
                 return (
-                  <Group key={role.id} x={px.x} y={px.y} scaleX={markerScale} scaleY={markerScale}>
+                  <Group key={role.id} x={px.x} y={px.y} scaleX={isActive ? markerScale : otherScale} scaleY={isActive ? markerScale : otherScale}>
                     {/* Pulsing ring around active marker */}
                     {isActive && (
                       <>
