@@ -308,6 +308,13 @@ test('PostgreSQL: Suche, Vergabe, Wiederholung, Protokoll-Rollback und Widerruf'
   await pool.query(`
     CREATE EXTENSION IF NOT EXISTS pgcrypto;
     CREATE TABLE IF NOT EXISTS users (id varchar PRIMARY KEY, email varchar, email_verified boolean, first_name varchar, last_name varchar);
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now(),
+      ADD COLUMN IF NOT EXISTS auth_provider varchar DEFAULT 'email',
+      ADD COLUMN IF NOT EXISTS signup_utm_source varchar,
+      ADD COLUMN IF NOT EXISTS signup_utm_medium varchar,
+      ADD COLUMN IF NOT EXISTS signup_utm_campaign varchar,
+      ADD COLUMN IF NOT EXISTS signup_referrer_host varchar;
     CREATE TABLE IF NOT EXISTS teams (id varchar PRIMARY KEY, name varchar, tier varchar, owner_id varchar);
     CREATE TABLE IF NOT EXISTS memberships (team_id varchar, user_id varchar, role varchar);
     CREATE TABLE IF NOT EXISTS pilot_access (team_id varchar, expires_at timestamptz);
@@ -317,7 +324,7 @@ test('PostgreSQL: Suche, Vergabe, Wiederholung, Protokoll-Rollback und Widerruf'
   await pool.query(migration);
   await pool.query(`
     TRUNCATE complimentary_access, complimentary_access_events, users, teams, memberships, pilot_access;
-    INSERT INTO users VALUES
+    INSERT INTO users (id, email, email_verified, first_name, last_name) VALUES
       ('admin', 'admin@example.test', true, 'Platform', 'Admin'),
       ('owner', 'owner@example.test', true, 'Taylor', 'Coach');
     INSERT INTO teams VALUES ('team-one', 'Test FC', 'free', 'owner');
@@ -330,6 +337,9 @@ test('PostgreSQL: Suche, Vergabe, Wiederholung, Protokoll-Rollback und Widerruf'
     const endpoint = '/teams/team-one/complimentary-access';
     const { users } = await (await request('/users?q=Taylor+Coach', 'admin')).json();
     assert.equal(users.length, 1);
+    assert.equal(users[0].authProvider, 'email');
+    assert.equal(users[0].signupSource, null);
+    assert.ok(Number.isFinite(Date.parse(users[0].createdAt)));
     assert.equal(users[0].teams[0].role, 'head_coach');
     assert.equal(users[0].teams[0].effectiveTier, 'solo_coach');
     assert.equal((await (await request('/users?q=%25', 'admin')).json()).users.length, 0);
