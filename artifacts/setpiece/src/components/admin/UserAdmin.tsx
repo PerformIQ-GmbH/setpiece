@@ -28,6 +28,12 @@ type Account = {
   lastName: string | null;
   email: string | null;
   emailVerified: boolean;
+  createdAt?: string;
+  authProvider?: string;
+  signupSource?: string | null;
+  signupMedium?: string | null;
+  signupCampaign?: string | null;
+  signupReferrer?: string | null;
   teams: Team[];
 };
 
@@ -154,6 +160,12 @@ export function UserAdmin() {
           <div>
             <h2 className="font-semibold">{[user.firstName, user.lastName].filter(Boolean).join(' ') || user.email || 'Konto ohne Namen'}</h2>
             <p className="break-all text-sm text-muted-foreground">{user.email ?? 'Keine E-Mail'} · {user.emailVerified ? 'Bestätigt' : 'Unbestätigt'}</p>
+            <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+              <div><dt className="text-muted-foreground">Registriert</dt><dd>{user.createdAt ? dateLabel(user.createdAt) : 'Unbekannt'}</dd></div>
+              <div><dt className="text-muted-foreground">Kontomethode</dt><dd>{user.authProvider === 'email' ? 'E-Mail' : user.authProvider === 'google' ? 'Google' : user.authProvider === 'replit' ? 'Replit' : 'Unbekannt'}</dd></div>
+              <div><dt className="text-muted-foreground">Herkunft</dt><dd className="break-words">{[user.signupSource, user.signupMedium].filter(Boolean).join(' · ') || user.signupReferrer || 'Unbekannt'}</dd></div>
+              <div><dt className="text-muted-foreground">Kampagne</dt><dd className="break-words">{user.signupCampaign || 'Keine Angabe'}</dd></div>
+            </dl>
           </div>
           {user.teams.length === 0 && <p className="text-sm text-muted-foreground">Noch keinem Team zugeordnet.</p>}
           {user.teams.map(team => {

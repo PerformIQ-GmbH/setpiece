@@ -50,6 +50,9 @@ router.get("/platform-admin/users", async (req, res) => {
   const users = await db.select({
     id: usersTable.id, email: usersTable.email, emailVerified: usersTable.emailVerified,
     firstName: usersTable.firstName, lastName: usersTable.lastName,
+    createdAt: usersTable.createdAt, authProvider: usersTable.authProvider,
+    signupSource: usersTable.signupUtmSource, signupMedium: usersTable.signupUtmMedium,
+    signupCampaign: usersTable.signupUtmCampaign, signupReferrer: usersTable.signupReferrerHost,
   }).from(usersTable).where(q ? or(
     sql`${usersTable.email} ILIKE ${pattern}`,
     sql`concat_ws(' ', ${usersTable.firstName}, ${usersTable.lastName}) ILIKE ${pattern}`,
