@@ -15,6 +15,7 @@ interface MarkerProps {
   shirtNumber?: number | string;
   draggable?: boolean;
   lightPitch?: boolean;
+  symbolScale?: number;
   dragBoundFunc?: (pos: { x: number; y: number }) => { x: number; y: number };
   onDragStart?: () => void;
   onDragMove?: (pos: { x: number; y: number }) => void;
@@ -41,7 +42,7 @@ function usePopIn() {
 }
 
 export function TeamPlayerMarker({
-  x, y, isSelected, isHovered, isUnassigned, label, lastName, shirtNumber, lightPitch,
+  x, y, isSelected, isHovered, isUnassigned, label, lastName, shirtNumber, lightPitch, symbolScale = 1,
   draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, onMouseEnter, onMouseLeave,
 }: MarkerProps) {
   const popRef = usePopIn();
@@ -62,8 +63,8 @@ export function TeamPlayerMarker({
 
   return (
     <Group
-      ref={popRef}
       x={x} y={y} draggable={draggable}
+      scaleX={symbolScale} scaleY={symbolScale}
       opacity={dimOpacity}
       dragBoundFunc={dragBoundFunc}
       onDragStart={onDragStart}
@@ -74,149 +75,151 @@ export function TeamPlayerMarker({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {isSelected && (
-        <Ring innerRadius={R + 2} outerRadius={R + 8} fill={borderSelected} opacity={0.6} />
-      )}
-      {isSelected && (
-        <Circle radius={R + 12} stroke={borderSelected} strokeWidth={1.5} opacity={0.3} dash={[4, 3]} />
-      )}
+      <Group ref={popRef}>
+        {isSelected && (
+          <Ring innerRadius={R + 2} outerRadius={R + 8} fill={borderSelected} opacity={0.6} />
+        )}
+        {isSelected && (
+          <Circle radius={R + 12} stroke={borderSelected} strokeWidth={1.5} opacity={0.3} dash={[4, 3]} />
+        )}
 
-      <Circle
-        radius={R}
-        fill={effectiveFill}
-        stroke={isSelected ? borderSelected : isHovered ? borderHover : effectiveBorderDefault}
-        strokeWidth={isSelected ? 2.5 : 2}
-        shadowColor={isSelected ? borderSelected : shadowColor}
-        shadowBlur={isSelected ? 16 : 6}
-        shadowOpacity={isSelected ? 0.7 : 0.3}
-        dash={isUnassigned ? [4, 3] : undefined}
-      />
-
-      {!isUnassigned && (
-        <Circle radius={R - 3} fill="transparent" stroke={borderSelected} strokeWidth={0.8} opacity={0.4} />
-      )}
-
-      {!isUnassigned && (
-        <Circle radius={4} y={-R + 5} fill={borderSelected} opacity={0.6} />
-      )}
-
-      {isUnassigned ? (
-        <Text
-          text="?"
-          fontSize={15}
-          fontFamily="Inter, sans-serif"
-          fontStyle="bold"
-          fill="#ffffff"
-          align="center"
-          verticalAlign="middle"
-          width={R * 2}
-          height={R * 2}
-          x={-R}
-          y={-R}
+        <Circle
+          radius={R}
+          fill={effectiveFill}
+          stroke={isSelected ? borderSelected : isHovered ? borderHover : effectiveBorderDefault}
+          strokeWidth={isSelected ? 2.5 : 2}
+          shadowColor={isSelected ? borderSelected : shadowColor}
+          shadowBlur={isSelected ? 16 : 6}
+          shadowOpacity={isSelected ? 0.7 : 0.3}
+          dash={isUnassigned ? [4, 3] : undefined}
         />
-      ) : (
-        <Text
-          text={String(shirtNumber ?? '')}
-          fontSize={shirtNumber && Number(shirtNumber) > 9 ? 11 : 13}
-          fontFamily="Inter, sans-serif"
-          fontStyle="bold"
-          fill="#ffffff"
-          align="center"
-          verticalAlign="middle"
-          width={R * 2}
-          height={R * 2}
-          x={-R}
-          y={-R}
-        />
-      )}
 
-      {lastName ? (
-        <Group y={R + 3}>
+        {!isUnassigned && (
+          <Circle radius={R - 3} fill="transparent" stroke={borderSelected} strokeWidth={0.8} opacity={0.4} />
+        )}
+
+        {!isUnassigned && (
+          <Circle radius={4} y={-R + 5} fill={borderSelected} opacity={0.6} />
+        )}
+
+        {isUnassigned ? (
           <Text
-            text={lastName}
-            fontSize={9}
+            text="?"
+            fontSize={15}
             fontFamily="Inter, sans-serif"
             fontStyle="bold"
-            fill={labelColor}
-            opacity={0.95}
+            fill="#ffffff"
             align="center"
-            width={80}
-            x={-40}
-            y={0}
+            verticalAlign="middle"
+            width={R * 2}
+            height={R * 2}
+            x={-R}
+            y={-R}
+          />
+        ) : (
+          <Text
+            text={String(shirtNumber ?? '')}
+            fontSize={shirtNumber && Number(shirtNumber) > 9 ? 11 : 13}
+            fontFamily="Inter, sans-serif"
+            fontStyle="bold"
+            fill="#ffffff"
+            align="center"
+            verticalAlign="middle"
+            width={R * 2}
+            height={R * 2}
+            x={-R}
+            y={-R}
+          />
+        )}
+
+        {lastName ? (
+          <Group y={R + 3}>
+            <Text
+              text={lastName}
+              fontSize={9}
+              fontFamily="Inter, sans-serif"
+              fontStyle="bold"
+              fill={labelColor}
+              opacity={0.95}
+              align="center"
+              width={80}
+              x={-40}
+              y={0}
+              shadowColor={lightPitch ? '#ffffff' : '#000000'}
+              shadowBlur={lightPitch ? 3 : 4}
+              shadowOpacity={lightPitch ? 0.8 : 0.6}
+            />
+            {label && (
+              <Text
+                text={label}
+                fontSize={8}
+                fontFamily="Inter, sans-serif"
+                fontStyle="600"
+                fill={labelColor}
+                opacity={0.6}
+                align="center"
+                width={70}
+                x={-35}
+                y={12}
+                shadowColor={lightPitch ? '#ffffff' : '#000000'}
+                shadowBlur={lightPitch ? 2 : 3}
+                shadowOpacity={lightPitch ? 0.6 : 0.5}
+              />
+            )}
+          </Group>
+        ) : isUnassigned ? (
+          <Group y={R + 3}>
+            <Text
+              text="Unassigned"
+              fontSize={8}
+              fontFamily="Inter, sans-serif"
+              fontStyle="italic"
+              fill={lightPitch ? '#9ca3af' : '#6b7280'}
+              opacity={0.8}
+              align="center"
+              width={70}
+              x={-35}
+              y={0}
+            />
+            {label && (
+              <Text
+                text={label}
+                fontSize={8}
+                fontFamily="Inter, sans-serif"
+                fontStyle="600"
+                fill={labelColor}
+                opacity={0.5}
+                align="center"
+                width={70}
+                x={-35}
+                y={11}
+              />
+            )}
+          </Group>
+        ) : label ? (
+          <Text
+            text={label}
+            fontSize={9}
+            fontFamily="Inter, sans-serif"
+            fontStyle="600"
+            fill={labelColor}
+            opacity={0.85}
+            align="center"
+            width={70}
+            x={-35}
+            y={R + 5}
             shadowColor={lightPitch ? '#ffffff' : '#000000'}
             shadowBlur={lightPitch ? 3 : 4}
             shadowOpacity={lightPitch ? 0.8 : 0.6}
           />
-          {label && (
-            <Text
-              text={label}
-              fontSize={8}
-              fontFamily="Inter, sans-serif"
-              fontStyle="600"
-              fill={labelColor}
-              opacity={0.6}
-              align="center"
-              width={70}
-              x={-35}
-              y={12}
-              shadowColor={lightPitch ? '#ffffff' : '#000000'}
-              shadowBlur={lightPitch ? 2 : 3}
-              shadowOpacity={lightPitch ? 0.6 : 0.5}
-            />
-          )}
-        </Group>
-      ) : isUnassigned ? (
-        <Group y={R + 3}>
-          <Text
-            text="Unassigned"
-            fontSize={8}
-            fontFamily="Inter, sans-serif"
-            fontStyle="italic"
-            fill={lightPitch ? '#9ca3af' : '#6b7280'}
-            opacity={0.8}
-            align="center"
-            width={70}
-            x={-35}
-            y={0}
-          />
-          {label && (
-            <Text
-              text={label}
-              fontSize={8}
-              fontFamily="Inter, sans-serif"
-              fontStyle="600"
-              fill={labelColor}
-              opacity={0.5}
-              align="center"
-              width={70}
-              x={-35}
-              y={11}
-            />
-          )}
-        </Group>
-      ) : label ? (
-        <Text
-          text={label}
-          fontSize={9}
-          fontFamily="Inter, sans-serif"
-          fontStyle="600"
-          fill={labelColor}
-          opacity={0.85}
-          align="center"
-          width={70}
-          x={-35}
-          y={R + 5}
-          shadowColor={lightPitch ? '#ffffff' : '#000000'}
-          shadowBlur={lightPitch ? 3 : 4}
-          shadowOpacity={lightPitch ? 0.8 : 0.6}
-        />
-      ) : null}
+        ) : null}
+      </Group>
     </Group>
   );
 }
 
 export function OpponentMarker({
-  x, y, isSelected, isHovered, label, shirtNumber, lightPitch,
+  x, y, isSelected, isHovered, label, shirtNumber, lightPitch, symbolScale = 1,
   draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, onMouseEnter, onMouseLeave,
 }: MarkerProps) {
   const popRef = usePopIn();
@@ -230,8 +233,8 @@ export function OpponentMarker({
 
   return (
     <Group
-      ref={popRef}
       x={x} y={y} draggable={draggable}
+      scaleX={symbolScale} scaleY={symbolScale}
       opacity={dimOpacity}
       dragBoundFunc={dragBoundFunc}
       onDragStart={onDragStart}
@@ -242,56 +245,58 @@ export function OpponentMarker({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {isSelected && (
-        <Ring innerRadius={R + 2} outerRadius={R + 6} fill={borderSelected} opacity={0.5} />
-      )}
+      <Group ref={popRef}>
+        {isSelected && (
+          <Ring innerRadius={R + 2} outerRadius={R + 6} fill={borderSelected} opacity={0.5} />
+        )}
 
-      <Circle
-        radius={R}
-        fill={fill}
-        stroke={isSelected ? borderSelected : isHovered ? borderHover : borderDefault}
-        strokeWidth={isSelected ? 2.5 : 2}
-        shadowColor={isSelected ? borderSelected : shadowColor}
-        shadowBlur={isSelected ? 14 : 6}
-        shadowOpacity={isSelected ? 0.6 : 0.3}
-      />
-
-      <Circle radius={R - 3} fill="transparent" stroke={borderSelected} strokeWidth={0.8} opacity={0.4} />
-
-      <Text
-        text={String(shirtNumber ?? '')}
-        fontSize={shirtNumber && Number(shirtNumber) > 9 ? 11 : 13}
-        fontFamily="Inter, sans-serif"
-        fontStyle="bold"
-        fill="#ffffff"
-        align="center"
-        verticalAlign="middle"
-        width={R * 2}
-        height={R * 2}
-        x={-R}
-        y={-R}
-      />
-
-      {label && (
-        <Text
-          text={label}
-          fontSize={9}
-          fontFamily="Inter, sans-serif"
-          fontStyle="600"
-          fill={labelColor}
-          opacity={0.85}
-          align="center"
-          width={70}
-          x={-35}
-          y={R + 5}
+        <Circle
+          radius={R}
+          fill={fill}
+          stroke={isSelected ? borderSelected : isHovered ? borderHover : borderDefault}
+          strokeWidth={isSelected ? 2.5 : 2}
+          shadowColor={isSelected ? borderSelected : shadowColor}
+          shadowBlur={isSelected ? 14 : 6}
+          shadowOpacity={isSelected ? 0.6 : 0.3}
         />
-      )}
+
+        <Circle radius={R - 3} fill="transparent" stroke={borderSelected} strokeWidth={0.8} opacity={0.4} />
+
+        <Text
+          text={String(shirtNumber ?? '')}
+          fontSize={shirtNumber && Number(shirtNumber) > 9 ? 11 : 13}
+          fontFamily="Inter, sans-serif"
+          fontStyle="bold"
+          fill="#ffffff"
+          align="center"
+          verticalAlign="middle"
+          width={R * 2}
+          height={R * 2}
+          x={-R}
+          y={-R}
+        />
+
+        {label && (
+          <Text
+            text={label}
+            fontSize={9}
+            fontFamily="Inter, sans-serif"
+            fontStyle="600"
+            fill={labelColor}
+            opacity={0.85}
+            align="center"
+            width={70}
+            x={-35}
+            y={R + 5}
+          />
+        )}
+      </Group>
     </Group>
   );
 }
 
 export function GoalkeeperMarker({
-  x, y, isSelected, isHovered, label, shirtNumber, lightPitch,
+  x, y, isSelected, isHovered, label, shirtNumber, lightPitch, symbolScale = 1,
   draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, onMouseEnter, onMouseLeave,
 }: MarkerProps) {
   const popRef = usePopIn();
@@ -306,8 +311,8 @@ export function GoalkeeperMarker({
 
   return (
     <Group
-      ref={popRef}
       x={x} y={y} draggable={draggable}
+      scaleX={symbolScale} scaleY={symbolScale}
       opacity={dimOpacity}
       dragBoundFunc={dragBoundFunc}
       onDragStart={onDragStart}
@@ -318,56 +323,58 @@ export function GoalkeeperMarker({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {isSelected && (
-        <Ring innerRadius={R + 2} outerRadius={R + 6} fill={borderSelected} opacity={0.5} />
-      )}
+      <Group ref={popRef}>
+        {isSelected && (
+          <Ring innerRadius={R + 2} outerRadius={R + 6} fill={borderSelected} opacity={0.5} />
+        )}
 
-      <RegularPolygon
-        sides={6}
-        radius={R + 2}
-        fill={fill}
-        stroke={isSelected ? borderSelected : isHovered ? borderHover : borderDefault}
-        strokeWidth={isSelected ? 2.5 : 2}
-        shadowColor={isSelected ? borderSelected : shadowColor}
-        shadowBlur={isSelected ? 14 : 6}
-        shadowOpacity={isSelected ? 0.6 : 0.3}
-        rotation={90}
-      />
-
-      <Text
-        text={String(shirtNumber ?? '1')}
-        fontSize={13}
-        fontFamily="Inter, sans-serif"
-        fontStyle="bold"
-        fill={textColor}
-        align="center"
-        verticalAlign="middle"
-        width={R * 2}
-        height={R * 2}
-        x={-R}
-        y={-R}
-      />
-
-      {label && (
-        <Text
-          text={label || 'GK'}
-          fontSize={9}
-          fontFamily="Inter, sans-serif"
-          fontStyle="600"
-          fill={labelColor}
-          opacity={0.85}
-          align="center"
-          width={70}
-          x={-35}
-          y={R + 6}
+        <RegularPolygon
+          sides={6}
+          radius={R + 2}
+          fill={fill}
+          stroke={isSelected ? borderSelected : isHovered ? borderHover : borderDefault}
+          strokeWidth={isSelected ? 2.5 : 2}
+          shadowColor={isSelected ? borderSelected : shadowColor}
+          shadowBlur={isSelected ? 14 : 6}
+          shadowOpacity={isSelected ? 0.6 : 0.3}
+          rotation={90}
         />
-      )}
+
+        <Text
+          text={String(shirtNumber ?? '1')}
+          fontSize={13}
+          fontFamily="Inter, sans-serif"
+          fontStyle="bold"
+          fill={textColor}
+          align="center"
+          verticalAlign="middle"
+          width={R * 2}
+          height={R * 2}
+          x={-R}
+          y={-R}
+        />
+
+        {label && (
+          <Text
+            text={label || 'GK'}
+            fontSize={9}
+            fontFamily="Inter, sans-serif"
+            fontStyle="600"
+            fill={labelColor}
+            opacity={0.85}
+            align="center"
+            width={70}
+            x={-35}
+            y={R + 6}
+          />
+        )}
+      </Group>
     </Group>
   );
 }
 
 export function BallMarker({
-  x, y, isSelected, lightPitch, draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, flightScale = 1,
+  x, y, isSelected, lightPitch, draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, flightScale = 1, symbolScale = 1,
 }: Omit<MarkerProps, 'shirtNumber' | 'label' | 'isHovered' | 'isUnassigned' | 'lastName'> & { isSelected?: boolean; flightScale?: number }) {
   const br = 10;
   const ringColor = lightPitch ? '#333' : '#ffffff';
@@ -376,8 +383,8 @@ export function BallMarker({
     <Group
       x={x} y={y} draggable={draggable}
       opacity={dimOpacity}
-      scaleX={flightScale}
-      scaleY={flightScale}
+      scaleX={flightScale * symbolScale}
+      scaleY={flightScale * symbolScale}
       dragBoundFunc={dragBoundFunc}
       onDragStart={onDragStart}
       onDragMove={onDragMove ? (e) => onDragMove({ x: e.target.x(), y: e.target.y() }) : undefined}

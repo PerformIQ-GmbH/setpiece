@@ -3,7 +3,7 @@ import { useEditorStore } from './editorStore';
 import { ANNOTATION_COLORS, ACTION_SEMANTICS } from './types';
 import { cn } from '@/lib/utils';
 import { useConfirm } from '@/hooks/use-confirm';
-import { Play, Pause, RotateCcw, Trash2, ArrowRight, Minus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown as ChevronDownIcon, Plus, Check, X, Users, Presentation } from 'lucide-react';
+import { Play, Pause, RotateCcw, Trash2, ArrowRight, Minus, ChevronLeft, ChevronRight, ChevronUp, ChevronDown as ChevronDownIcon, Plus, Check, X, Users, Presentation, Undo2 } from 'lucide-react';
 
 const WIDTHS = [1.5, 2.5, 4, 6];
 
@@ -44,15 +44,12 @@ const SEMANTIC_TOOLS = new Set(['run_path', 'curved_run', 'pass_line', 'curved_c
 interface BottomBarProps {
   mobile?: boolean;
   onUndo?: () => void;
-  onRedo?: () => void;
   canUndo?: boolean;
-  canRedo?: boolean;
-  onMirror?: () => void;
   onOpenInspector?: () => void;
   toolDrawer?: React.ReactNode;
 }
 
-export function BottomBar({ mobile = false, onUndo, onRedo, canUndo, canRedo, onMirror, onOpenInspector, toolDrawer }: BottomBarProps) {
+export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, toolDrawer }: BottomBarProps) {
   const activeTool = useEditorStore((s) => s.activeTool);
   const editorMode = useEditorStore((s) => s.editorMode);
   const strokeColor = useEditorStore((s) => s.strokeColor);
@@ -122,143 +119,55 @@ export function BottomBar({ mobile = false, onUndo, onRedo, canUndo, canRedo, on
   };
 
   if (mobile) {
+    const touchAction = 'flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-35';
     return (
-      <div className="bg-card/95 backdrop-blur-xl border-t border-white/[0.08] shrink-0">
-        {/* Step navigation row */}
-        <div className="h-11 flex items-center px-2 gap-1">
-          <button
-            onClick={goToPrevStep}
-            disabled={animation.activeStepIndex === 0}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white disabled:opacity-30 transition-colors shrink-0 active:scale-95"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-1 overflow-x-auto flex-1 scrollbar-none">
-            {steps.map((step, idx) => (
-              <button
-                key={step.id}
-                onClick={() => setActiveStepIndex(idx)}
-                className={cn(
-                  "px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all flex items-center gap-1.5 shrink-0",
-                  idx === animation.activeStepIndex
-                    ? "bg-primary/20 text-primary border border-primary/30"
-                    : "text-muted-foreground active:bg-secondary"
-                )}
-              >
-                <span className={cn(
-                  "w-5 h-5 rounded-full text-[9px] flex items-center justify-center font-bold",
-                  idx === animation.activeStepIndex ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground"
-                )}>
-                  {idx + 1}
-                </span>
-                {step.label}
+      <div className="shrink-0 border-t border-border bg-card">
+        <div aria-label="Phasen" role="group" className="flex items-center gap-1 border-b border-border px-2">
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">Phase</span>
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+            {steps.map((step, index) => (
+              <button key={step.id} type="button" onClick={() => setActiveStepIndex(index)}
+                aria-current={index === animation.activeStepIndex ? 'step' : undefined}
+                className={cn(touchAction, index === animation.activeStepIndex && 'bg-primary/15 text-primary')}>
+                {index + 1} · {step.label}
               </button>
             ))}
           </div>
-
-          <button
-            onClick={goToNextStep}
-            disabled={animation.activeStepIndex >= steps.length - 1}
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white disabled:opacity-30 transition-colors shrink-0 active:scale-95"
-          >
-            <ChevronRight className="w-4 h-4" />
+          <button type="button" onClick={addStep} aria-label="Phase hinzufügen" className={touchAction + ' min-w-11'}>
+            <Plus className="size-4" aria-hidden="true" />
           </button>
-
-          <div className="w-px h-5 bg-border shrink-0" />
-
-          <button
-            onClick={addStep}
-            title="Add Step"
-            className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-primary shrink-0 active:scale-95"
-          >
-            <Plus className="w-4 h-4" />
+          <button type="button" onClick={() => setPlaying(!animation.playing)}
+            aria-label={animation.playing ? 'Pausieren' : 'Abspielen'} className={touchAction + ' min-w-11'}>
+            {animation.playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+          </button>
+          <button type="button" onClick={() => setPlayMode(animation.playMode === 'step' ? 'all' : 'step')}
+            aria-label={animation.playMode === 'all' ? 'Alle Phasen werden abgespielt' : 'Aktuelle Phase wird abgespielt'}
+            className={touchAction + ' min-w-11'}>
+            {animation.playMode === 'all' ? 'Alle' : 'Einzeln'}
           </button>
         </div>
-
-        {/* Controls row: tool select (left), play (center), inspector + present (right) */}
-        <div className="h-12 flex items-center px-2 gap-1.5 border-t border-white/[0.04]">
-          {/* Left: Tool drawer trigger */}
-          <div className="shrink-0" data-tutorial="mobile-tools">
-            {toolDrawer}
-          </div>
-
-          <div className="w-px h-6 bg-border shrink-0" />
-
-          {/* Center: Playback controls */}
-          <div className="flex items-center gap-1 flex-1 justify-center">
-            <button
-              onClick={() => setPlaying(!animation.playing)}
-              className={cn(
-                "w-10 h-10 rounded-xl flex items-center justify-center transition-all active:scale-95",
-                animation.playing
-                  ? "bg-amber-500/20 text-amber-400"
-                  : "text-muted-foreground hover:text-white"
-              )}
-            >
-              {animation.playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={handleReset}
-              className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                onClick={() => setPlayMode('step')}
-                className={cn(
-                  "px-2 py-1 rounded-lg text-[10px] font-semibold transition-all",
-                  animation.playMode === 'step' ? "bg-primary/20 text-primary" : "text-muted-foreground"
-                )}
-              >
-                Step
-              </button>
-              <button
-                onClick={() => setPlayMode('all')}
-                className={cn(
-                  "px-2 py-1 rounded-lg text-[10px] font-semibold transition-all",
-                  animation.playMode === 'all' ? "bg-primary/20 text-primary" : "text-muted-foreground"
-                )}
-              >
-                All
-              </button>
-            </div>
-          </div>
-
-          <div className="w-px h-6 bg-border shrink-0" />
-
-          {/* Right: Presentation + Inspector */}
-          <div className="flex items-center gap-1 shrink-0">
-            <button
-              onClick={() => setPresentationMode(true)}
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95"
-            >
-              <Presentation className="w-4 h-4" />
-            </button>
-
-            {onOpenInspector && (
-              <button
-                onClick={onOpenInspector}
-                data-tutorial="mobile-roles"
-                aria-label="Rollen und Spieler"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95"
-              >
-                <Users className="w-4 h-4" />
-              </button>
-            )}
-          </div>
+        <div data-tutorial="mobile-tools" className="grid grid-cols-5 gap-1 px-2 py-1">
+          {toolDrawer}
         </div>
-
-        <div className="pb-[env(safe-area-inset-bottom)]" />
+        <div className="flex flex-wrap items-center justify-between border-t border-border px-2 pb-[env(safe-area-inset-bottom)]">
+          <button type="button" onClick={onUndo} disabled={!canUndo} className={touchAction}>
+            <Undo2 className="size-4" aria-hidden="true" /> Rückgängig
+          </button>
+          {onOpenInspector && (
+            <button type="button" onClick={onOpenInspector} data-tutorial="mobile-roles" className={touchAction}>
+              <Users className="size-4" aria-hidden="true" /> Rollen
+            </button>
+          )}
+          <button type="button" onClick={() => setPresentationMode(true)} className={touchAction}>
+            <Presentation className="size-4" aria-hidden="true" /> Vorschau
+          </button>
+        </div>
       </div>
     );
   }
-
   return (
     <div className="bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/[0.08] shrink-0">
-      <div className="h-9 flex items-center px-2 gap-1 border-b border-white/[0.06] overflow-x-auto rounded-t-2xl">
+      <div role="group" aria-label="Phasen" className="h-9 flex items-center px-2 gap-1 border-b border-white/[0.06] overflow-x-auto rounded-t-2xl">
         <button
           onClick={goToPrevStep}
           disabled={animation.activeStepIndex === 0}
@@ -308,6 +217,7 @@ export function BottomBar({ mobile = false, onUndo, onRedo, canUndo, canRedo, on
                   <div className="flex items-center">
                     <button
                       onClick={() => setActiveStepIndex(idx)}
+                      aria-current={idx === animation.activeStepIndex ? 'step' : undefined}
                       onDoubleClick={() => {
                         setEditLabel(step.label);
                         setEditingStepId(step.id);

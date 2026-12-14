@@ -1,11 +1,15 @@
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronDown, Copy } from 'lucide-react';
+import { SetPieceThumbnail } from '@/components/SetPieceThumbnail';
+import type { BoardVariant, Point } from './types';
 
 type VariantPatch = { name?: string; recognitionCue?: string; teamSignal?: string };
 
 export interface VariantPanelProps {
-  variants: { id: string; name: string }[];
+  variants: BoardVariant[];
+  category: string;
+  roles: { id: string; startPosition?: Partial<Point> | null }[];
   activeVariant: { id: string; name: string; recognitionCue: string; teamSignal: string; coachingNotes?: unknown };
   defaultVariantId: string;
   onSelect: (id: string) => void;
@@ -71,42 +75,40 @@ function VariantField({ label, value, placeholder, maxLength, required, onCommit
   );
 }
 
-export function VariantPanel({ variants, activeVariant, defaultVariantId, onSelect, onDuplicate, importAction, onUpdate, onSetDefault, onDelete, requiredVariantIds = variants.map((variant) => variant.id), onSetRequired }: VariantPanelProps) {
-  const selectId = useId();
+export function VariantPanel({ variants, category, roles, activeVariant, defaultVariantId, onSelect, onDuplicate, importAction, onUpdate, onSetDefault, onDelete, requiredVariantIds = variants.map((variant) => variant.id), onSetRequired }: VariantPanelProps) {
   const isDefault = activeVariant.id === defaultVariantId;
   const isRequired = requiredVariantIds.includes(activeVariant.id);
   const isLastRequired = isRequired && requiredVariantIds.length === 1;
 
   return (
     <section aria-label="Varianten" className="shrink-0 border-b border-white/15 bg-card px-3 py-2 text-foreground">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="flex min-w-0 flex-1 basis-40 items-center gap-2 sm:max-w-72">
-          <label htmlFor={selectId} className="text-xs font-semibold">Variante</label>
-          <select
-            id={selectId}
-            className={`${inputClass} min-h-10`}
-            value={activeVariant.id}
-            onChange={(event) => onSelect(event.target.value)}
-          >
-            {variants.map((variant) => (
-              <option key={variant.id} value={variant.id}>
-                {variant.name}{variant.id === defaultVariantId ? ' · Spielerstart' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button type="button" onClick={onDuplicate} className={`${buttonClass} inline-flex items-center gap-1.5`}>
-          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-          Alternative kopieren
-        </button>
-        {importAction}
+      <div className="flex items-center gap-2 overflow-x-auto p-1">
+        {variants.map(variant => (
+          <button key={variant.id} type="button" onClick={() => onSelect(variant.id)}
+            aria-pressed={variant.id === activeVariant.id} data-variant-id={variant.id}
+            className={`flex min-h-12 w-36 shrink-0 items-center gap-2 rounded-xl border p-1.5 text-left text-xs hover:bg-secondary ${variant.id === activeVariant.id ? 'border-primary bg-primary/10' : 'border-border'}`}>
+            <span className="flex h-9 w-12 shrink-0 overflow-hidden rounded bg-emerald-950">
+              <SetPieceThumbnail boardData={variant} category={category} roles={roles} className="size-full" focusThrowIn />
+            </span>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold" title={variant.name}>{variant.name}</span>
+              {variant.id === defaultVariantId && <span className="block text-[10px] text-muted-foreground">Spielerstart</span>}
+            </span>
+          </button>
+        ))}
       </div>
       <details className="group">
         <summary className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg text-xs font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-          Variante bearbeiten · Gegner erkennen → Teamsignal
+          Variante bearbeiten
         </summary>
-        <div className="grid gap-2 pb-1 pt-1 sm:grid-cols-3">
+        <div className="flex flex-wrap items-center gap-2 pb-2">
+          <button type="button" onClick={onDuplicate} className={`${buttonClass} inline-flex items-center gap-1.5`}>
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" /> Alternative kopieren
+          </button>
+          {importAction}
+        </div>
+        <div key={activeVariant.id} className="grid gap-2 pb-1 pt-1 sm:grid-cols-3">
           <VariantField label="Name der Variante" value={activeVariant.name} maxLength={80} required onCommit={(name) => onUpdate({ name })} />
           <VariantField label="Gegner erkennen" value={activeVariant.recognitionCue} placeholder="Z. B. der erste Pfosten ist frei" maxLength={240} onCommit={(recognitionCue) => onUpdate({ recognitionCue })} />
           <VariantField label="Teamsignal" value={activeVariant.teamSignal} placeholder="Z. B. eine Hand heben" maxLength={240} onCommit={(teamSignal) => onUpdate({ teamSignal })} />

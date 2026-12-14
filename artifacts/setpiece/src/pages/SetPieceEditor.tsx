@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useRoute } from 'wouter';
 import { useGetTeam, useGetSetPiece, useCreateRole, useUpdateRole, useDeleteRole, useUpsertAssignment, useDeleteAssignment, useListPlayers, useUpdateSetPieceStatus, useUpdateSetPiece, useGetAdminStatus, getGetAdminStatusQueryKey, updateSetPiece as updateSetPieceRequest } from '@workspace/api-client-react';
@@ -16,9 +16,10 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine, Presentation } from 'lucide-react';
 import { recordBoardVideo, shareOrDownloadVideo, videoExportSupported } from '@/components/editor/videoExport';
 import { clampViewAxis } from '@/components/editor/EditorCanvas';
+import { getThrowInView } from '@/components/editor/throwInCamera';
 import { FIFA_PITCH } from '@/utils/pitchGeometry';
 import { cn } from '@/lib/utils';
 import { Link } from 'wouter';
@@ -32,6 +33,9 @@ import { aiDraftCategories, useAiDraftStatus } from '@/lib/aiDraft';
 import type { AiDraftResult } from '@/lib/aiDraft';
 
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
+type SnapTarget = { id: string; kind: 'ball' | 'role' | 'marker'; label?: string };
+const HAPTICS_KEY = 'setpiece-editor-haptics';
+const TOUCH_TABLET_QUERY = '(max-width: 1100px) and (orientation: portrait)';
 
 const THEME_OPTIONS: { value: PitchTheme; label: string; icon: React.ElementType }[] = [
   { value: 'dark', label: 'Dark', icon: Moon },
@@ -101,14 +105,30 @@ export default function SetPieceEditor() {
   const inspectorCollapsed = useEditorStore((s) => s.inspectorCollapsed);
   const mirrorBoard = useEditorStore((s) => s.mirrorBoard);
   const presentationMode = useEditorStore((s) => s.presentationMode);
+  const setPresentationMode = useEditorStore((s) => s.setPresentationMode);
 
   const bp: Breakpoint = useBreakpoint();
-  const isMobile = bp === 'mobile';
-  const isTablet = bp === 'tablet';
-  const isDesktop = bp === 'desktop';
+  const [portraitTablet, setPortraitTablet] = useState(() => typeof window !== 'undefined' && window.matchMedia(TOUCH_TABLET_QUERY).matches);
+  useEffect(() => {
+    const query = window.matchMedia(TOUCH_TABLET_QUERY);
+    const update = () => setPortraitTablet(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  const isMobile = bp !== 'desktop' || portraitTablet;
+  const isDesktop = !isMobile;
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
+  const [hapticsEnabled, setHapticsEnabled] = useState(() => {
+    try { return localStorage.getItem(HAPTICS_KEY) !== 'off'; } catch { return true; }
+  });
+  const supportsHaptics = typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  const toggleHaptics = () => {
+    setHapticsEnabled(!hapticsEnabled);
+    try { localStorage.setItem(HAPTICS_KEY, hapticsEnabled ? 'off' : 'on'); } catch { /* Current session still honours the preference. */ }
+  };
+  const [snapTarget, setSnapTarget] = useState<SnapTarget | null>(null);
 
   const handleMirror = useCallback(() => mirrorBoard(setPiece?.roles ?? []), [mirrorBoard, setPiece?.roles]);
 
@@ -123,7 +143,31 @@ export default function SetPieceEditor() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const variantPanelRef = useRef<HTMLDivElement>(null);
   const canvasHandleRef = useRef<EditorCanvasHandle>(null);
+  const [loadedBoardId, setLoadedBoardId] = useState<string>();
   const [canvasSize, setCanvasSize] = useState({ width: 600, height: 500 });
+  const [measuredCanvasSize, setMeasuredCanvasSize] = useState(canvasSize);
+  const [cameraChoice, setCameraChoice] = useState<{ pieceId: string; mode: 'zone' | 'full'; revision: number }>();
+  const [pointerOnPitch, setPointerOnPitch] = useState(false);
+  const pitchPointers = useRef(new Set<number>());
+  const appliedCamera = useRef('');
+
+  useEffect(() => {
+    const endPointer = (event: PointerEvent) => {
+      if (pitchPointers.current.delete(event.pointerId) && pitchPointers.current.size === 0) setPointerOnPitch(false);
+    };
+    const clearPointers = () => {
+      pitchPointers.current.clear();
+      setPointerOnPitch(false);
+    };
+    window.addEventListener('pointerup', endPointer, true);
+    window.addEventListener('pointercancel', endPointer, true);
+    window.addEventListener('blur', clearPointers);
+    return () => {
+      window.removeEventListener('pointerup', endPointer, true);
+      window.removeEventListener('pointercancel', endPointer, true);
+      window.removeEventListener('blur', clearPointers);
+    };
+  }, []);
 
   const zoomTo = useCallback((scale: number) => {
     const s = Math.max(1, Math.min(4, scale));
@@ -195,6 +239,7 @@ export default function SetPieceEditor() {
     resetStore();
     const store = useEditorStore.getState();
     store.loadBoardData(setPiece.boardData as Partial<BoardData> | null, setPiece.roles);
+    setLoadedBoardId(setPiece.id);
     dirtyRef.current = false;
     setSaveState('saved');
     return useEditorStore.subscribe((next, previous) => {
@@ -251,6 +296,12 @@ export default function SetPieceEditor() {
   // container. Re-runs once the set piece has loaded — the container only
   // exists then, so an empty dependency list would never attach the observer.
   const category = setPiece?.category ?? '';
+  const isThrowIn = category.includes('throw');
+  const cameraMode = cameraChoice?.pieceId === setPieceId ? cameraChoice.mode : 'zone';
+  const cameraRevision = cameraChoice?.pieceId === setPieceId ? cameraChoice.revision : 0;
+  const chooseCamera = (mode: 'zone' | 'full') => setCameraChoice({ pieceId: setPieceId, mode, revision: cameraRevision + 1 });
+  const cameraBusy = pointerOnPitch || animationState.playing || drawingPoints.length > 0;
+
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
@@ -263,17 +314,48 @@ export default function SetPieceEditor() {
         const { width: cw, height: ch } = entry.contentRect;
         if (cw <= 0 || ch <= 0) continue;
         let width = cw;
-        let height = cw / ratio;
+        let height = isThrowIn ? ch : cw / ratio;
         if (height > ch) {
           height = ch;
           width = ch * ratio;
         }
-        setCanvasSize({ width: Math.floor(width), height: Math.floor(height) });
+        width = Math.floor(width);
+        height = Math.floor(height);
+        setMeasuredCanvasSize(previous => previous.width === width && previous.height === height ? previous : { width, height });
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [setPiece?.id, category]);
+  }, [setPiece?.id, category, isThrowIn]);
+
+  useLayoutEffect(() => {
+    if (isThrowIn && (cameraBusy || loadedBoardId !== setPieceId)) return;
+    const { width, height } = measuredCanvasSize;
+    setCanvasSize(previous => previous.width === width && previous.height === height ? previous : measuredCanvasSize);
+    if (!isThrowIn) {
+      appliedCamera.current = '';
+      return;
+    }
+    const key = `${setPieceId}:${activeVariantId}:${cameraMode}:${cameraRevision}:${width}:${height}`;
+    if (appliedCamera.current === key) return;
+    appliedCamera.current = key;
+    if (cameraMode === 'full') {
+      setEditorView({ scale: 1, x: 0, y: 0 });
+      return;
+    }
+    const state = useEditorStore.getState();
+    const phaseId = state.steps[state.animation.activeStepIndex]?.id;
+    const ball = state.entities.find(entity => entity.type === 'ball');
+    const positions = state.stepPositions[phaseId];
+    const rolePoints = setPiece?.roles.flatMap(role => {
+      const point = positions?.[role.id] ?? role.startPosition;
+      return typeof point?.x === 'number' && typeof point.y === 'number' ? [{ x: point.x, y: point.y }] : [];
+    }) ?? [];
+    const roleNearTouchline = rolePoints.reduce<Point | undefined>((closest, point) =>
+      !closest || Math.min(point.x, 100 - point.x) < Math.min(closest.x, 100 - closest.x) ? point : closest, undefined);
+    const focus = ball ? state.entityStepPositions[phaseId]?.[ball.id] ?? ball.position : roleNearTouchline;
+    setEditorView(getThrowInView(width, height, focus));
+  }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
 
   const saveBoardData = useCallback((boardData = buildBoardDataPayload()) => {
     const revision = boardRevisionRef.current;
@@ -345,7 +427,7 @@ export default function SetPieceEditor() {
       }
       setActiveRoleId(null);
       toast({ title: 'Variante als Entwurf hinzugefügt', description: 'Die Variante ist im Editor ausgewählt.' });
-      requestAnimationFrame(() => variantPanelRef.current?.querySelector('select')?.focus());
+      requestAnimationFrame(() => variantPanelRef.current?.querySelector<HTMLButtonElement>('button[data-variant-id][aria-pressed="true"]')?.focus());
     } catch {
       toast({ title: 'Variante gespeichert', description: 'Aktualisiere die Seite, um die neue Variante im Editor zu sehen.' });
     }
@@ -745,10 +827,7 @@ export default function SetPieceEditor() {
     state.setSelectedAnnotationId(null);
     state.setSelectedEntityId(null);
     setActiveRoleId(newId);
-    if (newId && isMobile) {
-      setMobileInspectorOpen(true);
-    }
-  }, [activeRoleId, isMobile]);
+  }, [activeRoleId]);
 
   if (isLoading) {
     return (
@@ -790,7 +869,7 @@ export default function SetPieceEditor() {
   );
 
   return (
-    <div className="bg-background text-foreground flex flex-col min-h-screen md:h-screen md:overflow-hidden">
+    <div className="bg-background text-foreground flex h-dvh min-h-[30rem] flex-col overflow-hidden">
       {/* ─── HEADER ─── */}
       <header
         data-tutorial="header"
@@ -940,6 +1019,12 @@ export default function SetPieceEditor() {
                       >
                         {showLegend ? t('Hide Legend') : t('Show Legend')}
                       </button>
+                      {supportsHaptics && (
+                        <button type="button" onClick={toggleHaptics} aria-pressed={hapticsEnabled}
+                          className="min-h-11 w-full px-3 text-left text-xs hover:bg-secondary aria-pressed:text-primary">
+                          Haptik
+                        </button>
+                      )}
                     </div>
                   </>
                 )}
@@ -1008,7 +1093,7 @@ export default function SetPieceEditor() {
                 {mobileMenuOpen && (
                   <>
                     <div className="fixed inset-0 z-40" onClick={() => setMobileMenuOpen(false)} />
-                    <div className="absolute right-0 top-full mt-1 w-52 bg-card border border-border rounded-2xl shadow-xl z-50 py-1.5 overflow-hidden">
+                    <div className="absolute right-0 top-full z-50 mt-1 max-h-[calc(100dvh-4rem)] w-52 overflow-y-auto rounded-2xl border border-border bg-card py-1.5 shadow-xl">
                       <div className="px-3 py-2 border-b border-border/50">
                         <StatusBadge status={setPiece.status} />
                       </div>
@@ -1104,6 +1189,7 @@ export default function SetPieceEditor() {
                       {setPiece.status !== 'archived' && (
                         <button
                           onClick={handlePublish}
+                          data-tutorial="publish"
                           disabled={publishing}
                           className="w-full text-left px-3 py-2.5 text-[11px] text-primary hover:bg-primary/10 transition-colors flex items-center gap-2 disabled:opacity-50"
                         >
@@ -1134,10 +1220,13 @@ export default function SetPieceEditor() {
         </div>
       </header>
 
-      <div ref={variantPanelRef} className="shrink-0" inert={publishing} data-tutorial="variants">
+      <div ref={variantPanelRef} className="max-h-[35dvh] shrink-0 overflow-y-auto" inert={publishing} data-tutorial="variants">
         <VariantPanel
-          key={activeVariantId}
           variants={variants}
+          category={category}
+          roles={editorRoles.map(({ id, startPosition }) => ({
+            id, startPosition: { x: startPosition?.x ?? undefined, y: startPosition?.y ?? undefined },
+          }))}
           activeVariant={activeVariant}
           defaultVariantId={defaultVariantId}
           requiredVariantIds={requiredVariantIds}
@@ -1151,6 +1240,7 @@ export default function SetPieceEditor() {
               } />
           ) : undefined}
           onSelect={(id) => {
+            if (id === activeVariantId) return;
             if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
             useEditorStore.getState().switchVariant(id);
             setActiveRoleId(null);
@@ -1179,17 +1269,65 @@ export default function SetPieceEditor() {
       </div>
 
       {/* ─── MAIN BODY ─── */}
-      <div className="flex-1 flex flex-col md:flex-row md:overflow-hidden md:min-h-0" inert={publishing}>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row" inert={publishing}>
         {/* ─── PITCH AREA ─── */}
-        <div className="flex-1 relative flex flex-col min-w-0 md:min-h-0">
-          <main data-tutorial="pitch" className="relative flex-1 min-h-[55vh] md:min-h-0">
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {isThrowIn && (
+            <div role="group" aria-label="Spielfeldansicht" className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
+              {(['zone', 'full'] as const).map(mode => (
+                <button key={mode} type="button" aria-pressed={cameraMode === mode} disabled={cameraBusy || presentationMode}
+                  onClick={() => chooseCamera(mode)}
+                  className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-50 sm:px-3">
+                  {mode === 'zone' ? 'Einwurfzone' : 'Ganzes Feld'}
+                </button>
+              ))}
+              <div className="ml-auto flex shrink-0 items-center">
+                {([
+                  { label: t('Zoom out'), Icon: ZoomOut, scale: editorView.scale / 1.25, atLimit: editorView.scale <= 1 },
+                  { label: t('Zoom in'), Icon: ZoomIn, scale: editorView.scale * 1.25, atLimit: editorView.scale >= 4 },
+                ]).map(({ label, Icon, scale, atLimit }) => (
+                  <button key={label} type="button" aria-label={label} title={label}
+                    onClick={() => zoomTo(scale)} disabled={cameraBusy || presentationMode || atLimit}
+                    className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30">
+                    <Icon className="size-4" aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+              {isDesktop && (
+                <button type="button" onClick={() => setPresentationMode(true)}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-foreground hover:bg-secondary">
+                  <Presentation className="size-4" aria-hidden="true" /> Vorschau
+                </button>
+              )}
+            </div>
+          )}
+          <div className="relative flex min-h-0 flex-1">
+          {isDesktop && (
+            <div className={cn(
+              'z-20 overflow-y-auto scrollbar-none',
+              isThrowIn
+                ? 'flex w-[72px] shrink-0 justify-center border-r border-border bg-background py-3'
+                : 'absolute inset-y-3 left-3',
+            )}>
+              <EditorToolbar
+                onUndo={handleUndo}
+                onRedo={handleRedo}
+                canUndo={canUndo}
+                canRedo={canRedo}
+                onMirror={handleMirror}
+              />
+            </div>
+          )}
+          <main data-tutorial="pitch" className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
             <div
               ref={canvasRef}
-              className={cn(
-                "absolute inset-0 flex items-center justify-center",
-                isMobile ? "p-0" : isTablet ? "p-1" : "p-1 lg:p-1"
-              )}
+              className={cn("absolute inset-0 flex items-center justify-center", !isMobile && !isThrowIn && 'p-1')}
               data-pitch-container
+              data-editor-camera={isThrowIn ? cameraMode : undefined}
+              onPointerDownCapture={event => {
+                pitchPointers.current.add(event.pointerId);
+                setPointerOnPitch(true);
+              }}
             >
               {!presentationMode && (
                 <ErrorBoundary>
@@ -1208,6 +1346,8 @@ export default function SetPieceEditor() {
                     onPitchClick={handlePitchClick}
                     onLabelPrompt={handleLabelPrompt}
                     compact={isMobile}
+                    hapticsEnabled={supportsHaptics && hapticsEnabled}
+                    onSnapTargetChange={setSnapTarget}
                   />
                 </ErrorBoundary>
               )}
@@ -1220,7 +1360,7 @@ export default function SetPieceEditor() {
                     <p className="text-sm font-display font-bold text-white mb-1">{t('Empty Board')}</p>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
                       {isMobile
-                        ? t('Tap the tool button to place players and draw movements.')
+                        ? 'Wähle Spieler, Lauf oder Pass.'
                         : t('Use the toolbar to place players and draw movements. Start with the Team Player tool to add your first role.')
                       }
                     </p>
@@ -1229,39 +1369,20 @@ export default function SetPieceEditor() {
               )}
             </div>
 
-            {!isMobile && <QuickLegend />}
+            <div role="status" aria-live="polite" aria-atomic="true" data-editor-snap-status className="pointer-events-none absolute bottom-3 left-3 z-20">
+              {snapTarget && (
+                <span className="inline-block rounded-lg border border-primary/40 bg-card px-2.5 py-1.5 text-xs font-semibold text-primary">
+                  Mit {snapTarget.kind === 'ball' ? 'Ball' : snapTarget.label || 'Spieler'} verknüpft
+                </span>
+              )}
+            </div>
+            <QuickLegend />
             {!isMobile && <ContextualTip />}
-
-            {/* Desktop sidebar toolbar */}
-            {isDesktop && (
-              <div className="absolute left-3 top-3 z-20 overflow-y-auto scrollbar-none" style={{ maxHeight: 'calc(100% - 24px)' }}>
-                <EditorToolbar
-                  onUndo={handleUndo}
-                  onRedo={handleRedo}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  onMirror={handleMirror}
-                />
-              </div>
-            )}
-
-            {/* Tablet sidebar toolbar (compact) */}
-            {isTablet && (
-              <div className="absolute left-2 top-2 z-20 overflow-y-auto scrollbar-none" style={{ maxHeight: 'calc(100% - 16px)' }}>
-                <EditorToolbar
-                  onUndo={handleUndo}
-                  onRedo={handleRedo}
-                  canUndo={canUndo}
-                  canRedo={canRedo}
-                  onMirror={handleMirror}
-                />
-              </div>
-            )}
 
             <ContextualMiniBar canvasRef={canvasRef} pointToScreen={point => canvasHandleRef.current?.pointToScreen(point) ?? null} />
 
             {/* Zoom controls */}
-            {!presentationMode && (
+            {!presentationMode && !isThrowIn && (
               <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-0.5 rounded-xl bg-card/80 backdrop-blur-sm border border-white/[0.08] p-1">
                 <button
                   aria-label={t('Zoom in')}
@@ -1314,6 +1435,7 @@ export default function SetPieceEditor() {
               );
             })()}
           </main>
+          </div>
 
           {/* ─── BOTTOM BAR (step nav + controls) ─── */}
           <div data-tutorial="bottombar" className={cn(
@@ -1323,10 +1445,7 @@ export default function SetPieceEditor() {
             <BottomBar
               mobile={isMobile}
               onUndo={handleUndo}
-              onRedo={handleRedo}
               canUndo={canUndo}
-              canRedo={canRedo}
-              onMirror={handleMirror}
               onOpenInspector={() => setMobileInspectorOpen(true)}
               toolDrawer={isMobile ? (
                 <MobileToolDrawer
@@ -1335,6 +1454,8 @@ export default function SetPieceEditor() {
                   canUndo={canUndo}
                   canRedo={canRedo}
                   onMirror={handleMirror}
+                  hapticsEnabled={hapticsEnabled}
+                  onToggleHaptics={supportsHaptics ? toggleHaptics : undefined}
                 />
               ) : undefined}
             />
@@ -1348,19 +1469,13 @@ export default function SetPieceEditor() {
           </aside>
         )}
 
-        {/* ─── TABLET INSPECTOR: Persistent compact side panel ─── */}
-        {isTablet && (
-          <aside className="w-[260px] shrink-0 border-l border-white/[0.06] bg-card/95 backdrop-blur-xl overflow-y-auto scrollbar-none">
-            {inspectorPanel}
-          </aside>
-        )}
       </div>
 
       {/* ─── MOBILE INSPECTOR: Bottom sheet ─── */}
       {isMobile && (
         <Drawer open={mobileInspectorOpen} onOpenChange={setMobileInspectorOpen}>
           <DrawerContent className="bg-card border-white/[0.08] h-[85vh]">
-            <DrawerTitle className="sr-only">Inspector</DrawerTitle>
+            <DrawerTitle className="sr-only">Rollen und Spieler</DrawerTitle>
             <div className="flex-1 overflow-y-auto overscroll-contain pb-8">
               {inspectorPanel}
             </div>
@@ -1465,6 +1580,7 @@ export default function SetPieceEditor() {
               activeRoleId={null}
               category={setPiece.category}
               readOnly
+              fitViewport
               onRoleClick={() => {}}
               onRoleDragEnd={() => {}}
               onPitchClick={() => {}}

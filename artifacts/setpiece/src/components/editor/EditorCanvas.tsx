@@ -7,10 +7,11 @@ import { TeamPlayerMarker, OpponentMarker, GoalkeeperMarker, BallMarker } from '
 import { AnnotationLayer, AnnotationHandles } from './AnnotationLayer';
 import { useEditorStore } from './editorStore';
 import type { Point, Annotation, AnnotationType, EditorTool, EntityMarker } from './types';
-import { entityPositionAtStep, finalizeDrawingPoints, findBallPass, findDrawingMarker, findRoleRun, moveAnnotationGeometry, rolePositionAtStep, type DrawingMarker, type DrawingPointResolver, type DrawingPreference } from './editorInteraction';
+import { bindDrawingPoints, entityPositionAtStep, findBallPass, findDrawingMarker, findRoleRun, moveAnnotationGeometry, rolePositionAtStep, type DrawingMarker, type DrawingPreference, type ResolvedDrawingPoint } from './editorInteraction';
+import { snapHaptic, type HapticPointer } from './editorHaptics';
 import { editorKeyboardBlocked } from './keyboardScope';
 import { buildPitchAnchors, snapPosition } from './snapUtils';
-import { buildPitchGeometry, pitchOrientationForCategory } from '@/utils/pitchGeometry';
+import { buildPitchGeometry, editorPitchPadding, pitchOrientationForCategory } from '@/utils/pitchGeometry';
 import { annotationPath, interpolatePath, subPath, easeInOutQuad, distToSegment, REDUCED_MOTION } from './pathUtils';
 
 /** Clamp one axis of the stage pan offset so the pitch never leaves the viewport. */
@@ -19,6 +20,7 @@ export function clampViewAxis(value: number, size: number, scale: number): numbe
 }
 
 const MAX_ZOOM = 4;
+const FULL_VIEW = { scale: 1, x: 0, y: 0 };
 
 function SnapRing({ markerRef }: { markerRef: React.Ref<Konva.Group> }) {
   return <Group ref={markerRef} visible={false}>
@@ -61,6 +63,12 @@ interface PlayerData {
   shirtNumber?: number | null;
 }
 
+export interface EditorSnapTarget {
+  id: string;
+  kind: 'ball' | 'role' | 'marker';
+  label?: string;
+}
+
 interface EditorCanvasProps {
   width: number;
   height: number;
@@ -70,7 +78,10 @@ interface EditorCanvasProps {
   activeRoleId: string | null;
   category?: string;
   readOnly?: boolean;
+  fitViewport?: boolean;
   compact?: boolean;
+  hapticsEnabled?: boolean;
+  onSnapTargetChange?: (target: EditorSnapTarget | null) => void;
   onRoleClick: (roleId: string) => void;
   onRoleDragEnd: (roleId: string, pos: { x: number; y: number }) => void;
   onPitchClick: (pos: { x: number; y: number }) => void;
@@ -85,17 +96,12 @@ export interface EditorCanvasHandle {
   pointToScreen: (point: Point) => Point | null;
 }
 
-function computePad(width: number): number {
-  if (width < 600) return 10;
-  if (width < 900) return 14;
-  return 24;
-}
-
 export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(function EditorCanvas({
   width, height, roles, assignments, players,
-  activeRoleId, category = '', readOnly = false, compact = false, onRoleClick, onRoleDragEnd, onPitchClick, onLabelPrompt,
+  activeRoleId, category = '', readOnly = false, fitViewport = false, compact = false, onRoleClick, onRoleDragEnd, onPitchClick, onLabelPrompt,
+  hapticsEnabled = true, onSnapTargetChange,
 }, ref) {
-  const PAD = computePad(width);
+  const PAD = editorPitchPadding(width);
   const isCornerKick = category.includes('corner');
   const orientation = pitchOrientationForCategory(category);
   const halfPitch = orientation === 'half';
@@ -103,7 +109,19 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const lightPitch = pitchTheme === 'light';
   const stageRef = useRef<Konva.Stage>(null);
   const [hoveredRoleId, setHoveredRoleId] = useState<string | null>(null);
-  const cursorPoint = useRef<Point | null>(null);
+  const cursorPoint = useRef<ResolvedDrawingPoint | null>(null);
+  const fixedMarkerIds = useRef<(string | undefined)[]>([]);
+  const drawingGestureRef = useRef<{
+    start: ResolvedDrawingPoint;
+    screenStart: Point;
+    dragged: boolean;
+    pointer: HapticPointer;
+  } | null>(null);
+  const cancelEndpointDrag = useRef<(() => void) | null>(null);
+  const lastPointerType = useRef<HapticPointer>('mouse');
+  const reportedSnapTarget = useRef<string | undefined>(undefined);
+  const snapTargetCallback = useRef(onSnapTargetChange);
+  useLayoutEffect(() => { snapTargetCallback.current = onSnapTargetChange; }, [onSnapTargetChange]);
   const previewLine = useRef<Konva.Line>(null);
   const startSnapRing = useRef<Konva.Group>(null);
   const endSnapRing = useRef<Konva.Group>(null);
@@ -154,7 +172,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const layerLocked = useEditorStore((s) => s.layerLocked);
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
 
-  const view = useEditorStore((s) => s.view);
+  const view = useEditorStore((s) => fitViewport ? FULL_VIEW : s.view);
+  const symbolScale = category.includes('throw_in') ? Math.min(1, 1.12 / view.scale) : 1;
   const setView = useEditorStore((s) => s.setView);
   const beginDrag = useEditorStore((s) => s.beginDrag);
   const snapshotBoard = useEditorStore((s) => s.snapshotBoard);
@@ -261,29 +280,51 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const sortedStepIds = steps.map(s => s.id);
   const activeStepId = sortedStepIds[animation.activeStepIndex];
 
-  const computeStepResolvedPosition = (role: RoleData, stepIndex: number): Point =>
-    rolePositionAtStep(role, stepIndex, steps, annotations, stepPositions);
+  const computeStepResolvedPosition = useCallback((role: RoleData, stepIndex: number): Point =>
+    rolePositionAtStep(role, stepIndex, steps, annotations, stepPositions), [steps, annotations, stepPositions]);
 
-  const markerRefs: DrawingMarker[] = [
-    ...entities.map((entity): DrawingMarker => ({ id: entity.id, type: entity.type,
+  const markerRefs = useMemo<DrawingMarker[]>(() => [
+    ...entities.map((entity): DrawingMarker => ({ id: entity.id, type: entity.type, label: entity.label,
       position: entityPositionAtStep(entity, activeStepId, entityStepPositions) })),
-    ...roles.map((role): DrawingMarker => ({ id: role.id, type: 'role',
+    ...roles.map((role): DrawingMarker => ({ id: role.id, type: 'role', label: role.name,
       position: computeStepResolvedPosition(role, animation.activeStepIndex) })),
-  ];
-  const visibleMarkerRefs = markerRefs.filter(({ type }) =>
-    layerVisibility[type === 'opponent' ? 'opponents' : type === 'ball' ? 'ball' : 'team']);
+  ], [entities, roles, activeStepId, entityStepPositions, computeStepResolvedPosition, animation.activeStepIndex]);
+  const visibleMarkerRefs = useMemo(() => markerRefs.filter(({ type }) =>
+    layerVisibility[type === 'opponent' ? 'opponents' : type === 'ball' ? 'ball' : 'team']),
+  [markerRefs, layerVisibility]);
 
-  const findArrowSnap = useCallback((point: Point, preference?: DrawingPreference) =>
-    snapEnabled ? findDrawingMarker(point, visibleMarkerRefs, toPixel, view.scale, preference) : undefined,
-  [snapEnabled, visibleMarkerRefs, toPixel, view.scale]);
+  const findArrowSnap = useCallback((point: Point, preference?: DrawingPreference, retainedMarkerId?: string) =>
+    snapEnabled ? findDrawingMarker(point, visibleMarkerRefs, toPixel, view.scale, preference, retainedMarkerId, symbolScale) : undefined,
+  [snapEnabled, visibleMarkerRefs, toPixel, view.scale, symbolScale]);
 
-  const resolveDrawingPoint: DrawingPointResolver = useCallback((point, preference) => {
-    const marker = findArrowSnap(point, preference);
+  const resolveFixedPoint = useCallback((point: Point, index: number): ResolvedDrawingPoint => {
+    const marker = snapEnabled ? visibleMarkerRefs.find(item => item.id === fixedMarkerIds.current[index]) : undefined;
     return { marker, position: marker?.position ?? snapPosition(point, [], snapEnabled, undefined, pitchAnchors) };
-  }, [findArrowSnap, snapEnabled, pitchAnchors]);
+  }, [snapEnabled, visibleMarkerRefs, pitchAnchors]);
 
-  const canPreview = isDrawingTool && !readOnly && layerVisibility.actions && !layerLocked.actions;
   const hideSnapRings = readOnly || animation.playing || animation.progress > 0;
+  const canPreview = isDrawingTool && !hideSnapRings && layerVisibility.actions && !layerLocked.actions;
+  const startPreference: DrawingPreference = isRunTool ? 'role' : 'ball';
+  const reportSnapTarget = useCallback((marker?: DrawingMarker) => {
+    if (reportedSnapTarget.current === marker?.id) return;
+    reportedSnapTarget.current = marker?.id;
+    snapTargetCallback.current?.(marker ? {
+      id: marker.id,
+      kind: marker.type === 'ball' || marker.type === 'role' ? marker.type : 'marker',
+      label: marker.label,
+    } : null);
+  }, []);
+  useLayoutEffect(() => () => reportSnapTarget(), [reportSnapTarget]);
+  const readPointer = useCallback((event: Event): HapticPointer => {
+    if ('touches' in event) return 'touch';
+    if ('pointerType' in event && event.pointerType) {
+      return event.pointerType === 'touch' || event.pointerType === 'pen' ? event.pointerType : 'mouse';
+    }
+    return lastPointerType.current;
+  }, []);
+  const pulseSnap = useCallback((event: Event, previousMarkerId?: string, markerId?: string) => {
+    snapHaptic(hapticsEnabled, readPointer(event), previousMarkerId, markerId);
+  }, [hapticsEnabled, readPointer]);
   const updateSnapRing = useCallback((ring: Konva.Group | null, marker?: DrawingMarker) => {
     if (!ring) return;
     if (!marker) {
@@ -292,16 +333,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     }
     const radius = marker.type === 'ball' ? 15 : 22;
     for (const child of ring.getChildren()) (child as Konva.Circle).radius(radius);
-    ring.setAttrs({ ...toPixel(marker.position), visible: true });
-  }, [toPixel]);
+    ring.setAttrs({ ...toPixel(marker.position), scaleX: symbolScale, scaleY: symbolScale, visible: true });
+  }, [toPixel, symbolScale]);
 
   // Konva draws the changed overlay on its next frame, without a React render
   // of the board for every pointer event.
   const refreshDrawingPreview = useCallback(() => {
     if (!canPreview) return;
-    const fixed = useEditorStore.getState().drawingPoints;
+    const gesture = drawingGestureRef.current;
+    const fixed = gesture?.dragged ? [gesture.start] : useEditorStore.getState().drawingPoints.map(resolveFixedPoint);
     const input = cursorPoint.current ? [...fixed, cursorPoint.current] : fixed;
-    const preview = finalizeDrawingPoints(input, resolveDrawingPoint, isRunTool);
+    const preview = bindDrawingPoints(input, isRunTool);
     const visible = fixed.length > 0 && preview.points.length > 1;
     previewLine.current?.setAttrs({
       points: visible ? annotationPath(activeTool, preview.points).flatMap(point => {
@@ -310,30 +352,40 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       }) : [],
       visible,
     });
-    if (hideSnapRings) return;
-    updateSnapRing(startSnapRing.current, visibleMarkerRefs.find(marker => marker.id === preview.snappedStartRef));
+    updateSnapRing(startSnapRing.current, input[0]?.marker);
     updateSnapRing(endSnapRing.current, preview.snappedEndRef !== preview.snappedStartRef
-      ? visibleMarkerRefs.find(marker => marker.id === preview.snappedEndRef) : undefined);
-  }, [canPreview, resolveDrawingPoint, isRunTool, activeTool, toPixel, hideSnapRings, visibleMarkerRefs, updateSnapRing]);
+      ? input.at(-1)?.marker : undefined);
+  }, [canPreview, resolveFixedPoint, isRunTool, activeTool, toPixel, updateSnapRing]);
 
   useLayoutEffect(refreshDrawingPreview, [refreshDrawingPreview, drawingPoints]);
 
-  const setDrawingCursor = useCallback((point: Point | null) => {
+  const setDrawingCursor = useCallback((point: ResolvedDrawingPoint | null) => {
     cursorPoint.current = point;
     refreshDrawingPreview();
-  }, [refreshDrawingPreview]);
+    reportSnapTarget(point?.marker);
+  }, [refreshDrawingPreview, reportSnapTarget]);
 
   const showEndpointSnap = useCallback((marker: DrawingMarker | undefined, dragging: boolean) => {
     selectedSnapRings.current?.visible(!dragging);
     updateSnapRing(endpointSnapRing.current, marker);
-  }, [updateSnapRing]);
+    reportSnapTarget(marker);
+  }, [updateSnapRing, reportSnapTarget]);
 
-  // At the touchline, the visible marker extends beyond the playable rectangle.
-  const toDrawingPoint = useCallback((pixel: Point): Point | null => {
-    if (geometry.containsPoint(pixel)) return toPct(pixel);
-    const point = { x: (pixel.x - boundary.x) / pitchW * 100, y: (pixel.y - boundary.y) / pitchH * 100 };
-    return findArrowSnap(point) ? point : null;
-  }, [geometry, toPct, boundary, pitchW, pitchH, findArrowSnap]);
+  const toRawPct = useCallback((pixel: Point): Point => ({
+    x: (pixel.x - boundary.x) / pitchW * 100,
+    y: (pixel.y - boundary.y) / pitchH * 100,
+  }), [boundary, pitchW, pitchH]);
+
+  // The marker can be picked up beyond the playable rectangle.
+  const toDrawingPoint = useCallback((pixel: Point, preference?: DrawingPreference, retainedMarkerId?: string) => {
+    const raw = toRawPct(pixel);
+    const marker = findArrowSnap(raw, preference, retainedMarkerId);
+    if (!marker && !geometry.containsPoint(pixel)) return null;
+    return {
+      raw,
+      resolved: { marker, position: marker?.position ?? snapPosition(raw, [], snapEnabled, undefined, pitchAnchors) },
+    };
+  }, [geometry, toRawPct, findArrowSnap, snapEnabled, pitchAnchors]);
 
   // Snap against the positions markers are actually displayed at (step-resolved),
   // excluding the dragged marker itself.
@@ -375,20 +427,15 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     return { x: px.x * view.scale + view.x, y: px.y * view.scale + view.y };
   }, [view, toPct, toPixel, applyDragSnap]);
 
-  const finishDrawing = useCallback((completedPoints?: Point[]) => {
-    const points = completedPoints ?? useEditorStore.getState().drawingPoints;
-    const drawingTools = ['run_path', 'curved_run', 'pass_line', 'curved_cross'];
-    if (!drawingTools.includes(activeTool)) {
-      clearDrawingPoints();
-      return;
-    }
-    if (points.length < 2) {
-      clearDrawingPoints();
-      return;
-    }
-    const fds = useEditorStore.getState();
-    if (fds.layerLocked.actions || !fds.layerVisibility.actions) {
-      clearDrawingPoints();
+  const finishDrawing = useCallback((completedPoints?: ResolvedDrawingPoint[]) => {
+    const state = useEditorStore.getState();
+    const points = completedPoints ?? state.drawingPoints.map(resolveFixedPoint);
+    fixedMarkerIds.current = [];
+    cursorPoint.current = null;
+    if (!canPreview || state.activeTool !== activeTool || state.layerLocked.actions ||
+        !state.layerVisibility.actions || points.length < 2) {
+      if (state.drawingPoints.length) clearDrawingPoints();
+      setDrawingCursor(null);
       return;
     }
     const toolType = activeTool as AnnotationType;
@@ -397,7 +444,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const semanticDashed = isRunType ? true : isPassType ? false : isDashed;
     const semanticArrowhead = isRunType || isPassType ? true : showArrowhead;
 
-    const binding = finalizeDrawingPoints(points, resolveDrawingPoint, isRunType);
+    const binding = bindDrawingPoints(points, isRunType);
 
     const ann: Annotation = {
       id: crypto.randomUUID(),
@@ -411,18 +458,18 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     };
 
     addAnnotation(ann);
-    clearDrawingPoints();
     setDrawingCursor(null);
-  }, [activeTool, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length, addAnnotation, clearDrawingPoints, resolveDrawingPoint, setDrawingCursor]);
+  }, [activeTool, canPreview, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length,
+    addAnnotation, clearDrawingPoints, resolveFixedPoint, setDrawingCursor]);
 
   const pointToScreen = useCallback((point: Point): Point | null => {
     const container = stageRef.current?.container();
     if (!container) return null;
     const rect = container.getBoundingClientRect();
     const px = toPixel(point);
-    const v = useEditorStore.getState().view;
+    const v = fitViewport ? FULL_VIEW : useEditorStore.getState().view;
     return { x: rect.left + px.x * v.scale + v.x, y: rect.top + px.y * v.scale + v.y };
-  }, [toPixel]);
+  }, [toPixel, fitViewport]);
 
   useImperativeHandle(ref, () => ({
     toDataURL: (config) => {
@@ -443,10 +490,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       const pts = useEditorStore.getState().drawingPoints;
       if (pts.length === 0) return null;
       const last = pts.length - 1;
-      return pointToScreen(resolveDrawingPoint(pts[last], last === 0 ? isRunTool ? 'role' : 'ball' : undefined).position);
+      return pointToScreen(resolveFixedPoint(pts[last], last).position);
     },
     pointToScreen,
-  }), [finishDrawing, pointToScreen, resolveDrawingPoint, isRunTool]);
+  }), [finishDrawing, pointToScreen, resolveFixedPoint]);
 
   // Pointer position in stage-content coordinates (zoom/pan aware).
   const contentPointer = useCallback((): Point | null => {
@@ -455,57 +502,76 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   }, []);
 
   const pinchRef = useRef<{ dist: number; center: { x: number; y: number } } | null>(null);
-  const drawingGestureRef = useRef<{ start: Point; screenStart: Point; dragged: boolean } | null>(null);
   const suppressDrawingClickRef = useRef(false);
+  const suppressTouchTapRef = useRef(false);
+
+  const cancelDrawingGesture = useCallback(() => {
+    if (drawingGestureRef.current) suppressDrawingClickRef.current = true;
+    drawingGestureRef.current = null;
+    setDrawingCursor(null);
+  }, [setDrawingCursor]);
+
+  const cancelPointerGesture = useCallback(() => {
+    suppressTouchTapRef.current = true;
+    cancelEndpointDrag.current?.();
+    cancelDrawingGesture();
+  }, [cancelDrawingGesture]);
 
   // Straight actions support both a quick drag and the accessible two-click flow.
   // No board snapshot is taken until the finished annotation is added.
   const handleDrawingStart = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     if (!readOnly) stageRef.current?.container().focus({ preventScroll: true });
+    if ('touches' in e.evt) {
+      if (e.evt.touches.length > 1) {
+        cancelPointerGesture();
+        return;
+      }
+      suppressTouchTapRef.current = false;
+    }
     suppressDrawingClickRef.current = false;
-    if (readOnly || !['run_path', 'pass_line'].includes(activeTool)) return;
+    if (!canPreview) return;
     if ('button' in e.evt && e.evt.button !== 0) return;
-    if ('touches' in e.evt && e.evt.touches.length !== 1) return;
     const state = useEditorStore.getState();
-    if (state.drawingPoints.length || state.layerLocked.actions || !state.layerVisibility.actions) return;
+    if (state.layerLocked.actions || !state.layerVisibility.actions) return;
     const position = contentPointer();
     const screenStart = stageRef.current?.getPointerPosition();
-    const start = position && toDrawingPoint(position);
-    if (!start || !screenStart) return;
-    drawingGestureRef.current = { start, screenStart, dragged: false };
-  }, [activeTool, readOnly, contentPointer, toDrawingPoint]);
+    const hasStart = state.drawingPoints.length > 0;
+    const start = position && toDrawingPoint(position, hasStart ? undefined : startPreference, cursorPoint.current?.marker?.id);
+    setDrawingCursor(start ? start.resolved : null);
+    if (!start || !screenStart || hasStart || isCurved) return;
+    drawingGestureRef.current = { start: start.resolved, screenStart, dragged: false, pointer: readPointer(e.evt) };
+  }, [readOnly, canPreview, isCurved, cancelPointerGesture, contentPointer, toDrawingPoint, startPreference,
+    readPointer, setDrawingCursor]);
 
-  const cancelDrawingGesture = useCallback(() => {
-    if (drawingGestureRef.current?.dragged) clearDrawingPoints();
-    drawingGestureRef.current = null;
-    setDrawingCursor(null);
-  }, [clearDrawingPoints, setDrawingCursor]);
-
-  const handleDrawingEnd = useCallback(() => {
+  const handleDrawingEnd = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     pinchRef.current = null;
     const gesture = drawingGestureRef.current;
     drawingGestureRef.current = null;
     if (!gesture?.dragged) return;
     suppressDrawingClickRef.current = true;
     const position = contentPointer();
-    const end = position && toDrawingPoint(position);
+    const previousMarkerId = cursorPoint.current?.marker?.id;
+    const end = position && toDrawingPoint(position, undefined, previousMarkerId);
     if (!end) {
-      clearDrawingPoints();
       setDrawingCursor(null);
       return;
     }
-    finishDrawing([gesture.start, end]);
-  }, [contentPointer, toDrawingPoint, finishDrawing, clearDrawingPoints, setDrawingCursor]);
+    pulseSnap(e.evt, previousMarkerId, end.resolved.marker?.id);
+    finishDrawing([gesture.start, end.resolved]);
+  }, [contentPointer, toDrawingPoint, finishDrawing, pulseSnap, setDrawingCursor]);
 
   const handleWheel = useCallback((e: Konva.KonvaEventObject<WheelEvent>) => {
+    if (fitViewport) return;
     e.evt.preventDefault();
+    cancelEndpointDrag.current?.();
+    cancelDrawingGesture();
     const pointer = stageRef.current?.getPointerPosition();
     if (!pointer) return;
     const v = useEditorStore.getState().view;
     const factor = e.evt.deltaY < 0 ? 1.08 : 1 / 1.08;
     const scale = Math.max(1, Math.min(MAX_ZOOM, v.scale * factor));
     if (scale === 1) {
-      setView({ scale: 1, x: 0, y: 0 });
+      setView(FULL_VIEW);
       return;
     }
     const mx = (pointer.x - v.x) / v.scale;
@@ -515,9 +581,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       x: clampViewAxis(pointer.x - mx * scale, width, scale),
       y: clampViewAxis(pointer.y - my * scale, height, scale),
     });
-  }, [setView, width, height]);
+  }, [fitViewport, setView, width, height, cancelDrawingGesture]);
 
   const handlePinch = useCallback((e: Konva.KonvaEventObject<TouchEvent>): boolean => {
+    if (fitViewport) return false;
     const touches = e.evt.touches;
     if (touches.length !== 2) {
       pinchRef.current = null;
@@ -538,7 +605,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const v = useEditorStore.getState().view;
     const scale = Math.max(1, Math.min(MAX_ZOOM, v.scale * (dist / prev.dist)));
     if (scale === 1) {
-      setView({ scale: 1, x: 0, y: 0 });
+      setView(FULL_VIEW);
       return true;
     }
     const mx = (prev.center.x - v.x) / v.scale;
@@ -550,31 +617,69 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       y: clampViewAxis(center.y - my * scale, height, scale),
     });
     return true;
-  }, [setView, width, height]);
+  }, [fitViewport, setView, width, height]);
 
   const handleMouseMove = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     if ('touches' in e.evt && handlePinch(e as Konva.KonvaEventObject<TouchEvent>)) {
-      cancelDrawingGesture();
+      cancelPointerGesture();
       return;
     }
-    if (!canPreview) return;
-    const pos = contentPointer();
-    const point = pos && toDrawingPoint(pos);
-    if (!point) {
-      setDrawingCursor(null);
-      return;
-    }
+    if (!canPreview || ('touches' in e.evt && suppressTouchTapRef.current)) return;
     const gesture = drawingGestureRef.current;
     const pointer = stageRef.current?.getPointerPosition();
+    let previousMarkerId = cursorPoint.current?.marker?.id;
     if (gesture && pointer && !gesture.dragged &&
         Math.hypot(pointer.x - gesture.screenStart.x, pointer.y - gesture.screenStart.y) >= 6) {
       gesture.dragged = true;
-      useEditorStore.getState().setDrawingPoints([gesture.start]);
+      previousMarkerId = gesture.start.marker?.id;
     }
-    setDrawingCursor(point);
-  }, [canPreview, contentPointer, handlePinch, toDrawingPoint, cancelDrawingGesture, setDrawingCursor]);
+    if (gesture && !gesture.dragged) return;
+    const hasStart = gesture?.dragged || useEditorStore.getState().drawingPoints.length > 0;
+    const pos = contentPointer();
+    const point = pos && toDrawingPoint(pos, hasStart ? undefined : startPreference, previousMarkerId);
+    if (gesture?.dragged) snapHaptic(hapticsEnabled, gesture.pointer, previousMarkerId, point?.resolved.marker?.id);
+    setDrawingCursor(point ? point.resolved : null);
+  }, [canPreview, contentPointer, handlePinch, toDrawingPoint, cancelPointerGesture, startPreference,
+    hapticsEnabled, setDrawingCursor]);
+
+  useLayoutEffect(() => {
+    const gesture = drawingGestureRef.current;
+    if (gesture) suppressDrawingClickRef.current = true;
+    drawingGestureRef.current = null;
+    cancelEndpointDrag.current?.();
+    cursorPoint.current = null;
+    reportSnapTarget();
+    previewLine.current?.hide();
+    startSnapRing.current?.hide();
+    endSnapRing.current?.hide();
+  }, [activeStepId, activeVariantId, activeTool, hideSnapRings, layerLocked.actions, layerVisibility.actions,
+    layerVisibility.ball, layerVisibility.team, layerVisibility.opponents, snapEnabled, width, height, reportSnapTarget]);
+
+  useLayoutEffect(() => {
+    if (!isDrawingTool || readOnly) return;
+    return () => {
+      fixedMarkerIds.current = [];
+      if (useEditorStore.getState().drawingPoints.length) clearDrawingPoints();
+    };
+  }, [isDrawingTool, readOnly, activeStepId, activeVariantId, clearDrawingPoints]);
+
+  useLayoutEffect(() => {
+    const content = stageRef.current?.getContent();
+    if (!content) return;
+    const handleCancel = () => {
+      pinchRef.current = null;
+      cancelPointerGesture();
+    };
+    content.addEventListener('pointercancel', handleCancel, true);
+    content.addEventListener('touchcancel', handleCancel, true);
+    return () => {
+      content.removeEventListener('pointercancel', handleCancel, true);
+      content.removeEventListener('touchcancel', handleCancel, true);
+    };
+  }, [cancelPointerGesture]);
 
   const handleStageInteraction = useCallback((e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
+    if ('touches' in e.evt && suppressTouchTapRef.current) return;
     if (suppressDrawingClickRef.current) {
       suppressDrawingClickRef.current = false;
       return;
@@ -583,7 +688,27 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const isBackground = e.target === stageRef.current || e.target.name() === 'pitch-bg';
     const pos = contentPointer();
     if (!pos) return;
-    const pct = isDrawingTool ? toDrawingPoint(pos) : geometry.containsPoint(pos) ? toPct(pos) : null;
+    if (isDrawingTool) {
+      if (!canPreview) return;
+      const ds = useEditorStore.getState();
+      const index = ds.drawingPoints.length;
+      const point = toDrawingPoint(pos, index === 0 ? startPreference : undefined, cursorPoint.current?.marker?.id);
+      if (!point || ds.layerLocked.actions || !ds.layerVisibility.actions) return;
+      const { raw, resolved } = point;
+      if (index > 0) pulseSnap(e.evt, fixedMarkerIds.current[index - 1], resolved.marker?.id);
+      if (!isCurved && index === 1) {
+        finishDrawing([resolveFixedPoint(ds.drawingPoints[0], 0), resolved]);
+      } else {
+        fixedMarkerIds.current.length = index;
+        fixedMarkerIds.current.push(resolved.marker?.id);
+        cursorPoint.current = null;
+        addDrawingPoint(raw);
+        refreshDrawingPreview();
+        reportSnapTarget(resolved.marker);
+      }
+      return;
+    }
+    const pct = geometry.containsPoint(pos) ? toPct(pos) : null;
     if (!pct) return;
 
     if (activeTool === 'select') {
@@ -678,17 +803,6 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       return;
     }
 
-    if (isDrawingTool) {
-      const ds = useEditorStore.getState();
-      if (ds.layerLocked.actions || !ds.layerVisibility.actions) return;
-      if (!isCurved && ds.drawingPoints.length === 1) {
-        finishDrawing([ds.drawingPoints[0], pct]);
-      } else {
-        addDrawingPoint(pct);
-      }
-      return;
-    }
-
     if (activeTool === 'zone_circle' && isBackground) {
       const zs = useEditorStore.getState();
       if (zs.layerLocked.zones || !zs.layerVisibility.zones) return;
@@ -731,7 +845,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   }, [activeTool, toPct, onPitchClick, strokeColor, strokeWidth, showArrowhead, annotations, entities,
     drawingPoints, addDrawingPoint, clearDrawingPoints, addAnnotation, addEntity,
     setSelectedAnnotationId, setSelectedEntityId, isDrawingTool, isEntityTool, onLabelPrompt,
-    deleteAnnotation, deleteEntity, readOnly, geometry, contentPointer, toPixel, pitchW, pitchH, isCurved, finishDrawing, toDrawingPoint]);
+    deleteAnnotation, deleteEntity, readOnly, geometry, contentPointer, toPixel, pitchW, pitchH, isCurved,
+    finishDrawing, toDrawingPoint, canPreview, startPreference, pulseSnap, resolveFixedPoint,
+    refreshDrawingPreview, reportSnapTarget]);
 
   const handleDblClick = useCallback(() => {
     if (readOnly) return;
@@ -772,8 +888,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
         return;
       }
       if (e.key === 'Escape') {
-        drawingGestureRef.current = null;
-        setDrawingCursor(null);
+        cancelEndpointDrag.current?.();
+        cancelDrawingGesture();
+        fixedMarkerIds.current = [];
         state.setActiveTool('select');
         clearDrawingPoints();
         setSelectedAnnotationId(null);
@@ -784,6 +901,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       // While drawing, Backspace removes only the last placed point.
       if (e.key === 'Backspace' && isDrawingTool && state.drawingPoints.length > 0) {
         e.preventDefault();
+        fixedMarkerIds.current.length = state.drawingPoints.length - 1;
         state.setDrawingPoints(state.drawingPoints.slice(0, -1));
         return;
       }
@@ -848,7 +966,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [readOnly, activeRoleId, roles, onRoleClick, isDrawingTool, drawingPoints.length, finishDrawing, clearDrawingPoints, setDrawingCursor,
+  }, [readOnly, activeRoleId, roles, onRoleClick, isDrawingTool, drawingPoints.length, finishDrawing, clearDrawingPoints, cancelDrawingGesture,
     setSelectedAnnotationId, setSelectedEntityId, deleteAnnotation, deleteEntity,
     setAnimationPlaying, moveAnnotation]);
 
@@ -871,6 +989,18 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     ? [...priorStepAnnotations, ...stepAnnotations]
     : stepAnnotations;
 
+  const filteredAnnotations = playbackAnnotations.filter(a => {
+    if (['run_path', 'curved_run', 'pass_line', 'curved_cross'].includes(a.type) && !layerVisibility.actions) return false;
+    if (['zone_circle', 'zone_rect'].includes(a.type) && !layerVisibility.zones) return false;
+    if (a.type === 'label' && !layerVisibility.labels) return false;
+    return true;
+  });
+  const selectedArrow = filteredAnnotations.find(ann => ann.id === selectedAnnotationId);
+  const actionSelected = selectedArrow && ['run_path', 'curved_run', 'pass_line', 'curved_cross'].includes(selectedArrow.type);
+  const editingArrow = !readOnly && (isDrawingTool || actionSelected);
+  // Snap targets and the markers under them share the current phase positions while editing an arrow.
+  const showMarkerTransition = !editingArrow && !isPlaying && stepTransitionT < 1 && prevVariantIdRef.current === activeVariantId;
+
   const lerpPoint = (a: Point, b: Point, t: number): Point => ({
     x: a.x + (b.x - a.x) * t,
     y: a.y + (b.y - a.y) * t,
@@ -886,7 +1016,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     if (animation.progress > 0) {
       const run = findRoleRun(role.id, stepAnnotations);
       if (run) return safePoint(interpolatePath(annotationPath(run.type, run.points), easeInOutQuad(animation.progress)));
-    } else if (!isPlaying && stepTransitionT < 1 && prevVariantIdRef.current === activeVariantId) {
+    } else if (showMarkerTransition) {
       const from = safePoint(computeStepResolvedPosition(role, transitionFromStepRef.current));
       return lerpPoint(from, target, stepTransitionT);
     }
@@ -924,16 +1054,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     }
   }, [setContextMenu, readOnly]);
 
-  const filteredAnnotations = playbackAnnotations.filter(a => {
-    if (['run_path', 'curved_run', 'pass_line', 'curved_cross'].includes(a.type) && !layerVisibility.actions) return false;
-    if (['zone_circle', 'zone_rect'].includes(a.type) && !layerVisibility.zones) return false;
-    if (a.type === 'label' && !layerVisibility.labels) return false;
-    return true;
-  });
-
   const gridColor = lightPitch ? '#0f172a' : '#ffffff';
   const PreviewShape = showArrowhead ? Arrow : Line;
-  const selectedArrow = filteredAnnotations.find(ann => ann.id === selectedAnnotationId);
   const highlightedMarkers = visibleMarkerRefs.filter(marker =>
     marker.id === selectedArrow?.snappedStartRef || marker.id === selectedArrow?.snappedEndRef);
 
@@ -961,13 +1083,13 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       onTap={handleStageInteraction}
       onDblClick={handleDblClick}
       onDblTap={handleDblClick}
+      onPointerDown={(e) => { lastPointerType.current = readPointer(e.evt); }}
       onMouseDown={handleDrawingStart}
       onTouchStart={handleDrawingStart}
       onMouseUp={handleDrawingEnd}
       onMouseMove={handleMouseMove}
       onTouchMove={handleMouseMove}
       onTouchEnd={handleDrawingEnd}
-      onTouchCancel={cancelDrawingGesture}
       onMouseLeave={cancelDrawingGesture}
       onWheel={handleWheel}
       onContextMenu={handleContextMenu}
@@ -1060,7 +1182,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
 
           const target = entityPositionAtStep(ent, activeStepId, entityStepPositions);
           const fromStepId = sortedStepIds[transitionFromStepRef.current];
-          const position = !isPlaying && stepTransitionT < 1 && prevVariantIdRef.current === activeVariantId
+          const position = showMarkerTransition
             ? lerpPoint(entityPositionAtStep(ent, fromStepId, entityStepPositions), target, stepTransitionT)
             : target;
           const px = toPixel(position);
@@ -1088,6 +1210,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               <OpponentMarker
                 key={ent.id}
                 x={px.x} y={px.y}
+                symbolScale={symbolScale}
                 isSelected={isSelected}
                 isDimmed={isDimmed}
                 shirtNumber={ent.shirtNumber}
@@ -1106,6 +1229,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               <GoalkeeperMarker
                 key={ent.id}
                 x={px.x} y={px.y}
+                symbolScale={symbolScale}
                 isSelected={isSelected}
                 isDimmed={isDimmed}
                 shirtNumber={ent.shirtNumber}
@@ -1146,6 +1270,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
                 )}
                 <BallMarker
                   x={ballPx.x} y={ballPx.y}
+                  symbolScale={symbolScale}
                   flightScale={flightScale}
                   isSelected={isSelected}
                   isDimmed={isDimmed}
@@ -1173,8 +1298,9 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               const ghostColor = lightPitch ? '#475569' : '#94a3b8';
               return (
                 <Group key={`ghost-${role.id}`} opacity={0.28}>
-                  <Line points={[prevPx.x, prevPx.y, curPx.x, curPx.y]} stroke={ghostColor} strokeWidth={1} dash={[3, 5]} opacity={0.6} />
-                  <KonvaCircle x={prevPx.x} y={prevPx.y} radius={13} stroke={ghostColor} strokeWidth={1.5} dash={[4, 3]} />
+                  <Line points={[prevPx.x, prevPx.y, curPx.x, curPx.y]} stroke={ghostColor} strokeWidth={symbolScale} dash={[3, 5]} opacity={0.6} />
+                  <KonvaCircle x={prevPx.x} y={prevPx.y} scaleX={symbolScale} scaleY={symbolScale}
+                    radius={13} stroke={ghostColor} strokeWidth={1.5} dash={[4, 3]} />
                 </Group>
               );
             })}
@@ -1202,6 +1328,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               key={role.id}
               x={px.x}
               y={px.y}
+              symbolScale={symbolScale}
               isSelected={isActive}
               isHovered={role.id === hoveredRoleId}
               isDimmed={isDimmed}
@@ -1224,8 +1351,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               } : undefined}
               onClick={() => roleInteractive && onRoleClick(role.id)}
               onTap={() => roleInteractive && onRoleClick(role.id)}
-              onMouseEnter={() => setHoveredRoleId(role.id)}
-              onMouseLeave={() => setHoveredRoleId(null)}
+              onMouseEnter={activeTool === 'select' ? () => setHoveredRoleId(role.id) : undefined}
+              onMouseLeave={activeTool === 'select' ? () => setHoveredRoleId(null) : undefined}
             />
           );
         })}
@@ -1243,7 +1370,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
                 {highlightedMarkers.map(marker => {
                   const pixel = toPixel(marker.position);
                   const radius = marker.type === 'ball' ? 15 : 22;
-                  return <Group key={marker.id} {...pixel}>
+                  return <Group key={marker.id} {...pixel} scaleX={symbolScale} scaleY={symbolScale}>
                     <KonvaCircle radius={radius} stroke="#042f2e" strokeWidth={5} />
                     <KonvaCircle radius={radius} stroke="#5eead4" strokeWidth={2.5} />
                   </Group>;
@@ -1261,12 +1388,15 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           onUpdatePoint={updateAnnotationPoint}
           findSnap={findArrowSnap}
           showSnap={showEndpointSnap}
+          pulseSnap={pulseSnap}
+          cancelArrowDrag={cancelEndpointDrag}
+          toRawPct={toRawPct}
           onUpdateRadius={updateAnnotationRadius}
           toPixel={toPixel}
           toPct={toPct}
           pitchW={pitchW}
           pitchH={pitchH}
-          readOnly={readOnly}
+          readOnly={hideSnapRings}
           lockedTypes={{ actions: layerLocked.actions, zones: layerLocked.zones, labels: layerLocked.labels }}
         />
       </Layer>

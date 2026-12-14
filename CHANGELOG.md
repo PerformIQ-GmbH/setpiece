@@ -1,5 +1,11 @@
 # Änderungen
 
+## Einwurf und Zeichenwerkzeuge · 14.12.2026
+
+- Einwürfe öffnen an der Seitenlinie. «Ganzes Feld» wechselt zur Übersicht. Varianten zeigen die tatsächliche Aufstellung als Miniatur.
+- Auf Handy und Tablet stehen die wichtigsten Zeichenwerkzeuge und «Vorschau» direkt bereit. Auf Desktop bleibt der Rollenbereich neben dem Feld.
+- Beim Zeichnen und Bearbeiten rasten Pfeile sichtbar an Ball oder Spieler ein. Unterstützte Touch-Geräte können einen abschaltbaren kurzen Vibrationsimpuls geben.
+
 ## Google-Cloud-Migration · vorbereitet
 
 - Bereitet den Betrieb in Zürich, die Übernahme der Replit-Daten und die Weiterverwendung von Stripe und Resend vor.
