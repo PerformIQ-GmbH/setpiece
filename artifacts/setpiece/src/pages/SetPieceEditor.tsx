@@ -1315,6 +1315,7 @@ export default function SetPieceEditor() {
                 canUndo={canUndo}
                 canRedo={canRedo}
                 onMirror={handleMirror}
+                showPreview={!isThrowIn}
               />
             </div>
           )}

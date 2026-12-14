@@ -100,9 +100,10 @@ interface EditorToolbarProps {
   onMirror?: () => void;
   onOpenInspectorSheet?: () => void;
   useSheetInspector?: boolean;
+  showPreview?: boolean;
 }
 
-export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOpenInspectorSheet, useSheetInspector }: EditorToolbarProps) {
+export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOpenInspectorSheet, useSheetInspector, showPreview = true }: EditorToolbarProps) {
   const editorMode = useEditorStore((s) => s.editorMode);
   const setEditorMode = useEditorStore((s) => s.setEditorMode);
   const animation = useEditorStore((s) => s.animation);
@@ -230,7 +231,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
 
       <div className="flex-1" />
 
-      <div className="flex flex-col items-center gap-0.5">
+      {showPreview && (
         <button
           onClick={() => setPresentationMode(true)}
           title={t('Presentation Mode')}
@@ -239,7 +240,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
         >
           <Presentation className="w-4 h-4" />
         </button>
-      </div>
+      )}
 
       <Divider />
 
