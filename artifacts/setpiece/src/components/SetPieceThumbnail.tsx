@@ -1,14 +1,15 @@
 import { useId, useState } from 'react';
 import { PitchLines } from '@/components/Pitch';
 import { expandCurve } from '@/components/editor/pathUtils';
+import { getThrowInView } from '@/components/editor/throwInCamera';
 import type { BoardData, Point } from '@/components/editor/types';
-import { buildPitchGeometry, pitchOrientationForCategory } from '@/utils/pitchGeometry';
+import { buildPitchGeometry, editorPitchPadding, pitchOrientationForCategory } from '@/utils/pitchGeometry';
 
 function isPoint(point: Partial<Point> | null | undefined): point is Point {
   return !!point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], className, stepIndex, variantId, showAssignments, label }: {
+export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], className, stepIndex, variantId, showAssignments, focusThrowIn, label }: {
   boardData?: Partial<BoardData> | null;
   category: string;
   imageUrl?: string | null;
@@ -19,6 +20,7 @@ export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], c
   stepIndex?: number | null;
   variantId?: string;
   showAssignments?: boolean;
+  focusThrowIn?: boolean;
   /** Spoken description; without it the drawing is decorative. */
   label?: string;
 }) {
@@ -55,10 +57,21 @@ export function SetPieceThumbnail({ boardData, category, imageUrl, roles = [], c
       : null;
   }
 
-  const geometry = buildPitchGeometry({ width: 128, height: 96, pad: 6, orientation: pitchOrientationForCategory(category) });
+  const width = 128;
+  const height = 96;
+  const throwInBall = focusThrowIn && category.includes('throw_in')
+    ? entityPositions.find(entity => entity.type === 'ball')
+    : undefined;
+  const geometry = buildPitchGeometry({
+    width, height,
+    pad: throwInBall ? editorPitchPadding(width) : 6,
+    orientation: pitchOrientationForCategory(category),
+  });
+  const viewport = throwInBall ? getThrowInView(width, height, throwInBall.position) : { x: 0, y: 0, scale: 1 };
+  const viewBox = [-viewport.x, -viewport.y, width, height].map(value => value / viewport.scale).join(' ');
   const toPixel = geometry.percentToPixel;
   return (
-    <svg {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} viewBox="0 0 128 96" className={`${thumbnailClass} bg-[#102e28]`}>
+    <svg {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} viewBox={viewBox} className={`${thumbnailClass} bg-[#102e28]`}>
       <defs>
         <marker id={arrowId} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4" markerHeight="4" orient="auto">
           <path d="M0 0 6 3 0 6Z" fill="context-stroke" />

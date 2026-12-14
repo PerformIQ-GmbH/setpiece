@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Group, Line, Circle, Rect, Text, Arrow } from 'react-konva';
 import type Konva from 'konva';
 import type { Annotation, Point } from './types';
@@ -38,6 +38,13 @@ function pctToAbsPoints(points: Point[], toPixel: (p: Point) => Point): number[]
 const HANDLE_RADIUS = 7;
 const HANDLE_HIT_WIDTH = 22;
 
+interface ArrowSnapFeedback {
+  showSnap: (marker: DrawingMarker | undefined, dragging: boolean) => void;
+  pulseSnap: (event: Event, previousMarkerId?: string, markerId?: string) => void;
+  cancelArrowDrag: RefObject<(() => void) | null>;
+  toRawPct: (px: Point) => Point;
+}
+
 function DragHandle({
   point,
   index,
@@ -48,7 +55,7 @@ function DragHandle({
   onUpdatePoint,
   arrow,
   findSnap,
-  showSnap,
+  snapFeedback,
   locked,
 }: {
   point: Point;
@@ -59,15 +66,37 @@ function DragHandle({
   toPct: (px: Point) => Point;
   onUpdatePoint: (id: string, pointIndex: number, newPos: Point, marker?: DrawingMarker) => void;
   arrow?: Annotation;
-  findSnap?: (point: Point) => DrawingMarker | undefined;
-  showSnap?: (marker: DrawingMarker | undefined, dragging: boolean) => void;
+  findSnap?: (point: Point, retainedMarkerId?: string) => DrawingMarker | undefined;
+  snapFeedback?: ArrowSnapFeedback;
   locked: boolean;
 }) {
   const rafRef = useRef<number>(0);
   const dragPoint = useRef<{ position: Point; marker?: DrawingMarker } | null>(null);
+  const absoluteDragPosition = useRef<Point | null>(null);
   const arrowShapes = useRef<Konva.Line[]>([]);
+  const activeCancel = useRef<(() => void) | null>(null);
+
+  const drawArrow = (position: Point) => {
+    if (!arrow) return;
+    const points = [...arrow.points];
+    points[index] = position;
+    const path = pctToAbsPoints(annotationPath(arrow.type, points), toPixel);
+    for (const shape of arrowShapes.current) shape.points(path);
+  };
+
+  useLayoutEffect(() => {
+    const result = dragPoint.current;
+    if (arrow && result) drawArrow(result.marker?.position ?? result.position);
+  });
+  useLayoutEffect(() => () => {
+    cancelAnimationFrame(rafRef.current);
+    activeCancel.current?.();
+  }, []);
+
   if (locked) return null;
   const px = toPixel(point);
+  const boundMarkerId = index === 0 ? arrow?.snappedStartRef
+    : index === (arrow?.points.length ?? 0) - 1 ? arrow?.snappedEndRef : undefined;
   return (
     <Circle
       x={px.x}
@@ -78,36 +107,75 @@ function DragHandle({
       strokeWidth={2}
       hitStrokeWidth={HANDLE_HIT_WIDTH}
       draggable
+      dragBoundFunc={arrow ? (position) => {
+        // Konva can skip applying a repeated position even after the grip was snapped or restored.
+        absoluteDragPosition.current = position;
+        return position;
+      } : undefined}
       onDragStart={(e) => {
         dragPoint.current = null;
-        snapshotForDrag();
-        if (!arrow) return;
-        const group = e.target.getStage()?.findOne<Konva.Group>((node: Konva.Node) => node.id() === `annotation-${annId}`);
-        arrowShapes.current = (group?.getChildren(node => node.name() === 'annotation-path') ?? []) as Konva.Line[];
-      }}
-      onDragMove={(e: Konva.KonvaEventObject<DragEvent>) => {
-        cancelAnimationFrame(rafRef.current);
-        const position = toPct(e.target.position());
-        const marker = findSnap?.(position);
-        dragPoint.current = { position, marker };
-        if (marker) e.target.position(toPixel(marker.position));
-        showSnap?.(marker, true);
-        if (arrow && arrowShapes.current.length > 0) {
-          // Move the live line with the grip. Persist once on release.
-          const points = [...arrow.points];
-          points[index] = marker?.position ?? position;
-          const path = pctToAbsPoints(annotationPath(arrow.type, points), toPixel);
-          for (const shape of arrowShapes.current) shape.points(path);
+        absoluteDragPosition.current = null;
+        if (!arrow) {
+          snapshotForDrag();
           return;
         }
-        rafRef.current = requestAnimationFrame(() => onUpdatePoint(annId, index, position, marker));
+        const group = e.target.getStage()?.findOne<Konva.Group>((node: Konva.Node) => node.id() === `annotation-${annId}`);
+        arrowShapes.current = (group?.getChildren(node => node.name() === 'annotation-path') ?? []) as Konva.Line[];
+        const cancelDrag = () => {
+          activeCancel.current = null;
+          if (snapFeedback) snapFeedback.cancelArrowDrag.current = null;
+          dragPoint.current = null;
+          e.target.stopDrag();
+          e.target.position(px);
+          drawArrow(point);
+          arrowShapes.current = [];
+          snapFeedback?.showSnap(undefined, false);
+        };
+        activeCancel.current = cancelDrag;
+        if (snapFeedback) snapFeedback.cancelArrowDrag.current = cancelDrag;
       }}
-      onDragEnd={(e: Konva.KonvaEventObject<DragEvent>) => {
+      onDragMove={(e: Konva.KonvaEventObject<Event>) => {
+        const parentTransform = e.target.getParent()?.getAbsoluteTransform();
+        const pixel = absoluteDragPosition.current && parentTransform
+          ? parentTransform.copy().invert().point(absoluteDragPosition.current) : e.target.position();
+        const position = toPct(pixel);
+        if (arrow) {
+          if (!activeCancel.current) return;
+          const retainedMarkerId = dragPoint.current ? dragPoint.current.marker?.id : boundMarkerId;
+          const marker = findSnap?.(snapFeedback?.toRawPct(pixel) ?? position, retainedMarkerId);
+          dragPoint.current = { position, marker };
+          const snappedPosition = marker?.position ?? position;
+          e.target.position(toPixel(snappedPosition));
+          drawArrow(snappedPosition);
+          snapFeedback?.showSnap(marker, true);
+          snapFeedback?.pulseSnap(e.evt, retainedMarkerId, marker?.id);
+          return;
+        }
         cancelAnimationFrame(rafRef.current);
-        const result = dragPoint.current ?? { position: toPct(e.target.position()) };
-        onUpdatePoint(annId, index, result.position, result.marker);
-        arrowShapes.current = [];
-        showSnap?.(undefined, false);
+        rafRef.current = requestAnimationFrame(() => onUpdatePoint(annId, index, position));
+      }}
+      onDragEnd={(e: Konva.KonvaEventObject<Event>) => {
+        if (arrow) {
+          if (!activeCancel.current) return;
+          if (e.evt?.type.endsWith('cancel')) {
+            activeCancel.current();
+            return;
+          }
+          const result = dragPoint.current;
+          activeCancel.current = null;
+          dragPoint.current = null;
+          arrowShapes.current = [];
+          if (snapFeedback) snapFeedback.cancelArrowDrag.current = null;
+          snapFeedback?.showSnap(undefined, false);
+          if (!result) return;
+          const position = result.marker?.position ?? result.position;
+          if (position.x === point.x && position.y === point.y && result.marker?.id === boundMarkerId) return;
+          snapshotForDrag();
+          onUpdatePoint(annId, index, result.position, result.marker);
+          return;
+        }
+        cancelAnimationFrame(rafRef.current);
+        onUpdatePoint(annId, index, toPct(e.target.position()));
       }}
       onClick={(e) => { e.cancelBubble = true; }}
       onTap={(e) => { e.cancelBubble = true; }}
@@ -190,11 +258,10 @@ function annotationLocked(ann: Annotation, readOnly: boolean | undefined, locked
 /** Selection grips sit above markers so a bound endpoint can be detached. */
 export function AnnotationHandles({
   annotations, selectedId, onUpdatePoint, onUpdateRadius, toPixel, toPct, pitchW, pitchH, readOnly, lockedTypes,
-  findSnap, showSnap,
+  findSnap, showSnap, pulseSnap, cancelArrowDrag, toRawPct,
 }: Pick<AnnotationLayerProps, 'annotations' | 'selectedId' | 'onUpdatePoint' | 'onUpdateRadius' | 'toPixel' | 'toPct' | 'pitchW' | 'pitchH' | 'readOnly' | 'lockedTypes'> & {
-  findSnap: (point: Point, preference?: DrawingPreference) => DrawingMarker | undefined;
-  showSnap: (marker: DrawingMarker | undefined, dragging: boolean) => void;
-}) {
+  findSnap: (point: Point, preference?: DrawingPreference, retainedMarkerId?: string) => DrawingMarker | undefined;
+} & ArrowSnapFeedback) {
   const ann = annotations.find(item => item.id === selectedId);
   if (!ann || ann.type === 'label' || annotationLocked(ann, readOnly, lockedTypes)) return null;
   const points = ann.type === 'zone_circle' ? ann.points.slice(0, 1) : ann.points;
@@ -206,8 +273,9 @@ export function AnnotationHandles({
       return <DragHandle key={`${ann.id}-${index}`} point={point} index={index} annId={ann.id} color={ann.color}
         toPixel={toPixel} toPct={toPct} onUpdatePoint={onUpdatePoint} locked={false}
         arrow={isArrow ? ann : undefined}
-        findSnap={isEndpoint ? (position) => findSnap(position, index === 0 ? isRun ? 'role' : 'ball' : undefined) : undefined}
-        showSnap={isEndpoint ? showSnap : undefined} />;
+        findSnap={isEndpoint ? (position, retainedMarkerId) =>
+          findSnap(position, index === 0 ? isRun ? 'role' : 'ball' : undefined, retainedMarkerId) : undefined}
+        snapFeedback={isArrow ? { showSnap, pulseSnap, cancelArrowDrag, toRawPct } : undefined} />;
     })}
     {ann.type === 'zone_circle' && ann.points[0] && onUpdateRadius && <RadiusHandle center={ann.points[0]} radiusPct={ann.radius ?? 10} annId={ann.id} color={ann.color} toPixel={toPixel} pitchW={pitchW} pitchH={pitchH} onUpdateRadius={onUpdateRadius} locked={false} />}
   </Group>;

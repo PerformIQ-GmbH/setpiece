@@ -2,6 +2,8 @@
 
 Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STATUS, Geschäftsentscheide in DECISIONS.
 
+- **14.12.2026 · Einwurfkamera:** Fokus als Ansichts-Transformation derselben Feldgeometrie speichern. Gespeicherte Feldkoordinaten beziehen sich weiterhin auf das ganze Feld. Kamerawechsel dürfen eine laufende Zeichengeste nicht verschieben. Fang- und Löseabstand für Pfeile in Bildschirmpixeln bestimmen.
+
 - **03.12.2026 · Stripe-Webhooks:** Das Stripe-SDK kennzeichnet ungültige Signaturen über `error.type`. Der allgemeine `error.name` lautet bei diesem SDK-Fehler `Error`. Die SETPIECE-API liefert 400 für ungültige Signaturen und 500 für erneut zustellbare Verarbeitungsfehler.
 
 - **30.11.2026 · Spielerbeitritt:** Ein vorhandener Name verhindert eine zweite Selbstregistrierung im selben Team. Die Rückkehrmeldung braucht den teamspezifisch gehashten Browserbeleg aus `player_join_keys`. Der Beleg bleibt getrennt von öffentlichen API-Antworten und bestehenden Spieler-Projektionen.

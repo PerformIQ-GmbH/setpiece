@@ -33,6 +33,12 @@ export function pitchOrientationForCategory(category: string): PitchOrientation 
   return category.includes('corner') || category.includes('free_kick') ? 'half' : 'full';
 }
 
+export function editorPitchPadding(width: number): number {
+  if (width < 600) return 10;
+  if (width < 900) return 14;
+  return 24;
+}
+
 export interface GeoPoint {
   x: number;
   y: number;

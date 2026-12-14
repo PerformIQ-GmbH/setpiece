@@ -4,22 +4,28 @@ export interface DrawingMarker {
   id: string;
   type: 'role' | EntityMarker['type'];
   position: Point;
+  label?: string;
 }
 
 export type DrawingPreference = 'role' | 'ball';
-export type DrawingPointResolver = (point: Point, preference?: DrawingPreference) => { position: Point; marker?: DrawingMarker };
+export type ResolvedDrawingPoint = { position: Point; marker?: DrawingMarker };
+export type DrawingPointResolver = (point: Point, preference?: DrawingPreference) => ResolvedDrawingPoint;
 
-export function findDrawingMarker(point: Point, markers: DrawingMarker[], toPixel: (point: Point) => Point,
-  zoom: number, preference?: DrawingPreference): DrawingMarker | undefined {
+const SNAP_ENTER_MARGIN = 8;
+const SNAP_EXIT_MARGIN = 16;
+
+export function findDrawingMarker(point: Point, markers: readonly DrawingMarker[], toPixel: (point: Point) => Point,
+  zoom: number, preference?: DrawingPreference, retainedMarkerId?: string, markerScale = 1): DrawingMarker | undefined {
   const pixel = toPixel(point);
   let nearest: DrawingMarker | undefined;
   let distance = Infinity;
   for (const marker of markers) {
     const target = toPixel(marker.position);
     const next = Math.hypot(pixel.x - target.x, pixel.y - target.y) * zoom;
-    // Keep a touch-friendly margin around the visible marker, also at higher zoom.
-    const radius = marker.type === 'ball' ? 10 : marker.type === 'goalkeeper' ? 18 : 16;
-    if (next > radius * zoom + 8) continue;
+    // The marker scales with the stage. Both margins stay in CSS pixels.
+    const radius = (marker.type === 'ball' ? 10 : marker.type === 'goalkeeper' ? 18 : 16) * markerScale * zoom;
+    if (marker.id === retainedMarkerId && next <= radius + SNAP_EXIT_MARGIN) return marker;
+    if (next > radius + SNAP_ENTER_MARGIN) continue;
     if (next < distance || (next === distance && marker.type === preference && nearest?.type !== preference)) {
       nearest = marker;
       distance = next;
@@ -30,7 +36,11 @@ export function findDrawingMarker(point: Point, markers: DrawingMarker[], toPixe
 
 /** The drawing preview and the saved arrow use the same marker choice. */
 export function finalizeDrawingPoints(points: Point[], resolvePoint: DrawingPointResolver, isRun: boolean) {
-  const resolved = points.map((point, index) => resolvePoint(point, index === 0 ? isRun ? 'role' : 'ball' : undefined));
+  return bindDrawingPoints(points.map((point, index) =>
+    resolvePoint(point, index === 0 ? isRun ? 'role' : 'ball' : undefined)), isRun);
+}
+
+export function bindDrawingPoints(resolved: readonly ResolvedDrawingPoint[], isRun: boolean) {
   const start = resolved[0]?.marker;
   const end = resolved.length > 1 ? resolved.at(-1)?.marker : undefined;
   return {

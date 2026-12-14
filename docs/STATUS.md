@@ -1,5 +1,13 @@
 # Status · SETPIECE
 
+## Einwurf-Editor · 14.12.2026
+
+[PR #38](https://github.com/PerformIQ-GmbH/setpiece/pull/38) enthält die Einwurfzone, Variantenminiaturen und direkte Zeichenwerkzeuge. Auf Desktop liegen Werkzeuge und Rollen neben dem Spielfeld. Die Vorschau öffnet den vollständigen Ablauf. Die Kamera verwendet die bestehenden Feldkoordinaten.
+
+Der Magnet hält das Ziel beim Zeichnen und Verschieben eines Pfeilendes stabil. Die Browserprüfung verwendet fiktive Daten und Touch-Emulation. Geprüft werden Ball- und Spielerbindungen, Rückgängig, der optionale Einzelimpuls und die Bedienung ohne Vibrations-API. Der Editor-Latenztest prüft Pfeil und Endgriff im selben Zeigerereignis. Die Prüfung der physischen Vibrationsstärke ist offen.
+
+GitHub dokumentiert Checks und Merge. Die Veröffentlichung auf Replit wird separat erfasst.
+
 ## Migration zu Google Cloud
 
 **03.12.2026. Die abgeschottete Google-Cloud-Testumgebung läuft in Zürich.** Vince hat bis CHF 50 pro Monat für dieses Projekt freigegeben. Der projektbezogene Budgetalarm ist aktiv. Details zur Konfiguration und zu den Kosten stehen im [Migrationsablauf](GOOGLE-CLOUD.md).

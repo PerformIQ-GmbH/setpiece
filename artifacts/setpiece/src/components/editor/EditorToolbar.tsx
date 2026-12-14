@@ -9,7 +9,7 @@ import {
   ChevronDown, ChevronRight,
   Undo2, Redo2,
   Magnet, Grid3x3, FlipHorizontal2, Presentation, Layers,
-  Wrench, PanelRight, PanelRightClose,
+  Ellipsis, PanelRight, PanelRightClose,
 } from 'lucide-react';
 import { BASIC_TOOLS } from './types';
 import { LayerPanel } from './LayerPanel';
@@ -100,9 +100,10 @@ interface EditorToolbarProps {
   onMirror?: () => void;
   onOpenInspectorSheet?: () => void;
   useSheetInspector?: boolean;
+  showPreview?: boolean;
 }
 
-export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOpenInspectorSheet, useSheetInspector }: EditorToolbarProps) {
+export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOpenInspectorSheet, useSheetInspector, showPreview = true }: EditorToolbarProps) {
   const editorMode = useEditorStore((s) => s.editorMode);
   const setEditorMode = useEditorStore((s) => s.setEditorMode);
   const animation = useEditorStore((s) => s.animation);
@@ -230,15 +231,16 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
 
       <div className="flex-1" />
 
-      <div className="flex flex-col items-center gap-0.5">
+      {showPreview && (
         <button
           onClick={() => setPresentationMode(true)}
           title={t('Presentation Mode')}
+          aria-label="Vorschau"
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white transition-all"
         >
           <Presentation className="w-4 h-4" />
         </button>
-      </div>
+      )}
 
       <Divider />
 
@@ -315,9 +317,19 @@ interface MobileToolDrawerProps {
   canUndo?: boolean;
   canRedo?: boolean;
   onMirror?: () => void;
+  hapticsEnabled?: boolean;
+  onToggleHaptics?: () => void;
 }
 
-export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror }: MobileToolDrawerProps) {
+const QUICK_TOOLS: ToolDef[] = [
+  { tool: 'select', icon: MousePointer2, label: 'Auswahl' },
+  { tool: 'team_player', icon: UserRound, label: 'Spieler' },
+  { tool: 'run_path', icon: Minus, label: 'Lauf' },
+  { tool: 'pass_line', icon: MoveRight, label: 'Pass' },
+];
+const touchToolClass = 'flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold leading-none focus-visible:ring-2 focus-visible:ring-primary';
+
+export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, hapticsEnabled, onToggleHaptics }: MobileToolDrawerProps) {
   const activeTool = useEditorStore((s) => s.activeTool);
   const setActiveTool = useEditorStore((s) => s.setActiveTool);
   const editorMode = useEditorStore((s) => s.editorMode);
@@ -326,16 +338,11 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror }:
   const setSnapEnabled = useEditorStore((s) => s.setSnapEnabled);
   const showGrid = useEditorStore((s) => s.showGrid);
   const setShowGrid = useEditorStore((s) => s.setShowGrid);
-  const setPresentationMode = useEditorStore((s) => s.setPresentationMode);
-  const animation = useEditorStore((s) => s.animation);
-  const setPlaying = useEditorStore((s) => s.setAnimationPlaying);
-  const setProgress = useEditorStore((s) => s.setAnimationProgress);
   const isAdvanced = editorMode === 'advanced';
   const [open, setOpen] = useState(false);
   const [showLayers, setShowLayers] = useState(false);
 
-  const activeIcon = [...SELECT_TOOLS, ...ENTITY_TOOLS, ...ACTION_TOOLS, ...ADVANCED_ENTITY_TOOLS, ...ADVANCED_ACTION_TOOLS]
-    .find(t => t.tool === activeTool);
+  const extraToolActive = !QUICK_TOOLS.some(tool => tool.tool === activeTool);
 
   const MobileToolBtn = ({ tool, icon: Icon, label }: ToolDef) => {
     const isActive = activeTool === tool;
@@ -343,7 +350,7 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror }:
       <button
         onClick={() => { setActiveTool(tool); setOpen(false); }}
         className={cn(
-          "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all w-full text-left",
+          "flex items-center min-h-11 gap-3 px-3 py-2.5 rounded-xl transition-all w-full text-left",
           isActive
             ? "bg-primary text-primary-foreground font-semibold"
             : "text-muted-foreground hover:bg-secondary hover:text-white"
@@ -356,111 +363,128 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror }:
   };
 
   return (
-    <Drawer open={open} onOpenChange={setOpen}>
-      <DrawerTrigger asChild>
-        <button
-          aria-label="Werkzeuge öffnen"
-          className={cn(
-            "w-11 h-11 rounded-xl flex items-center justify-center transition-all border",
-            "bg-white/[0.06] border-white/[0.1] text-white active:scale-95"
-          )}
-        >
-          {activeIcon ? <activeIcon.icon className="w-4 h-4" /> : <Wrench className="w-4 h-4" />}
+    <>
+      {QUICK_TOOLS.map(({ tool, icon: Icon, label }) => (
+        <button key={tool} type="button" onClick={() => { if (activeTool !== tool) setActiveTool(tool); }}
+          aria-pressed={activeTool === tool}
+          className={cn(touchToolClass, activeTool === tool ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary')}>
+          <Icon className="size-4" aria-hidden="true" /> {label}
         </button>
-      </DrawerTrigger>
-      <DrawerContent className="bg-card border-border max-h-[70vh]">
-        <DrawerTitle className="sr-only">Werkzeuge</DrawerTitle>
-        <div className="p-4 pb-6 overflow-y-auto">
-          <div className="grid grid-cols-1 gap-1">
-            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Select</p>
-            {SELECT_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
-
-            <div className="h-px bg-border my-2" />
-            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Place</p>
-            {ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
-            {isAdvanced && ADVANCED_ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
-
-            <div className="h-px bg-border my-2" />
-            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Draw</p>
-            {ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
-            {isAdvanced && ADVANCED_ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
-
-            <div className="h-px bg-border my-2" />
-
-            <div className="flex flex-wrap gap-2 px-1">
-              <button
-                onClick={() => setEditorMode(isAdvanced ? 'basic' : 'advanced')}
-                className={cn(
-                  "flex-1 min-w-[100px] py-2 rounded-xl text-xs font-semibold transition-all border",
-                  isAdvanced
-                    ? "bg-primary/15 text-primary border-primary/30"
-                    : "border-border text-muted-foreground hover:bg-secondary"
-                )}
-              >
-                {isAdvanced ? 'Basic Mode' : 'Advanced Mode'}
-              </button>
-              <button
-                onClick={() => { setSnapEnabled(!snapEnabled); }}
-                className={cn(
-                  "py-2 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
-                  snapEnabled ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
-                )}
-              >
-                <Magnet className="w-4 h-4" /> Snap
-              </button>
-              <button
-                onClick={() => { setShowGrid(!showGrid); }}
-                className={cn(
-                  "py-2 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
-                  showGrid ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
-                )}
-              >
-                <Grid3x3 className="w-4 h-4" /> Grid
-              </button>
-              <button
-                onClick={() => { onMirror?.(); setOpen(false); }}
-                className="py-2 px-4 rounded-xl text-xs font-semibold transition-all border border-border text-muted-foreground flex items-center gap-2"
-              >
-                <FlipHorizontal2 className="w-4 h-4" /> Mirror
-              </button>
-              <button
-                onClick={() => { setShowLayers(!showLayers); }}
-                className={cn(
-                  "py-2 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
-                  showLayers ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
-                )}
-              >
-                <Layers className="w-4 h-4" /> Layers
-              </button>
-            </div>
-
-            {showLayers && (
-              <div className="mt-2 p-3 bg-background rounded-xl border border-border">
-                <LayerPanel />
-              </div>
+      ))}
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>
+          <button
+            type="button"
+            className={cn(
+              touchToolClass,
+              extraToolActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-secondary'
             )}
+          >
+            <Ellipsis className="size-4" aria-hidden="true" /> Mehr
+          </button>
+        </DrawerTrigger>
+        <DrawerContent className="bg-card border-border max-h-[70vh]">
+          <DrawerTitle className="sr-only">Werkzeuge</DrawerTitle>
+          <div className="p-4 pb-6 overflow-y-auto">
+            <div className="grid grid-cols-1 gap-1">
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Auswahl</p>
+              {SELECT_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
 
-            <div className="h-px bg-border my-2" />
+              <div className="h-px bg-border my-2" />
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Platzieren</p>
+              {ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
+              {isAdvanced && ADVANCED_ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
 
-            <div className="flex gap-2 px-1">
-              <button
-                onClick={onUndo}
-                disabled={!canUndo}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
-              >
-                <Undo2 className="w-4 h-4" /> Undo
-              </button>
-              <button
-                onClick={onRedo}
-                disabled={!canRedo}
-                className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
-              >
-                <Redo2 className="w-4 h-4" /> Redo
-              </button>
+              <div className="h-px bg-border my-2" />
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Zeichnen</p>
+              {ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
+              {isAdvanced && ADVANCED_ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
+
+              <div className="h-px bg-border my-2" />
+
+              <div className="flex flex-wrap gap-2 px-1">
+                <button
+                  onClick={() => setEditorMode(isAdvanced ? 'basic' : 'advanced')}
+                  className={cn(
+                    "flex-1 min-w-[100px] py-2 rounded-xl text-xs font-semibold transition-all border",
+                    isAdvanced
+                      ? "bg-primary/15 text-primary border-primary/30"
+                      : "border-border text-muted-foreground hover:bg-secondary"
+                  )}
+                >
+                  {isAdvanced ? 'Grundwerkzeuge' : 'Erweiterte Werkzeuge'}
+                </button>
+                <button
+                  onClick={() => setSnapEnabled(!snapEnabled)}
+                  aria-pressed={snapEnabled}
+                  className={cn(
+                    "min-h-11 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
+                    snapEnabled ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
+                  )}
+                >
+                  <Magnet className="w-4 h-4" /> Magnet
+                </button>
+                {onToggleHaptics && (
+                  <button type="button" aria-pressed={hapticsEnabled} onClick={onToggleHaptics}
+                    className={cn('min-h-11 rounded-xl border border-border px-4 text-xs font-semibold', hapticsEnabled && 'bg-primary/15 text-primary')}>
+                    Haptik
+                  </button>
+                )}
+                <button
+                  onClick={() => setShowGrid(!showGrid)}
+                  aria-pressed={showGrid}
+                  className={cn(
+                    "min-h-11 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
+                    showGrid ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
+                  )}
+                >
+                  <Grid3x3 className="w-4 h-4" /> Raster
+                </button>
+                <button
+                  onClick={() => { onMirror?.(); setOpen(false); }}
+                  className="min-h-11 px-4 rounded-xl text-xs font-semibold transition-all border border-border text-muted-foreground flex items-center gap-2"
+                >
+                  <FlipHorizontal2 className="w-4 h-4" /> Spiegeln
+                </button>
+                <button
+                  onClick={() => { setShowLayers(!showLayers); }}
+                  className={cn(
+                    "min-h-11 px-4 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2",
+                    showLayers ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
+                  )}
+                >
+                  <Layers className="w-4 h-4" /> Ebenen
+                </button>
+              </div>
+
+              {showLayers && (
+                <div className="mt-2 p-3 bg-background rounded-xl border border-border">
+                  <LayerPanel />
+                </div>
+              )}
+
+              <div className="h-px bg-border my-2" />
+
+              <div className="flex gap-2 px-1">
+                <button
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
+                >
+                  <Undo2 className="w-4 h-4" /> Rückgängig
+                </button>
+                <button
+                  onClick={onRedo}
+                  disabled={!canRedo}
+                  className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
+                >
+                  <Redo2 className="w-4 h-4" /> Wiederholen
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </DrawerContent>
-    </Drawer>
+        </DrawerContent>
+      </Drawer>
+    </>
   );
 }
