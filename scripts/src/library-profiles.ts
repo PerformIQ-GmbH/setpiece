@@ -97,20 +97,19 @@ export const PROFILES: Record<string, TemplateProfile> = {
     tip: "Zum Einstieg Welle 1 auf zwei Läufer kürzen und das Nacheinander der Wellen zuerst ohne Gegner üben.",
     basis: "research", sources: [SRC.freiburg],
   },
+  "freistoss-hochlegen-volley": {
+    level: "hard", against: ["wall"], juniors: false, needsHeader: false, effort: "2 × 20 Min.",
+    pros: ["Der Schütze kann den Ball früh über die Mauer bringen.", "Die kurze Ablage verändert das Timing für den Torwart."],
+    cons: ["Ein zu hoher erster Kontakt gibt der Abwehr Zeit zum Anlaufen.", "Eine ungenaue Ablage erschwert den Volley."],
+    tip: "Zuerst Anspiel und Hochlegen ohne Mauer wiederholen. Erst danach das Ziel im Tor festlegen.",
+    basis: "ai",
+  },
   "kurze-ecke-neuer-winkel": {
     level: "easy", against: ["deep", "man"], juniors: true, needsHeader: false, effort: "ca. 15 Min. in einer Einheit",
-    pros: [
-      "Braucht keinen Kopfballspezialisten und nur wenige Spieler, darum gut auf Amateure übertragbar.",
-      "Lockt Verteidiger aus dem Fünfmeterraum, die Flanke kommt danach aus einem neuen Winkel.",
-      "Arsenal erzielte 2025/26 laut The Analyst ein Eckballtor durch Eberechi Eze nach kurzer Ecke.",
-    ],
-    cons: [
-      "Wirkt vor allem als Überraschung. Beim dritten Mal im selben Spiel stellt sich der Gegner darauf ein.",
-      "Schickt der Gegner einen zweiten Verteidiger zur Eckfahne, ist der Doppelpass zugestellt.",
-      "Der Rückraum muss besetzt bleiben, sonst wird ein Ballverlust an der Eckfahne zum Konter.",
-    ],
-    tip: "Schnell ausführen, bevor die Abwehr einen zweiten Spieler zur Eckfahne schickt.",
-    basis: "research", sources: [SRC.analyst],
+    pros: ["Der kurze Pass zieht einen Verteidiger nach aussen.", "Der Rückraumspieler läuft vorwärts in den flachen Ball."],
+    cons: ["Ein zweiter Verteidiger kann die Rücklage abfangen.", "Bei einem geblockten Schuss ist die Mitte offen."],
+    tip: "Der Schütze an der Strafraumkante hält Abstand zur Gruppe und startet erst, wenn sich der Anspieler nach innen öffnet.",
+    basis: "ai",
   },
   "zug-langer-pfosten": {
     level: "easy", against: ["man"], juniors: true, needsHeader: false, effort: "ca. 2 × 15 Min.",
@@ -611,6 +610,12 @@ export const PROFILES: Record<string, TemplateProfile> = {
     "tip": "Zuerst nur die Verlängerung zur Kante üben, dann den Lauf des Kantenspielers dazunehmen.",
     "basis": "ai"
   },
+  "corner-left-carry-cross": {
+    level: "medium", against: ["zone", "hybrid"], juniors: false, needsHeader: true, effort: "2 × 15 Min.",
+    pros: ["Die Ballmitnahme öffnet den Winkel für die Flanke.", "Die Angreifer können hinter die herausrückende Linie starten."],
+    cons: ["Bei hohem Druck bleibt wenig Zeit für die Flanke.", "Ein früher Start kann die Ziele ins Abseits bringen."],
+    tip: "Die Ballmitnahme ist das Signal für die Läufer, sich zur letzten Linie zu orientieren.", basis: "ai",
+  },
   "corner-short-edge-cross": {
     "level": "easy",
     "against": [
@@ -626,11 +631,11 @@ export const PROFILES: Record<string, TemplateProfile> = {
       "Der Zielspieler startet mit Anlauf hinter der Zonenlinie."
     ],
     "cons": [
-      "Rückt ein Gegner heraus, ist der Ablauf blockiert.",
+      "Deckung im Passweg zur Kante verhindert die direkte Ablage.",
       "Verliert der Partner den ersten Kontakt, ist der Ball weg.",
       "Es braucht einen Kopfballspieler als Ziel."
     ],
-    "tip": "Den Partner an der Linie zuerst ohne Gegner dreimal wiederholen lassen, damit der Pass im ersten Kontakt sitzt.",
+    "tip": "Einen Verteidiger zwischen Partner und Kante stellen. Rückt er zum Ball, direkt ablegen. Bleibt er im Passweg, den Ball mitnehmen und einen neuen Winkel suchen.",
     "basis": "ai"
   },
   "kickoff-outside-runner": {

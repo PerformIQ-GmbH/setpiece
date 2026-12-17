@@ -1,36 +1,4 @@
-import type { InsertSetPieceTemplate, TemplateProfile } from "@workspace/db";
-import { buildBoard, type BoardSpec, type P } from "./library-board";
-
-type Entry = InsertSetPieceTemplate & { slug: string };
-type Role = [name: string, position: P, assignment: string, coachingPoint: string];
-type Scene = {
-  number: string;
-  clipHash: string;
-  slug: string;
-  title: string;
-  category: Entry["category"];
-  observation: string;
-  cue: string;
-  signal: string;
-  fallback: string;
-  feedback: string;
-  roles: Role[];
-  board: Pick<BoardSpec, "steps" | "passes" | "runs" | "opponents" | "opponentMoves" | "gk">;
-  against: TemplateProfile["against"];
-  level: TemplateProfile["level"];
-  header: boolean;
-  benefit: [string, string];
-  limit: [string, string];
-  tip: string;
-};
-
-const left: P = [0.7, 0.9];
-const right: P = [99.3, 0.9];
-const edge: Role = ["Rückraum", [52, 39], "Die erste kurze Klärung vor der Box aufnehmen.", "Seitlich offen stehen und bei Druck nach aussen sichern."];
-const cover: Role = ["Absicherung", [52, 65], "Den zentralen Konterweg hinter dem Ball schliessen.", "Erst nachrücken, wenn der zweite Ball kontrolliert ist."];
-const taker = (at: P, assignment: string, coachingPoint: string): Role => ["Ausführung", at, assignment, coachingPoint];
-const pass = (step: number, to: P, label: string, bend?: P) => ({ step, to: bend ? [bend, to] : [to], label, curved: !!bend });
-const run = (role: string, step: number, ...to: P[]) => ({ role, step, to, curved: to.length > 1 });
+import { buildScene, cover, edge, left, right, pass, run, taker, type Entry, type Scene } from "./library-scene";
 
 const scenes: Scene[] = [
   {
@@ -297,23 +265,7 @@ const scenes: Scene[] = [
   },
 ];
 
-export const STANDARDTORE_2611: Entry[] = scenes.map(scene => {
-  const roles = scene.roles.map(([name, [x, y], description, coachingPoint], index) => ({
-    id: `r${index + 1}`, name, startPosition: { x, y }, description, coachingPoint,
-  }));
-  const profile: TemplateProfile = {
-    level: scene.level, against: scene.against, juniors: false, needsHeader: scene.header,
-    effort: scene.level === "hard" ? "2 × 20 Min." : "2 × 15 Min.",
-    pros: scene.benefit, cons: scene.limit, tip: scene.tip, basis: "ai",
-  };
-  return {
-    slug: `2611-${scene.slug}`, title: scene.title, category: scene.category,
-    description: `Referenzszene ${scene.number}. ${scene.observation}`,
-    coachingNote: `Auslöser im Training: ${scene.cue} Signal: ${scene.signal}. Ausweichlösung: ${scene.fallback} Rückmeldung: ${scene.feedback}`,
-    defaultRoles: roles, profile,
-    boardData: buildBoard({ ...scene.board, ball: scene.roles[0][1], cue: scene.cue, signal: scene.signal }, roles),
-  };
-});
+export const STANDARDTORE_2611 = scenes.map(scene => buildScene(scene, "2611"));
 
 export function standardtore2611Media(slug: string, publishedBase?: URL): Entry["media"] | undefined {
   if (!publishedBase) return undefined;

@@ -73,20 +73,20 @@ export const SPECS: Record<string, BoardSpec> = {
     ],
   },
   "kurze-ecke-neuer-winkel": {
-    steps: ["Aufstellung", "Kurz spielen", "Zurücklegen", "Flanke aus neuem Winkel", "Kopfball"],
-    ball: [1, 1], gk: GK, opponents: [[7, 9], [46, 6], [52, 8], [57, 6], [50, 14]],
-    opponentMoves: [{ opponent: 1, step: 1, to: [9, 8] }],
+    steps: ["Aufstellung", "Kurz spielen und Gegner binden", "Flach in den Rückraum ablegen", "Flacher Abschluss durch die Lücke"],
+    ball: [1, 1], gk: GK, opponents: [[28, 10], [41, 7], [52, 8], [61, 6], [50, 14]],
+    opponentMoves: [{ opponent: 1, step: 1, to: [22, 14] }],
     passes: [
-      { step: 1, to: [[9, 6]], label: "kurz" },
-      { step: 2, to: [[13, 14]], label: "zurück" },
-      { step: 3, to: [[34, 10], [52, 8]], curved: true, label: "Flanke" },
-      { step: 4, to: [TOR], label: "Kopfball" },
+      { step: 1, to: [[18, 15]], label: "kurz" },
+      { step: 2, to: [[39, 28]], label: "Rücklage" },
+      { step: 3, to: [[53, 0.6]], label: "Flachschuss" },
     ],
     runs: [
-      { role: "Schütze", step: 1, to: [[13, 14]] },
-      { role: "Kurzer Pfosten", step: 3, to: [[46, 6]] },
-      { role: "Langer Pfosten", step: 3, to: [[56, 6]] },
-      { role: "Elfmeterpunkt", step: 3, to: [[51, 13]] },
+      { role: "Schütze", step: 2, to: [[6, 13]] },
+      { role: "Kurzer Pfosten", step: 1, to: [[38, 6]] },
+      { role: "Langer Pfosten", step: 2, to: [[56, 5]] },
+      { role: "Elfmeterpunkt", step: 2, to: [[55, 15]] },
+      { role: "Rückraum", step: 2, to: [[39, 28]] },
     ],
   },
   "zug-langer-pfosten": {
@@ -290,7 +290,7 @@ export const SPECS: Record<string, BoardSpec> = {
     passes: [{ step: 2, to: [[56, 20]], label: "flach ans Mauerende" }, { step: 3, to: [TOR], label: "Schuss" }],
     runs: [
       { role: "Täuscher", step: 1, to: [[49, 35]] },
-      { role: "Mauerende", step: 3, to: [[53, 16]] },
+      { role: "Mauerende", step: 2, to: [[56, 20]] },
     ],
   },
   "schneller-freistoss": {
@@ -313,6 +313,21 @@ export const SPECS: Record<string, BoardSpec> = {
       { role: "Stürmer", step: 1, to: [[41, 21]] },
       { role: "Läufer Mitte", step: 1, to: [[50, 25]] },
       { role: "Läufer lang", step: 1, to: [[58, 24]] },
+    ],
+  },
+  "freistoss-hochlegen-volley": {
+    steps: ["Mauer lesen", "Kurz anspielen", "Mit dem Spann hochlegen", "Volley über die Mauer", "Endposition"],
+    ball: [55, 40], gk: [48, 3], opponents: [[49, 22], [51, 22], [53, 22], [55, 22], [57, 22]],
+    passes: [
+      { step: 1, to: [[52, 42]], label: "Anspiel" },
+      { step: 2, to: [[52, 40]], label: "Ball anheben" },
+      { step: 3, to: [[53, 21], [54, 0.5]], curved: true, label: "Volley" },
+    ],
+    runs: [
+      { role: "Anspiel", step: 1, to: [[60, 38]] },
+      { role: "Volley", step: 1, to: [[52, 42]] },
+      { role: "Volley", step: 2, to: [[52, 40]] },
+      { role: "Nachsetzen", step: 3, to: [[45, 10]] },
     ],
   },
   "seitlich-anlegen-direkt": {
@@ -383,7 +398,7 @@ export const SPECS: Record<string, BoardSpec> = {
     cue: "Jeder Verteidiger bleibt eng am eigenen Mann und folgt jedem Lauf.", signal: "Zwei Finger am Ohr",
     passes: [{ step: 2, to: [[76.5, 19], [53.7, 9.5]], curved: true, label: "in die frei gewordene Zone" }, { step: 3, to: [[50, 0.6]], label: "Abschluss" }],
     runs: [
-      { role: "Lockläufer", step: 1, to: [[58.8, 12.4]] },
+      { role: "Lockläufer", step: 1, to: [[60.3, 13.3]] },
       { role: "Kreuzläufer", step: 1, to: [[44.9, 13.3]] },
       { role: "Zielspieler", step: 2, to: [[53.7, 9.5]] },
     ],
@@ -395,8 +410,9 @@ export const SPECS: Record<string, BoardSpec> = {
     cue: "Die Gegner stehen im Tor- und Fünfmeterraum, jeder eng an einem Angreifer.", signal: "Handfläche kreisen",
     passes: [{ step: 2, to: [[22.1, 19], [45.6, 10.5]], curved: true, label: "scharf an den ersten Pfosten" }, { step: 3, to: [[50, 0.6]], label: "Verlängerung" }],
     runs: [
-      { role: "Naher Läufer", step: 1, to: [[56.6, 10.5]] },
+      { role: "Naher Läufer", step: 1, to: [[57.8, 15.2]] },
       { role: "Ferner Läufer", step: 1, to: [[45.6, 10.5]] },
+      { role: "Mittelspieler", step: 2, to: [[52.2, 16.2]] },
     ],
   },
   "corner-mixed-zone-gap": {
@@ -408,6 +424,7 @@ export const SPECS: Record<string, BoardSpec> = {
     runs: [
       { role: "Lockläufer", step: 1, to: [[58.8, 9.9]] },
       { role: "Anlaufspieler", step: 2, to: [[52.9, 13.3]] },
+      { role: "Zentrumsspieler", step: 1, to: [[55.9, 22]] },
     ],
   },
   "corner-short-feint": {
@@ -420,7 +437,7 @@ export const SPECS: Record<string, BoardSpec> = {
       { role: "Täuschspieler", step: 1, to: [[6.6, 8.6]] },
       { role: "Täuschspieler", step: 2, to: [[14, 15.2]] },
       { role: "Naher Läufer", step: 3, to: [[48.5, 13.3]] },
-      { role: "Ferner Läufer", step: 3, to: [[60.3, 11.4]] },
+      { role: "Ferner Läufer", step: 3, to: [[53.2, 12.4]] },
     ],
   },
   "corner-def-mixed": {
@@ -428,16 +445,17 @@ export const SPECS: Record<string, BoardSpec> = {
     ball: [1, 1], gk: GK, opponents: [[44.9, 26.7], [56.6, 26.7], [51.5, 30.1], [39.7, 21]],
     opponentMoves: [{ opponent: 1, step: 1, to: [44.6, 19.8] }, { opponent: 2, step: 1, to: [56.9, 19.8] }],
     cue: "Der Gegner stellt mehrere Läufer vor das Tor und variiert den Zielspieler.", signal: "Zuordnung",
-    passes: [{ step: 2, to: [[30.9, 8], [50, 10.5]], curved: true, label: "in die Zone" }, { step: 3, to: [[44.1, 40]], label: "geklärt" }],
+    passes: [{ step: 2, to: [[30.9, 8], [50, 10.5]], curved: true, label: "in die Zone" }, { step: 3, to: [[29.4, 38.1]], label: "geklärt" }],
     runs: [
       { role: "Manndecker links", step: 1, to: [[43.8, 15]] },
       { role: "Manndecker rechts", step: 1, to: [[56.2, 15]] },
-      { role: "Sammler", step: 3, to: [[44.1, 40]] },
+      { role: "Sammler", step: 3, to: [[29.4, 38.1]] },
     ],
   },
   "freistoss-zwei-am-ball-fluegel": {
     steps: ["Aufstellung: zwei am Ball", "Zweiter läuft über den Ball", "Kurz auf den Flügel", "1v1 aussen", "Flanke vor die Linie", "Abschluss"],
     ball: [73.5, 51.4], gk: GK, opponents: [[62.5, 38.7], [65, 36.8], [67.6, 34.7], [70.1, 32.8], [81.8, 29.5], [52.2, 22.9], [46.3, 22.9]],
+    opponentMoves: [{ opponent: 5, step: 2, to: [85, 30] }, { opponent: 6, step: 3, to: [52, 14] }, { opponent: 7, step: 3, to: [49, 11] }],
     cue: "Zwei Spieler stehen am Ball, die Mauer deckt das Zentrum, auf dem Flügel hat der Aussenverteidiger viel Raum.", signal: "Zwei am Ball",
     passes: [{ step: 2, to: [[88.2, 36.2]], label: "kurz auf den Flügel" }, { step: 3, to: [[85, 21.9]], label: "Dribbling" }, { step: 4, to: [[69.1, 17.1], [55.9, 11.4]], curved: true, label: "Flanke vor die Linie" }, { step: 5, to: [[50, 0.6]], label: "Abschluss" }],
     runs: [
@@ -456,16 +474,37 @@ export const SPECS: Record<string, BoardSpec> = {
     cue: "Viele Gegner stehen eng im Torraum und binden sich an den Pulk. Die Strafraumkante bleibt unbesetzt.", signal: "Blickkontakt zum Kantenspieler",
     passes: [{ step: 1, to: [[76.5, 19], [56.2, 13.3]], curved: true, label: "hoch in den Pulk" }, { step: 2, to: [[54.4, 32.4]], label: "verlängert" }, { step: 3, to: [[60.3, 15.2], [52.2, 0.6]], curved: true, label: "Abschluss" }],
     runs: [
-      { role: "Kantenspieler", step: 1, to: [[54.4, 38.1]] },
+      { role: "Kantenspieler", step: 1, to: [[54.4, 40]] },
       { role: "Kantenspieler", step: 2, to: [[54.4, 32.4]] },
+    ],
+  },
+  "corner-left-carry-cross": {
+    steps: ["Aufstellung", "Kurz spielen", "Nach hinten ablegen", "Nach innen mitnehmen", "Hinter die Linie flanken", "Abschluss"],
+    ball: [1, 1], gk: GK, opponents: [[43, 10], [49, 9], [56, 8], [52, 16], [35, 26], [21, 18]],
+    opponentMoves: [{ opponent: 6, step: 1, to: [15, 15] }, { opponent: 5, step: 3, to: [32, 31] }, { opponent: 2, step: 3, to: [49, 15] }],
+    cue: "Die Abwehr schiebt nach der kurzen Ecke aus dem Torraum.", signal: "Innen",
+    passes: [
+      { step: 1, to: [[9, 16]], label: "kurz" },
+      { step: 2, to: [[17, 38]], label: "Ablage" },
+      { step: 3, to: [[27, 35]], label: "mitnehmen" },
+      { step: 4, to: [[39, 24], [48, 8]], curved: true, label: "Flanke" },
+      { step: 5, to: [[54, 0.5]], label: "Abschluss" },
+    ],
+    runs: [
+      { role: "Ausführung", step: 2, to: [[4, 19]] },
+      { role: "Flanke", step: 3, to: [[27, 35]] },
+      { role: "Zentrum", step: 4, to: [[48, 8]] },
+      { role: "Langer Pfosten", step: 4, to: [[60, 9]] },
     ],
   },
   "corner-short-edge-cross": {
     steps: ["Aufstellung", "Kurz an die Linie", "Weiterleiten zum Flankengeber", "Flanke in den Lauf", "Kopfball"],
-    ball: [99, 1], gk: GK, opponents: [[50, 8], [55.9, 8], [44.1, 9.1], [58.1, 18.1], [47.1, 27.6], [64, 17.1]],
-    cue: "Kein Gegner rückt zur kurzen Ecke heraus, alle bleiben im Strafraum.", signal: "Kurz hoch",
+    ball: [99, 1], gk: GK, opponents: [[50, 8], [55.9, 8], [44.1, 9.1], [58.1, 18.1], [47.1, 27.6], [80, 13]],
+    opponentMoves: [{ opponent: 6, step: 1, to: [86, 11] }],
+    cue: "Ein Gegner rückt zur kurzen Ecke heraus. Hinter ihm öffnet sich der Passweg zur Strafraumkante.", signal: "Kurz hoch",
     passes: [{ step: 1, to: [[91.2, 7.6]], label: "kurz an die Linie" }, { step: 2, to: [[82.4, 36.2]], label: "weitergeleitet" }, { step: 3, to: [[64.7, 28.6], [52.9, 13.3]], curved: true, label: "Flanke in den Lauf" }, { step: 4, to: [[52.2, 0.6]], label: "Kopfball" }],
     runs: [
+      { role: "Schütze", step: 2, to: [[96, 19]] },
       { role: "Flankengeber", step: 2, to: [[82.4, 36.2]] },
       { role: "Zielspieler", step: 3, to: [[52.9, 13.3]] },
       { role: "Zweiter Pfosten", step: 3, to: [[43.4, 14.3]] },
@@ -490,11 +529,13 @@ export const SPECS: Record<string, BoardSpec> = {
       { role: "Ballferner Läufer", step: 1, to: [[70.6, 40]] },
       { role: "Ballferner Läufer", step: 2, to: [[69.1, 28.6]] },
       { role: "Ballferner Läufer", step: 3, to: [[67.6, 16.2]] },
+      { role: "Ballferner Läufer", step: 4, to: [[55, 6]] },
+      { role: "Zentraler Läufer", step: 4, to: [[50, 11]] },
       { role: "Innenläufer", step: 4, to: [[44.1, 5.7]] },
     ],
   },
   "kickoff-inside-run": {
-    steps: ["Aufstellung", "Rückpass, Läufer starten", "Langer Ball in den Halbraum", "Annahme und Abschluss", "Tor"],
+    steps: ["Aufstellung", "Rückpass, Läufer starten", "Langer Ball in den Halbraum", "Mitnahme Richtung Tor", "Abschluss"],
     ball: [50, 50], gk: GK, opponents: [[20.6, 21], [41.2, 20], [58.8, 20], [79.4, 21.9], [41.2, 41.9], [60.3, 41.9]],
     cue: "Zwischen Aussen- und Innenverteidiger der gegnerischen Kette klafft eine Lücke.", signal: "Innen",
     passes: [{ step: 1, to: [[44.1, 55.2]], label: "zurück" }, { step: 2, to: [[73.5, 38.1], [69.1, 21.9]], curved: true, label: "lang in den Halbraum" }, { step: 3, to: [[61.8, 7.6]], label: "Dribbling" }, { step: 4, to: [[50, 0.3]], label: "Abschluss" }],
@@ -504,6 +545,7 @@ export const SPECS: Record<string, BoardSpec> = {
       { role: "Innenläufer", step: 3, to: [[61.8, 7.6]] },
       { role: "Lockläufer", step: 1, to: [[50, 43.8]] },
       { role: "Lockläufer", step: 2, to: [[48.5, 26.7]] },
+      { role: "Lockläufer", step: 3, to: [[50, 10]] },
       { role: "Zweiter Läufer", step: 1, to: [[36.8, 40]] },
       { role: "Zweiter Läufer", step: 2, to: [[41.2, 28.6]] },
       { role: "Zweiter Läufer", step: 3, to: [[46.3, 17.1]] },

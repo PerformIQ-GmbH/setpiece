@@ -75,12 +75,12 @@ test('every template has a complete, honest profile (filters, pros, cons, tip, b
   }
 });
 
-const NEW_SLUGS = ['corner-man-free-run', 'corner-man-cross-run', 'corner-mixed-zone-gap', 'corner-short-feint', 'corner-def-mixed',
+const NEW_SLUGS = ['corner-left-carry-cross', 'corner-man-free-run', 'corner-man-cross-run', 'corner-mixed-zone-gap', 'corner-short-feint', 'corner-def-mixed',
   'freistoss-zwei-am-ball-fluegel', 'corner-edge-cluster', 'corner-short-edge-cross', 'kickoff-outside-runner', 'kickoff-inside-run'];
 const metres = (e, p) => [(p.x * 68) / 100, (p.y * (['throw_in', 'kickoff'].some((k) => e.category.endsWith(k)) ? 105 : 52.5)) / 100];
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-test('slugs and titles are unique, the ten clip templates are present with texts', () => {
+test('slugs and titles are unique, the clip templates are present with texts', () => {
   assert.equal(new Set(LIBRARY.map((e) => e.slug)).size, LIBRARY.length, 'slugs unique');
   assert.equal(new Set(LIBRARY.map((e) => e.title)).size, LIBRARY.length, 'titles unique');
   assert.ok(LIBRARY.length >= 39);
@@ -227,7 +227,7 @@ test('defensive corner templates keep direct and short assignments selectable an
   assert.equal(defensiveCorners2611Media('near-post-flick', base), undefined);
 });
 
-test('November-only import requires both media batches and leaves legacy and admin rows alone', async () => {
+test('Batch imports require matching media and preserve legacy and admin rows', async () => {
   const prior = { slug: 'near-post-flick', title: 'Legacy choice', boardData: {} };
   const edited = { slug: '2611-def-psg-mischdeckung', title: 'Admin choice', boardData: { editedByAdminAt: 'fixture' } };
   let rows = new Map([[prior.slug, prior], [edited.slug, edited]]);
@@ -273,4 +273,53 @@ test('November-only import requires both media batches and leaves legacy and adm
   assert.equal(rows.get(prior.slug), prior);
   assert.equal(rows.get(edited.slug), edited);
   assert.equal([...rows.values()].filter(row => row.media?.length).length, 15);
+  await run(['--1412']);
+  await assert.rejects(run(['--1412', '--apply']), /SETPIECE_1412_MEDIA_BASE_URL/);
+  await assert.rejects(run(['--1412', '--2611', '--apply']), /Nur eine Serie/);
+  assert.equal(writes, 15);
+  await run(['--1412', '--apply'], { SETPIECE_1412_MEDIA_BASE_URL: 'https://example.test/' });
+  assert.equal(writes, 19);
+  assert.equal(rows.size, 21);
+  for (const row of rows.values()) if (row.slug.startsWith('1412-')) {
+    assert.ok(row.media[0].url.startsWith('https://example.test/clips/1412/'));
+  }
+});
+
+test('December clips have distinct media, continuous ball paths and a visible final position', () => {
+  const { standardtore1412Media } = load('library-standardtore-1412');
+  const batch = LIBRARY.filter(e => e.slug.startsWith('1412-'));
+  assert.equal(batch.length, 4);
+  const ids = new Set();
+  for (const e of batch) {
+    assert.equal(standardtore1412Media(e.slug), undefined);
+    assert.equal(e.media.length, 1);
+    assert.equal(e.media[0].url, 'https://storage.googleapis.com/setpiece-mediathek/' + e.media[0].videoId);
+    const [clip] = standardtore1412Media(e.slug, new URL('https://example.test/'));
+    assert.equal(clip.url, 'https://example.test/' + clip.videoId);
+    assert.match(clip.videoId, /^clips\/1412\/0[1-4]-[a-f0-9]{10}\.mp4$/);
+    ids.add(clip.videoId);
+    const [v] = e.boardData.variants;
+    const paths = v.annotations.filter(a => a.snappedStartRef === 'ball-1');
+    assert.equal(paths.length, e.slug.includes('klaerung') ? 3 : 2);
+    for (const a of paths) {
+      const next = v.steps[v.steps.findIndex(s => s.id === a.stepId) + 1];
+      assert.deepEqual(a.points[0], v.entityStepPositions[a.stepId]['ball-1']);
+      assert.deepEqual(a.points.at(-1), v.entityStepPositions[next.id]['ball-1']);
+    }
+    const goal = v.entityStepPositions[v.steps.at(-1).id]['ball-1'];
+    assert.ok(goal.y < 1 && goal.x >= 44.6 && goal.x <= 55.4);
+  }
+  assert.equal(ids.size, 4);
+});
+
+test('clip manifest links each original match sequence to its own matching board', () => {
+  const { clips } = JSON.parse(fs.readFileSync(path.join(dir, '../clips/clips.json'), 'utf8'));
+  for (const { id, template } of clips) {
+    const linked = LIBRARY.filter(e => e.media?.some(clip => clip.videoId.startsWith('clips/' + id + '-')));
+    assert.deepEqual(linked.map(e => e.slug), [template], id);
+  }
+  const board = slug => LIBRARY.find(e => e.slug === slug).boardData.variants[0];
+  assert.match(board('freistoss-hochlegen-volley').steps[2].label, /hochlegen/);
+  assert.match(board('kurze-ecke-neuer-winkel').steps.at(-1).label, /Flacher Abschluss/);
+  assert.match(board('corner-left-carry-cross').steps[3].label, /mitnehmen/);
 });

@@ -1,3 +1,4 @@
+import { STANDARDTORE_1412 } from "./library-standardtore-1412";
 // Vorlagen der Bibliothek ohne Datenbankzugriff. Zeichnungen stehen bei den jeweiligen Vorlagendaten.
 import type { InsertSetPieceTemplate } from "@workspace/db";
 import { buildBoard } from "./library-board";
@@ -185,18 +186,18 @@ const RAW: Entry[] = [
   },
   {
     slug: "kurze-ecke-neuer-winkel",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/03-kurze-ecke-neuer-winkel-92ed56ddfc.mp4","provider":"file","videoId":"clips/03-kurze-ecke-neuer-winkel-92ed56ddfc.mp4","startSec":0,"endSec":null,"title":"Bournemouth bei Newcastle · 09.11.2019"}],
-    title: "Kurze Ecke, neuer Flankenwinkel",
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/03-kurze-ecke-neuer-winkel-92ed56ddfc.mp4","provider":"file","videoId":"clips/03-kurze-ecke-neuer-winkel-92ed56ddfc.mp4","startSec":12,"endSec":17,"title":"Bournemouth bei Newcastle · 09.11.2019"}],
+    title: "Kurze Ecke, Rücklage zum Abschluss",
     category: "offensive_corner_left",
-    description: "Kurz ausgeführte Ecke: Doppelpass mit dem Anspieler, dann Flanke oder Schuss aus einem neuen Winkel. Lockt Verteidiger aus dem Fünfmeterraum und verändert die Ordnung. Vorbilder: Arsenals Rekordtor durch Eberechi Eze nach kurzer Ecke (2025/26) und Harry Wilson, AFC Bournemouth bei Newcastle (9.11.2019). Passt gegen tiefe Abwehr und Manndeckung. Niveau: einfach.",
-    coachingNote: "Am besten als Überraschung, etwa beim ersten Eckball einer Halbzeit. Schnell ausführen, bevor sich die Abwehr umstellt. Gegnerbild: Ein Gegner rückt zur kurzen Ecke heraus, die übrigen decken im Strafraum. Rückmeldung nach dem Training: Kam der Klatschpass in den ersten Kontakt des dritten Spielers, und erfolgte die Flanke aus dem offenen Winkel?",
+    description: "Bournemouth bei Newcastle. Nach der kurzen Ecke zieht der erste Empfänger einen Verteidiger aus der Box. Über die Ablage ins Zentrum kommt der Rückraumspieler zum flachen Abschluss.",
+    coachingNote: "Der erste Empfänger bindet den herausrückenden Verteidiger. Der Rückraumspieler löst sich erst mit der Ablage. Ist der Schussweg zu, erneut über den Flügel aufbauen.",
     defaultRoles: [
-      { name: "Schütze", description: "Spielt kurz und bekommt den Ball zurück", coachingPoint: "Kurz passen, sofort nach innen starten", startPosition: { x: 0, y: 0 } },
-      { name: "Anspieler", description: "Kommt kurz entgegen und legt zurück", coachingPoint: "Mit dem Rücken zum Tor annehmen, direkt in den Lauf des Schützen", startPosition: { x: 9, y: 6 } },
-      { name: "Kurzer Pfosten", description: "Greift den kurzen Pfosten an", coachingPoint: "Erst starten, wenn die Flanke kommt", startPosition: { x: 45, y: 9 } },
-      { name: "Langer Pfosten", description: "Greift den langen Pfosten an", coachingPoint: "Spät ankommen, auf die lange Flanke warten", startPosition: { x: 58, y: 10 } },
+      { name: "Schütze", description: "Spielt kurz und bietet sich aussen erneut an", coachingPoint: "Die Linie als Rückpassoption besetzen", startPosition: { x: 0, y: 0 } },
+      { name: "Anspieler", description: "Kommt kurz entgegen und legt zurück", coachingPoint: "Druck anziehen und flach nach innen ablegen", startPosition: { x: 18, y: 15 } },
+      { name: "Kurzer Pfosten", description: "Greift den kurzen Pfosten an", coachingPoint: "Den nahen Verteidiger mitnehmen", startPosition: { x: 45, y: 9 } },
+      { name: "Langer Pfosten", description: "Greift den langen Pfosten an", coachingPoint: "Auf den abgewehrten Schuss reagieren", startPosition: { x: 58, y: 10 } },
       { name: "Elfmeterpunkt", description: "Besetzt den Raum am Elfmeterpunkt", coachingPoint: "Auf Rückpass oder Abpraller lauern", startPosition: { x: 50, y: 21 } },
-      { name: "Rückraum", description: "Strafraumrand und Absicherung", coachingPoint: "Zweiten Ball sichern, Konter verhindern", startPosition: { x: 36, y: 30 } },
+      { name: "Rückraum", description: "Löst sich an der Kante und schliesst flach ab", coachingPoint: "Vor der Rücklage den Schussweg prüfen", startPosition: { x: 43, y: 34 } },
     ],
   },
   // Referenzen aus Total/Tactical Football Analysis (Auswertung 25.11.2026, Quellen in
@@ -376,10 +377,10 @@ const RAW: Entry[] = [
   },
   {
     slug: "mauer-ende-anspiel",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/06-mauer-ende-anspiel-96257e7108.mp4","provider":"file","videoId":"clips/06-mauer-ende-anspiel-96257e7108.mp4","startSec":0,"endSec":null,"title":"Wolverhampton gegen Stoke · 14.08.2010"},{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/10-mauer-ende-anspiel-70a2351239.mp4","provider":"file","videoId":"clips/10-mauer-ende-anspiel-70a2351239.mp4","startSec":0,"endSec":null,"title":"Niederlande gegen Argentinien · WM 2022"}],
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/10-mauer-ende-anspiel-70a2351239.mp4","provider":"file","videoId":"clips/10-mauer-ende-anspiel-70a2351239.mp4","startSec":0,"endSec":null,"title":"Niederlande gegen Argentinien · WM 2022"}],
     title: "Anspiel ans Ende der Mauer",
     category: "direct_free_kick_central",
-    description: "Freistoss vor dem Strafraum, alle erwarten den Schuss. Ein Angreifer stellt sich ans Ende der gegnerischen Mauer. Der Schütze spielt flach neben die Mauer zu ihm, er dreht auf und schiesst. Vorbilder: Niederlande gegen Argentinien, WM-Viertelfinal 2022 (Wout Weghorst zum 2:2 in der Nachspielzeit), und David Jones, Wolverhampton gegen Stoke (14.08.2010). Niveau: einfach bis mittel.",
+    description: "Freistoss vor dem Strafraum, alle erwarten den Schuss. Ein Angreifer stellt sich ans Ende der gegnerischen Mauer. Der Schütze spielt flach neben die Mauer zu ihm, er dreht auf und schiesst. Vorbild: Niederlande gegen Argentinien, WM-Viertelfinal 2022 (Wout Weghorst zum 2:2 in der Nachspielzeit). Niveau: einfach bis mittel.",
     coachingNote: "Der Täuscher läuft an wie zum Schuss, damit die Mauer springt. Der Spieler an der Mauer steht mit dem Rücken zum Tor und dreht mit dem ersten Kontakt.",
     defaultRoles: [
       { name: "Passgeber", description: "Spielt flach neben die Mauer", coachingPoint: "Nach dem Täuscher, flach und scharf an das Mauerende", startPosition: { x: 46, y: 36 } },
@@ -434,6 +435,20 @@ const RAW: Entry[] = [
       { name: "Läufer Mitte", description: "Läuft ebenfalls ein", coachingPoint: "Verteidiger mitziehen", startPosition: { x: 50, y: 31 } },
       { name: "Läufer lang", description: "Läuft an den langen Pfosten", coachingPoint: "Abpraller", startPosition: { x: 58, y: 31 } },
       { name: "Absicherung", description: "Bleibt hinten", coachingPoint: "Konter verhindern", startPosition: { x: 40, y: 58 } },
+    ],
+  },
+  {
+    slug: "freistoss-hochlegen-volley",
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/06-mauer-ende-anspiel-96257e7108.mp4","provider":"file","videoId":"clips/06-mauer-ende-anspiel-96257e7108.mp4","startSec":5,"endSec":10,"title":"Wolverhampton gegen Stoke · Variante mit Hochlegen und Volley"}],
+    title: "Freistoss · Hochlegen und Volley über die Mauer",
+    category: "direct_free_kick_central",
+    description: "Wolverhampton gegen Stoke. Nach einem kurzen Anspiel hebt der Schütze den Ball selbst an und schliesst aus der Luft über die Mauer ab.",
+    coachingNote: "Der erste Pass rollt langsam auf den Schützen zu. Ball mit dem Spann kurz anheben und im Fallen treffen. Bei unruhiger Vorlage flach weiterspielen. Bleibt der Ball in Schlagdistanz?",
+    defaultRoles: [
+      { name: "Anspiel", description: "Kurz in den Fuss spielen und seitlich lösen.", coachingPoint: "Den Ball ohne Drall rollen lassen.", startPosition: { x: 55, y: 40 } },
+      { name: "Volley", description: "Den Ball mit dem ersten Kontakt hochlegen und mit dem zweiten abschliessen.", coachingPoint: "Standbein stabil halten und über den Ball kommen.", startPosition: { x: 51, y: 44 } },
+      { name: "Nachsetzen", description: "Am Rand der Mauer auf einen Abpraller reagieren.", coachingPoint: "Erst mit dem Schuss einlaufen.", startPosition: { x: 40, y: 26 } },
+      { name: "Absicherung", description: "Den zentralen Konterweg sichern.", coachingPoint: "Den zweiten Ball vor der Box lesen.", startPosition: { x: 46, y: 58 } },
     ],
   },
   {
@@ -518,7 +533,7 @@ const RAW: Entry[] = [
   },
   {
     slug: "corner-short-feint",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/14-corner-short-feint-5e4026f40e.mp4","provider":"file","videoId":"clips/14-corner-short-feint-5e4026f40e.mp4","startSec":0,"endSec":null,"title":"Spielszene, kurze Ecke (laut Bild)"}],
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/14-corner-short-feint-5e4026f40e.mp4","provider":"file","videoId":"clips/14-corner-short-feint-5e4026f40e.mp4","startSec":0,"endSec":null,"title":"Kurze Ecke rechts – Ablage zur Strafraumkante"}],
     title: "Ecke: Kurz mit Antäuschung",
     category: "offensive_corner_left",
     description: "Der Schütze deutet die Flanke an, ein Mitspieler läuft zum Ball und lässt ihn passieren, der Ball geht flach auf den dritten Spieler, der aus freiem Winkel flankt. Abgeleitet aus einem Trainingsclip (Einzelbilder ausgewertet); Laufwege und Zeitpunkte sind ein Trainingsvorschlag, nicht vermessen. Niveau: einfach, braucht gute Absprache.",
@@ -559,7 +574,7 @@ const RAW: Entry[] = [
       { name: "Schütze", description: "Spielt nach der Täuschung kurz auf den Flügel", coachingPoint: "Erst nach dem Lauf des Zweiten passen", startPosition: { x: 71.2, y: 54.5 } },
       { name: "Zweiter am Ball", description: "Läuft über den Ball, als wolle er schiessen", coachingPoint: "Den Ball nicht berühren", startPosition: { x: 75.9, y: 54.5 } },
       { name: "Flügelspieler", description: "Nimmt den Pass und sucht das 1v1", coachingPoint: "Aussenverteidiger überspielen oder früh flanken", startPosition: { x: 92.6, y: 44.8 } },
-      { name: "Naher Boxspieler", description: "Startet zum ersten Pfosten", coachingPoint: "Hinter der Abseitslinie bleiben", startPosition: { x: 63.2, y: 26.7 } },
+      { name: "Naher Boxspieler", description: "Startet zum ersten Pfosten", coachingPoint: "Bis zur Flanke auf Höhe des vorletzten Gegners bleiben", startPosition: { x: 63.2, y: 26.7 } },
       { name: "Ferner Boxspieler", description: "Startet verzögert zum zweiten Pfosten", coachingPoint: "Später als der nahe Spieler losgehen", startPosition: { x: 38.2, y: 24.8 } },
       { name: "Absicherung", description: "Bleibt hinter dem Ball", coachingPoint: "Konter verhindern", startPosition: { x: 64.7, y: 72.4 } },
     ],
@@ -581,12 +596,28 @@ const RAW: Entry[] = [
     ],
   },
   {
+    slug: "corner-left-carry-cross",
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/21-corner-short-edge-cross-3845b3d365.mp4","provider":"file","videoId":"clips/21-corner-short-edge-cross-3845b3d365.mp4","startSec":0,"endSec":null,"title":"Kurze Ecke links – mit Ball zur Strafraumkante"}],
+    title: "Ecke links · Mit Ball zur Strafraumkante",
+    category: "offensive_corner_left",
+    description: "Nach der kurzen Ecke links wandert der Ball zurück zur Strafraumkante. Der Flankengeber nimmt ihn nach innen mit und flankt hinter die herausrückende Abwehr. Die ersten Kontakte sind nach dem Kameraschnitt im Trainingsclip nur teilweise sichtbar.",
+    coachingNote: "Signal: innen. Erst mit der letzten Ballmitnahme beschleunigen. Bleibt der Weg zu, erneut über den Flügel spielen. Rückmeldung nach dem Training: Bleiben beide Ziele bis zur Flanke auf Höhe der Abwehr?",
+    defaultRoles: [
+      { name: "Ausführung", description: "Kurz entlang der Linie spielen.", coachingPoint: "Danach aussen anspielbar bleiben.", startPosition: { x: 1, y: 1 } },
+      { name: "Ablage", description: "Den Ball flach ins Feld zurücklegen.", coachingPoint: "Vor der Annahme nach innen schauen.", startPosition: { x: 9, y: 16 } },
+      { name: "Flanke", description: "Nach innen mitnehmen und hinter die Abwehr flanken.", coachingPoint: "Vor der Hereingabe den Kopf heben.", startPosition: { x: 17, y: 38 } },
+      { name: "Zentrum", description: "Die Mitte im Lauf angreifen.", coachingPoint: "Erst beim Schlag hinter die Linie gehen.", startPosition: { x: 47, y: 21 } },
+      { name: "Langer Pfosten", description: "Den langen Ball erlaufen.", coachingPoint: "Abstand zum zentralen Läufer halten.", startPosition: { x: 59, y: 21 } },
+      { name: "Absicherung", description: "Den Konter durch die Mitte verhindern.", coachingPoint: "Den ersten Passweg schliessen.", startPosition: { x: 49, y: 53 } },
+    ],
+  },
+  {
     slug: "corner-short-edge-cross",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/18-corner-short-edge-cross-0d02579c37.mp4","provider":"file","videoId":"clips/18-corner-short-edge-cross-0d02579c37.mp4","startSec":0,"endSec":null,"title":"Spielszene, kurze Ecke (laut Bild)"},{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/21-corner-short-edge-cross-3845b3d365.mp4","provider":"file","videoId":"clips/21-corner-short-edge-cross-3845b3d365.mp4","startSec":0,"endSec":null,"title":"Spielszene, kurze Ecke (laut Bild)"}],
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/18-corner-short-edge-cross-0d02579c37.mp4","provider":"file","videoId":"clips/18-corner-short-edge-cross-0d02579c37.mp4","startSec":0,"endSec":null,"title":"Kurze Ecke rechts – Ablage zur Strafraumkante"}],
     title: "Ecke: Kurz und Flanke von der Strafraumkante",
     category: "offensive_corner_right",
     description: "Der Schütze spielt kurz auf einen Partner an der Linie, der im ersten Kontakt zum Flankengeber an der Strafraumkante weiterleitet; dieser flankt in den Lauf des Zielspielers. Abgeleitet aus einem Trainingsclip (Einzelbilder ausgewertet); Laufwege und Zeitpunkte sind ein Trainingsvorschlag, nicht vermessen. Niveau: einfach, braucht saubere Pässe und einen guten Flankengeber.",
-    coachingNote: "Signal: kurz hoch. Der Ball läuft ohne Zeitverlust zum Flankengeber, die Flanke kommt ohne zweiten Anlauf. Ausweichlösung: Rückt ein Gegner heraus, den Ball zurück zum Schützen bringen und direkt flanken. Rückmeldung nach dem Training: Kam der Ball ohne Zeitverlust zum Flankengeber, und startete der Zielspieler hinter der Zonenlinie?",
+    coachingNote: "Signal: kurz hoch. Der Ball läuft ohne Zeitverlust zum Flankengeber, die Flanke kommt ohne zweiten Anlauf. Ausweichlösung: Schliesst der Gegner den diagonalen Passweg, den Ball zurück zum Schützen bringen und direkt flanken. Rückmeldung nach dem Training: Kam der Ball ohne Zeitverlust zum Flankengeber, und startete der Zielspieler hinter der Zonenlinie?",
     defaultRoles: [
       { name: "Schütze", description: "Spielt kurz und bleibt Option", coachingPoint: "Flach in den Fuss des Partners", startPosition: { x: 100, y: 0 } },
       { name: "Kurzer Partner", description: "Leitet den Pass im ersten Kontakt weiter", coachingPoint: "Diagonal zum Flankengeber ablegen", startPosition: { x: 91.2, y: 7.6 } },
@@ -598,7 +629,7 @@ const RAW: Entry[] = [
   },
   {
     slug: "kickoff-outside-runner",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/19-kickoff-outside-runner-364eb39832.mp4","provider":"file","videoId":"clips/19-kickoff-outside-runner-364eb39832.mp4","startSec":0,"endSec":null,"title":"Spielszene mit Grafik der Quelle (laut Bild)"}],
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/19-kickoff-outside-runner-364eb39832.mp4","provider":"file","videoId":"clips/19-kickoff-outside-runner-364eb39832.mp4","startSec":0,"endSec":null,"title":"Anstoss – vier Läufe und Überzahl am Flügel"}],
     title: "Anstoss: Rückpass und Diagonalball auf den Aussenläufer",
     category: "kickoff",
     description: "Anstoss: Rückpass auf den Spielverteiler, vier Läufer starten gleichzeitig, die Diagonale geht auf den Aussenläufer, der mit dem Innenläufer ein 2v1 am Flügel erzeugt. Abgeleitet aus einem Trainingsclip (Einzelbilder ausgewertet); Laufwege und Zeitpunkte sind ein Trainingsvorschlag, nicht vermessen. Niveau: mittel, braucht einen langen Diagonalpass.",
@@ -615,7 +646,7 @@ const RAW: Entry[] = [
   },
   {
     slug: "kickoff-inside-run",
-    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/20-kickoff-inside-run-18aab64716.mp4","provider":"file","videoId":"clips/20-kickoff-inside-run-18aab64716.mp4","startSec":0,"endSec":null,"title":"Spielszene mit Grafik der Quelle (laut Bild)"}],
+    media: [{"url":"https://storage.googleapis.com/setpiece-mediathek/clips/20-kickoff-inside-run-18aab64716.mp4","provider":"file","videoId":"clips/20-kickoff-inside-run-18aab64716.mp4","startSec":0,"endSec":null,"title":"Anstoss – diagonaler Lauf in die Schnittstelle"}],
     title: "Anstoss: Innenlauf hinter die Kette",
     category: "kickoff",
     description: "Anstoss: Rückpass, dann ein langer Ball in die Lücke zwischen Aussen- und Innenverteidiger. Der Innenläufer startet vom Flügel diagonal nach innen und schliesst aus dem Lauf ab. Abgeleitet aus einem Trainingsclip (Einzelbilder ausgewertet); Laufwege und Zeitpunkte sind ein Trainingsvorschlag, nicht vermessen. Niveau: mittel, braucht einen präzisen langen Ball.",
@@ -645,4 +676,4 @@ function withBoard(e: Entry): Entry {
   return { ...e, defaultRoles: roles, boardData: buildBoard(spec, roles), profile };
 }
 
-export const LIBRARY: Entry[] = [...RAW.map(withBoard), ...STANDARDTORE_2611, ...DEFENSIVE_CORNERS_2611];
+export const LIBRARY: Entry[] = [...RAW.map(withBoard), ...STANDARDTORE_2611, ...DEFENSIVE_CORNERS_2611, ...STANDARDTORE_1412];

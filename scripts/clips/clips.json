@@ -80,13 +80,13 @@
     {
       "id": "03",
       "template": "kurze-ecke-neuer-winkel",
-      "title": "Kurze Ecke, neuer Flankenwinkel",
+      "title": "Kurze Ecke, Rücklage zum Abschluss",
       "scene": "Bournemouth bei Newcastle · 09.11.2019",
       "source": "pl-ten-of-the-best",
       "start": "1:52.5",
       "end": "2:13",
       "playlist": "Eckbälle Angriff",
-      "summary": "Kurz ausgeführt, Flanke aus einem neuen Winkel vom Strafraumeck. Harry Wilson trifft."
+      "summary": "Nach der kurzen Ecke legt der Empfänger flach zurück. Harry Wilson trifft aus dem Rückraum."
     },
     {
       "id": "04",
@@ -112,14 +112,14 @@
     },
     {
       "id": "06",
-      "template": "mauer-ende-anspiel",
-      "title": "Anspiel ans Ende der Mauer",
+      "template": "freistoss-hochlegen-volley",
+      "title": "Hochlegen und Volley über die Mauer",
       "scene": "Wolverhampton gegen Stoke · 14.08.2010",
       "source": "pl-ten-of-the-best",
       "start": "3:07",
       "end": "3:27",
       "playlist": "Freistösse",
-      "summary": "Statt Schuss ein flacher Pass an das Ende der Mauer, David Jones dreht auf und trifft."
+      "summary": "Nach kurzem Zuspiel hebt David Jones den Ball an und trifft per Volley."
     },
     {
       "id": "07",
@@ -277,14 +277,14 @@
     },
     {
       "id": "21",
-      "template": "corner-short-edge-cross",
-      "title": "Ecke: Kurz und Flanke von der Strafraumkante",
+      "template": "corner-left-carry-cross",
+      "title": "Ecke links · Mit Ball zur Strafraumkante",
       "scene": "Spielszene, kurze Ecke (laut Bild)",
       "source": "corner-kurz-12",
       "start": "0:01",
       "end": "0:14.8",
       "playlist": "Eckbälle Angriff",
-      "summary": "Kurz ausgeführte Ecke, der Ball wird Richtung Strafraumkante getragen und von dort hereingegeben. Abweichung zur Vorlage: Dribbling statt Weiterleitung im ersten Kontakt."
+      "summary": "Kurz ausgeführte Ecke, der Ball wird Richtung Strafraumkante getragen und von dort hereingegeben."
     }
   ]
 }

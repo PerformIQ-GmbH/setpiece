@@ -6,6 +6,8 @@
 // (and, for «kickoff», 20261127_kickoff_category.sql; without it the write fails):
 //   pnpm --filter @workspace/scripts template-library            (dry run)
 //   pnpm --filter @workspace/scripts template-library -- --apply (writes)
+// Use --1412 for the four December scenes. SETPIECE_1412_MEDIA_BASE_URL points above clips/.
+import { standardtore1412Media } from "./library-standardtore-1412";
 import { db, setPieceTemplatesTable } from "@workspace/db";
 import { LIBRARY } from "./library-data";
 import { standardtore2611Media } from "./library-standardtore-2611";
@@ -22,13 +24,19 @@ function readPublishedBase(variable: string): URL | undefined {
   return url;
 }
 
-async function sync(apply: boolean, novemberOnly: boolean): Promise<void> {
+async function sync(apply: boolean, novemberOnly: boolean, decemberOnly: boolean): Promise<void> {
+  if (novemberOnly && decemberOnly) throw new Error("Nur eine Serie pro Import auswählen.");
+  const decemberBase = readPublishedBase("SETPIECE_1412_MEDIA_BASE_URL");
   const goalMediaBase = readPublishedBase("SETPIECE_2611_MEDIA_BASE_URL");
   const defenceMediaBase = readPublishedBase("SETPIECE_2611_DEF_MEDIA_BASE_URL");
   if (apply && novemberOnly && (!goalMediaBase || !defenceMediaBase)) {
     throw new Error("Für --2611 --apply müssen beide Medien-Basis-URLs gesetzt sein.");
   }
-  const entries = novemberOnly ? LIBRARY.filter(entry => entry.slug.startsWith("2611-")) : LIBRARY;
+  if (apply && decemberOnly && !decemberBase) {
+    throw new Error("Für --1412 --apply fehlt SETPIECE_1412_MEDIA_BASE_URL.");
+  }
+  const prefix = novemberOnly ? "2611-" : decemberOnly ? "1412-" : "";
+  const entries = LIBRARY.filter(entry => entry.slug.startsWith(prefix));
   const slugs = new Set<string>();
   for (const e of entries) {
     if (slugs.has(e.slug)) throw new Error(`Duplicate slug ${e.slug}`);
@@ -47,7 +55,7 @@ async function sync(apply: boolean, novemberOnly: boolean): Promise<void> {
     for (const e of pending) {
       // Board and clips only overwrite when present, so older entries keep their DB values.
       const { slug, boardData, media: existingMedia, ...text } = e;
-      const media = standardtore2611Media(slug, goalMediaBase) ?? defensiveCorners2611Media(slug, defenceMediaBase) ?? existingMedia;
+      const media = standardtore1412Media(slug, decemberBase) ?? standardtore2611Media(slug, goalMediaBase) ?? defensiveCorners2611Media(slug, defenceMediaBase) ?? existingMedia;
       const set = { ...text, ...(boardData ? { boardData } : {}), ...(media ? { media } : {}) };
       await tx.insert(setPieceTemplatesTable).values({ ...e, media }).onConflictDoUpdate({ target: setPieceTemplatesTable.slug, set });
     }
@@ -55,4 +63,4 @@ async function sync(apply: boolean, novemberOnly: boolean): Promise<void> {
   console.log(apply ? "Library synced." : "Dry run. Re-run with --apply to write.");
 }
 
-sync(process.argv.includes("--apply"), process.argv.includes("--2611")).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
+sync(process.argv.includes("--apply"), process.argv.includes("--2611"), process.argv.includes("--1412")).then(() => process.exit(0), (err) => { console.error(err); process.exit(1); });
