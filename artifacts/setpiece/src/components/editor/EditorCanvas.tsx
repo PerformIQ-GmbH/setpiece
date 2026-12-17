@@ -173,7 +173,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   const setContextMenu = useEditorStore((s) => s.setContextMenu);
 
   const view = useEditorStore((s) => fitViewport ? FULL_VIEW : s.view);
-  const symbolScale = category.includes('throw_in') ? Math.min(1, 1.12 / view.scale) : 1;
+  // Keep tightly grouped players selectable as zoom opens the space between them.
+  const crowdedSetPiece = category.includes('corner') || category.includes('free_kick');
+  const symbolScale = category.includes('throw_in') ? Math.min(1, 1.12 / view.scale)
+    : crowdedSetPiece ? Math.min(compact ? 0.8 : 1, 1.1 / view.scale) : 1;
   const setView = useEditorStore((s) => s.setView);
   const beginDrag = useEditorStore((s) => s.beginDrag);
   const snapshotBoard = useEditorStore((s) => s.snapshotBoard);
@@ -1307,7 +1310,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           </Group>
         )}
 
-        {layerVisibility.team && roles.map((role) => {
+        {layerVisibility.team && roles.map((role, roleIndex) => {
           const pct = getAnimatedPosition(role);
           const px = toPixel(pct);
           const isActive = role.id === activeRoleId;
@@ -1318,7 +1321,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           const isLocked = layerLocked.team;
           const roleInteractive = !readOnly && !isLocked && !animation.playing && activeTool === 'select';
 
-          const compactLabel = compact ? undefined : role.name;
+          const compactLabel = compact && !isActive ? undefined : role.name;
           const compactLastName = compact
             ? (player ? (player.lastName.length > 6 ? player.lastName.slice(0, 5) + '.' : player.lastName) : undefined)
             : player?.lastName;
@@ -1333,6 +1336,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               isHovered={role.id === hoveredRoleId}
               isDimmed={isDimmed}
               isUnassigned={isUnassigned}
+              roleCode={`R${roleIndex + 1}`}
               shirtNumber={player?.shirtNumber ?? undefined}
               lastName={compactLastName}
               label={compactLabel}

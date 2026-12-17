@@ -10,6 +10,7 @@ interface MarkerProps {
   isHovered?: boolean;
   isDimmed?: boolean;
   isUnassigned?: boolean;
+  roleCode?: string;
   label?: string;
   lastName?: string;
   shirtNumber?: number | string;
@@ -42,7 +43,7 @@ function usePopIn() {
 }
 
 export function TeamPlayerMarker({
-  x, y, isSelected, isHovered, isUnassigned, label, lastName, shirtNumber, lightPitch, symbolScale = 1,
+  x, y, isSelected, isHovered, isUnassigned, roleCode, label, lastName, shirtNumber, lightPitch, symbolScale = 1,
   draggable, dragBoundFunc, onDragStart, onDragMove, onDragEnd, onClick, onTap, onMouseEnter, onMouseLeave,
 }: MarkerProps) {
   const popRef = usePopIn();
@@ -104,8 +105,8 @@ export function TeamPlayerMarker({
 
         {isUnassigned ? (
           <Text
-            text="?"
-            fontSize={15}
+            text={roleCode ?? "?"}
+            fontSize={roleCode ? 11 : 15}
             fontFamily="Inter, sans-serif"
             fontStyle="bold"
             fill="#ffffff"
@@ -164,35 +165,6 @@ export function TeamPlayerMarker({
                 shadowColor={lightPitch ? '#ffffff' : '#000000'}
                 shadowBlur={lightPitch ? 2 : 3}
                 shadowOpacity={lightPitch ? 0.6 : 0.5}
-              />
-            )}
-          </Group>
-        ) : isUnassigned ? (
-          <Group y={R + 3}>
-            <Text
-              text="Unassigned"
-              fontSize={8}
-              fontFamily="Inter, sans-serif"
-              fontStyle="italic"
-              fill={lightPitch ? '#9ca3af' : '#6b7280'}
-              opacity={0.8}
-              align="center"
-              width={70}
-              x={-35}
-              y={0}
-            />
-            {label && (
-              <Text
-                text={label}
-                fontSize={8}
-                fontFamily="Inter, sans-serif"
-                fontStyle="600"
-                fill={labelColor}
-                opacity={0.5}
-                align="center"
-                width={70}
-                x={-35}
-                y={11}
               />
             )}
           </Group>
