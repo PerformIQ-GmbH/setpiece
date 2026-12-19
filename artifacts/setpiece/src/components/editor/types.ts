@@ -163,14 +163,14 @@ export const ADVANCED_TOOLS: EditorTool[] = [
 ];
 
 export const ACTION_SEMANTICS: Record<string, { label: string; description: string; style: string }> = {
-  run_path: { label: 'Player Run', description: 'Dashed line showing player movement', style: 'dashed' },
-  curved_run: { label: 'Curved Run', description: 'Curved dashed line for arcing runs', style: 'dashed' },
-  pass_line: { label: 'Pass', description: 'Solid line representing a pass', style: 'solid' },
-  curved_cross: { label: 'Cross / Delivery', description: 'Curved solid line for crosses', style: 'solid' },
+  run_path: { label: 'Laufweg', description: 'Die gestrichelte Linie zeigt den Laufweg.', style: 'dashed' },
+  curved_run: { label: 'Gebogener Lauf', description: 'Die gestrichelte Kurve zeigt den Laufweg.', style: 'dashed' },
+  pass_line: { label: 'Pass', description: 'Die durchgezogene Linie zeigt den Pass.', style: 'solid' },
+  curved_cross: { label: 'Flanke', description: 'Die durchgezogene Kurve zeigt die Flanke.', style: 'solid' },
 };
 
 export function createDefaultStep(): AnimationStep {
-  return { id: crypto.randomUUID(), label: 'Step 1', sortOrder: 0 };
+  return { id: crypto.randomUUID(), label: 'Phase 1', sortOrder: 0 };
 }
 
 export function migrateLegacyBoardData(bd: Partial<BoardData>): BoardData {

@@ -13,6 +13,7 @@ interface AnimationState {
 }
 
 interface BoardSnapshot {
+  mirrored: boolean;
   annotations: Annotation[];
   entities: EntityMarker[];
   steps: AnimationStep[];
@@ -42,6 +43,8 @@ interface ViewState {
 }
 
 interface EditorState {
+  mirrored: boolean;
+  roleIds: ReadonlySet<string>;
   variants: BoardVariant[];
   activeVariantId: string;
   defaultVariantId: string;
@@ -204,6 +207,7 @@ const initialBoard = loadBoardData({});
 // All board mutations replace objects immutably, so a snapshot can safely hold
 // references to the current arrays/maps.
 const takeSnap = (s: EditorState): BoardSnapshot => ({
+  mirrored: s.mirrored,
   annotations: s.annotations,
   entities: s.entities,
   steps: s.steps,
@@ -232,9 +236,13 @@ const workingBoard = (board: VariantBoardData) => ({
   stepPositions: board.stepPositions, entityStepPositions: board.entityStepPositions,
 });
 
-const resetInteraction = (s: EditorState) => ({
+const clearSelection = () => ({
   selectedAnnotationId: null, selectedEntityId: null, drawingPoints: [], contextMenu: null,
-  animation: { ...s.animation, activeStepIndex: 0, progress: 0, playing: false },
+});
+
+const resetInteraction = (s: EditorState, activeStepIndex = 0) => ({
+  ...clearSelection(),
+  animation: { ...s.animation, activeStepIndex, progress: 0, playing: false },
 });
 
 const pushSnap = (s: EditorState): Pick<EditorState, 'undoStack' | 'redoStack'> => ({
@@ -245,6 +253,8 @@ const pushSnap = (s: EditorState): Pick<EditorState, 'undoStack' | 'redoStack'> 
 let pendingDragSnap: BoardSnapshot | null = null;
 
 export const useEditorStore = create<EditorState>((set, get) => ({
+  mirrored: false,
+  roleIds: new Set<string>(),
   variants: initialBoard.variants,
   activeVariantId: initialBoard.activeVariantId,
   defaultVariantId: initialBoard.defaultVariantId,
@@ -256,6 +266,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       'annotations', 'entities', 'steps', 'stepPositions', 'entityStepPositions']);
     pendingDragSnap = null;
     set(s => ({ ...workingBoard(board), ...resetInteraction(s), undoStack: [], redoStack: [],
+      mirrored: false, roleIds: new Set(roles?.map(role => role.id)),
       boardExtras: Object.fromEntries(Object.entries(board).filter(([key]) => !managed.has(key))) }));
   },
   serializeBoardData: () => serializeBoardData(boardFromState(get())),
@@ -333,7 +344,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   setInspectorCollapsed: (collapsed) => set({ inspectorCollapsed: collapsed }),
 
   activeTool: 'select',
-  setActiveTool: (tool) => set({ activeTool: tool, selectedAnnotationId: null, selectedEntityId: null, drawingPoints: [] }),
+  setActiveTool: (tool) => set(s => ({ ...resetInteraction(s, s.animation.activeStepIndex), activeTool: tool })),
 
   selectedAnnotationId: null,
   setSelectedAnnotationId: (id) => set({ selectedAnnotationId: id, selectedEntityId: null }),
@@ -348,14 +359,31 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return { ...pushSnap(s), annotations: [...s.annotations, ann], activeTool: 'select',
       selectedAnnotationId: ann.id, selectedEntityId: null, drawingPoints: [] };
   }),
-  updateAnnotation: (id, updates) => set((s) => ({
-    annotations: s.annotations.map((a) => (a.id === id ? { ...a, ...updates } : a)),
-  })),
-  deleteAnnotation: (id) => set((s) => ({
-    ...pushSnap(s),
-    annotations: s.annotations.filter((a) => a.id !== id),
-    selectedAnnotationId: s.selectedAnnotationId === id ? null : s.selectedAnnotationId,
-  })),
+  updateAnnotation: (id, updates) => set(s => {
+    const phase = s.steps[s.animation.activeStepIndex]?.id;
+    const original = s.annotations.find(a => a.id === id && a.stepId === phase);
+    if (!original) return s;
+    const next = { ...original, ...updates };
+    // A pass may start on a ball or opponent. Only a team role can run.
+    if (next.type !== original.type && (next.type === 'run_path' || next.type === 'curved_run')
+      && !next.linkedRoleId && next.snappedStartRef && s.roleIds.has(next.snappedStartRef)) {
+      next.linkedRoleId = next.snappedStartRef;
+    }
+    return {
+      ...(next.stepId !== phase && clearSelection()),
+      annotations: s.annotations.map(a => a === original ? next : a),
+    };
+  }),
+  deleteAnnotation: (id) => set(s => {
+    const phase = s.steps[s.animation.activeStepIndex]?.id;
+    const target = s.annotations.find(a => a.id === id && a.stepId === phase);
+    if (!target) return s;
+    return {
+      ...pushSnap(s),
+      annotations: s.annotations.filter(a => a !== target),
+      selectedAnnotationId: s.selectedAnnotationId === id ? null : s.selectedAnnotationId,
+    };
+  }),
   moveAnnotation: (id, dxPct, dyPct) => set((s) => ({
     annotations: s.annotations.map((a) => {
       if (a.id !== id) return a;
@@ -455,7 +483,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const maxOrder = s.steps.reduce((max, st) => Math.max(max, st.sortOrder), -1);
     const newStep: AnimationStep = {
       id: crypto.randomUUID(),
-      label: `Step ${s.steps.length + 1}`,
+      label: `Phase ${s.steps.length + 1}`,
       sortOrder: maxOrder + 1,
     };
     const previousStepId = s.steps[s.steps.length - 1]?.id;
@@ -465,13 +493,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       const run = findRoleRun(roleId, previousAnnotations);
       if (run) positions[roleId] = { ...run.points[run.points.length - 1] };
     }
-    return { ...pushSnap(s), steps: [...s.steps, newStep],
+    return { ...pushSnap(s), ...resetInteraction(s, s.steps.length), steps: [...s.steps, newStep],
       stepPositions: { ...s.stepPositions, [newStep.id]: positions },
       entityStepPositions: { ...s.entityStepPositions, [newStep.id]: Object.fromEntries(
         s.entities.map(entity => [entity.id, { ...(s.entityStepPositions[previousStepId]?.[entity.id] ?? entity.position) }])) },
     };
   }),
   updateStep: (id, updates) => set((s) => ({
+    ...pushSnap(s),
     steps: s.steps.map((st) => (st.id === id ? { ...st, ...updates } : st)),
   })),
   deleteStep: (id) => set((s) => {
@@ -481,6 +510,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return {
       ...pushSnap(s),
       steps: filtered,
+      contextMenu: null,
       annotations: s.annotations.filter(annotation => annotation.stepId !== id),
       stepPositions: Object.fromEntries(Object.entries(s.stepPositions).filter(([stepId]) => stepId !== id)),
       entityStepPositions: Object.fromEntries(Object.entries(s.entityStepPositions).filter(([stepId]) => stepId !== id)),
@@ -509,13 +539,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     return {
       ...pushSnap(s),
       steps: newSteps,
-      animation: { ...s.animation, activeStepIndex: newIdx >= 0 ? newIdx : s.animation.activeStepIndex },
+      ...resetInteraction(s, newIdx >= 0 ? newIdx : s.animation.activeStepIndex),
     };
   }),
 
   animation: { playing: false, progress: 0, speed: 1, activeStepIndex: 0, playMode: 'step' },
   // Pressing play with a finished run restarts it instead of ending instantly.
   setAnimationPlaying: (playing) => set((s) => ({
+    ...(playing && { ...clearSelection(), activeTool: 'select' as const }),
     animation: {
       ...s.animation,
       playing,
@@ -524,9 +555,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   })),
   setAnimationProgress: (progress) => set((s) => ({ animation: { ...s.animation, progress } })),
   setAnimationSpeed: (speed) => set((s) => ({ animation: { ...s.animation, speed } })),
-  setActiveStepIndex: (index) => set((s) => ({
-    animation: { ...s.animation, activeStepIndex: Math.max(0, Math.min(index, s.steps.length - 1)), progress: 0, playing: false },
-  })),
+  setActiveStepIndex: (index) => set(s => resetInteraction(s, Math.max(0, Math.min(index, s.steps.length - 1)))),
   setPlayMode: (mode) => set((s) => ({
     animation: { ...s.animation, playMode: mode },
   })),
@@ -534,14 +563,14 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const s = get();
     const nextIdx = s.animation.activeStepIndex + 1;
     if (nextIdx < s.steps.length) {
-      set({ animation: { ...s.animation, activeStepIndex: nextIdx, progress: 0 } });
+      set({ ...clearSelection(), animation: { ...s.animation, activeStepIndex: nextIdx, progress: 0 } });
     }
   },
   goToPrevStep: () => {
     const s = get();
     const prevIdx = s.animation.activeStepIndex - 1;
     if (prevIdx >= 0) {
-      set({ animation: { ...s.animation, activeStepIndex: prevIdx, progress: 0 } });
+      set({ ...clearSelection(), animation: { ...s.animation, activeStepIndex: prevIdx, progress: 0 } });
     }
   },
 
@@ -627,6 +656,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       : { kind: 'board', snap: current };
     set({
       ...entry.snap,
+      contextMenu: null,
       undoStack: s.undoStack.slice(0, -1),
       redoStack: [...s.redoStack, redoEntry],
       selectedAnnotationId: null,
@@ -651,6 +681,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       : { kind: 'board', snap: current };
     set({
       ...entry.snap,
+      contextMenu: null,
       redoStack: s.redoStack.slice(0, -1),
       undoStack: [...s.undoStack, undoEntry],
       selectedAnnotationId: null,
@@ -690,6 +721,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     }
     return {
       ...pushSnap(s),
+      mirrored: !s.mirrored,
+      ...resetInteraction(s, s.animation.activeStepIndex),
       annotations: s.annotations.map(a => ({
         ...a,
         points: a.points.map(p => ({ x: 100 - p.x, y: p.y })),
@@ -711,6 +744,8 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     pendingDragSnap = null;
     set({
       ...workingBoard(fresh),
+      mirrored: false,
+      roleIds: new Set<string>(),
       boardExtras: {},
       activeTool: 'select',
       selectedAnnotationId: null,

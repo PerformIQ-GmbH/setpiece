@@ -8,7 +8,7 @@ function normalizeVariant(raw: Partial<BoardVariant>, roles: RolePositionSource[
   const variant = structuredClone(raw);
   const steps = Array.isArray(variant.steps) && variant.steps.length
     ? variant.steps.sort((a, b) => a.sortOrder - b.sortOrder)
-    : [{ id: crypto.randomUUID(), label: 'Step 1', sortOrder: 0 }];
+    : [{ id: crypto.randomUUID(), label: 'Phase 1', sortOrder: 0 }];
   const validIds = new Set(steps.map(step => step.id));
   const annotations = (Array.isArray(variant.annotations) ? variant.annotations : []).map(annotation =>
     validIds.has(annotation.stepId ?? '') ? annotation : { ...annotation, stepId: steps[0].id });

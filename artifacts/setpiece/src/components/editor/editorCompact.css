@@ -1,0 +1,46 @@
+/* Keep the entire bottom bar reachable on short landscape screens. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .editor-mobile-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+
+  .editor-mobile-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: none;
+    padding-inline: 0;
+  }
+
+  .editor-mobile-actions > button {
+    flex-direction: column;
+    gap: 2px;
+    padding-inline: 0;
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  .editor-variants {
+    padding-block: 0;
+  }
+
+  .editor-variants:not(:has(details[open])) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .editor-variants > details {
+    flex-shrink: 0;
+  }
+
+  .editor-variants summary {
+    min-height: 44px;
+  }
+
+  .editor-variants [data-variant-id] {
+    min-height: 44px;
+    padding-block: 3px;
+  }
+}

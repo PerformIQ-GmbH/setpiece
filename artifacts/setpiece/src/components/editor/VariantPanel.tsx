@@ -81,8 +81,8 @@ export function VariantPanel({ variants, category, roles, activeVariant, default
   const isLastRequired = isRequired && requiredVariantIds.length === 1;
 
   return (
-    <section aria-label="Varianten" className="shrink-0 border-b border-white/15 bg-card px-3 py-2 text-foreground">
-      <div className="flex items-center gap-2 overflow-x-auto p-1">
+    <section aria-label="Varianten" className="editor-variants shrink-0 border-b border-white/15 bg-card px-3 py-2 text-foreground">
+      <div className="hide-scrollbar flex items-center gap-2 overflow-x-auto p-1">
         {variants.map(variant => (
           <button key={variant.id} type="button" onClick={() => onSelect(variant.id)}
             aria-pressed={variant.id === activeVariant.id} data-variant-id={variant.id}

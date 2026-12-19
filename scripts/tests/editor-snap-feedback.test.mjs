@@ -1,10 +1,48 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bindDrawingPoints, findDrawingMarker } from '../../artifacts/setpiece/src/components/editor/editorInteraction.ts';
+import { bindDrawingPoints, eraserRadius, findBallPass, findDrawingMarker, findRoleRun, hasPathLength,
+  updateAnnotationEndpoint } from '../../artifacts/setpiece/src/components/editor/editorInteraction.ts';
 import { snapHaptic } from '../../artifacts/setpiece/src/components/editor/editorHaptics.ts';
 
 const ball = { id: 'test-ball', type: 'ball', position: { x: 0, y: 0 } };
 const role = { id: 'test-role', type: 'role', position: { x: 24, y: 0 } };
+
+test('a small drag retained by the starting ball cannot mask the next pass', () => {
+  const retained = findDrawingMarker({ x: 10, y: 0 }, [ball], point => point, 2, undefined, ball.id, 1.12 / 2);
+  assert.equal(retained, ball);
+  const start = { marker: ball, position: ball.position };
+  const stationary = { type: 'pass_line', ...bindDrawingPoints([start, { marker: retained, position: retained.position }], false) };
+  const pass = { type: 'pass_line', ...bindDrawingPoints([start, { marker: role, position: role.position }], false) };
+  assert.equal(hasPathLength(stationary.points), false);
+  assert.equal(hasPathLength(pass.points), true);
+  assert.equal(findBallPass(ball.id, [ball], [stationary]), undefined);
+  assert.equal(findBallPass(ball.id, [ball], [stationary, pass]), pass);
+  const loop = { type: 'curved_run', linkedRoleId: role.id, points: [role.position, ball.position, role.position] };
+  assert.equal(findRoleRun(role.id, [{ ...loop, points: [role.position, role.position] }, loop]), loop);
+});
+
+test('the eraser follows the displayed symbol and a fixed CSS margin at every zoom', () => {
+  for (const zoom of [1, 2.044, 2.385, 4]) {
+    const scale = Math.min(1, 1.12 / zoom);
+    const radius = eraserRadius(zoom, 'ball', scale) * zoom;
+    assert.ok(radius >= 10 * scale * zoom && radius < 40);
+    assert.ok(Math.abs(eraserRadius(zoom, 'line') * zoom - 14) < 0.001);
+    assert.ok(Math.abs(eraserRadius(zoom, 'label') * zoom - 22) < 0.001);
+  }
+  assert.equal(eraserRadius(4, 'goalkeeper') * 4, 18 * 4 + 6, 'a zoomed goalkeeper stays erasable at its edge');
+});
+
+test('moving a run start to another player reassigns the automatic runner but preserves manual assignments', () => {
+  const run = { type: 'run_path', snappedStartRef: 'original', linkedRoleId: 'original',
+    points: [{ x: 80, y: 20 }, { x: 12, y: 20 }] };
+  const moved = updateAnnotationEndpoint(run, 0, role.position, role);
+  assert.equal(moved.snappedStartRef, role.id);
+  assert.equal(findRoleRun(role.id, [moved]), moved);
+  assert.equal(findRoleRun('original', [moved]), undefined);
+  assert.equal(updateAnnotationEndpoint({ ...run, linkedRoleId: 'manual' }, 0, role.position, role).linkedRoleId, 'manual');
+  assert.equal(updateAnnotationEndpoint(run, 1, role.position, role).linkedRoleId, 'original');
+  assert.equal(updateAnnotationEndpoint({ ...run, type: 'pass_line', linkedRoleId: undefined }, 0, role.position, role).linkedRoleId, undefined);
+});
 
 test('the magnet margins stay in CSS pixels at every stage zoom', () => {
   for (const zoom of [1, 2.5, 4]) {

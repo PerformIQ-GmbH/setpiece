@@ -49,6 +49,54 @@ beforeEach(() => {
   state().setStrokeWidth(2.5);
 });
 
+test('phase changes discard stale selections, partial drawings and commands from the previous phase', () => {
+  state().addAnnotation(boundLine());
+  state().setContextMenu({ x: 4, y: 8, targetType: 'annotation', targetId: 'run-a' });
+  state().addDrawingPoint(point(20, 30));
+  state().addStep();
+  assert.equal(state().animation.activeStepIndex, 1);
+  assert.equal(state().steps[1].label, 'Phase 2');
+  assert.equal(state().selectedAnnotationId, null);
+  assert.equal(state().contextMenu, null);
+  assert.deepEqual(state().drawingPoints, []);
+  state().deleteAnnotation('run-a');
+  state().updateAnnotation('run-a', { color: '#000000' });
+  assert.deepEqual(getLine(), boundLine());
+  state().goToPrevStep();
+  state().setSelectedAnnotationId('run-a');
+  state().setAnimationPlaying(true);
+  state().goToNextStep();
+  assert.equal(state().animation.playing, true);
+  assert.equal(state().selectedAnnotationId, null);
+  state().setAnimationProgress(1);
+  state().setAnimationPlaying(false);
+  state().setActiveTool('pass_line');
+  assert.equal(state().animation.progress, 0);
+  assert.equal(state().animation.activeStepIndex, 1);
+});
+
+test('conversion binds a snapped player, never the ball, and preserves an explicit role', () => {
+  state().loadBoardData({}, [{ id: 'role-a' }, { id: 'role-b' }]);
+  for (const [start, role, expected] of [
+    ['role-a', undefined, 'role-a'], ['ball-a', undefined, undefined], ['role-a', 'role-b', 'role-b'],
+  ]) {
+    state().setAnnotations([line({ type: 'pass_line', stepId: state().steps[0].id,
+      snappedStartRef: start, linkedRoleId: role })]);
+    state().updateAnnotation('run-a', { type: 'run_path' });
+    assert.equal(getLine().linkedRoleId, expected);
+  }
+});
+
+test('mirror status follows history without leaking into saved boards', () => {
+  state().mirrorBoard();
+  assert.equal(state().mirrored, true);
+  assert.ok(!('mirrored' in state().serializeBoardData()));
+  state().undo();
+  assert.equal(state().mirrored, false);
+  state().redo();
+  assert.equal(state().mirrored, true);
+});
+
 test('disabled snap preserves free drawing coordinates and never binds nearby markers', () => {
   const points = [point(20.2, 30.1), point(40.2, 50.1)];
   const markers = [
@@ -234,6 +282,7 @@ function renderControls(file, name, props = {}) {
     './editorInteraction': interaction,
     '@/lib/utils': { cn: (...classes) => classes.filter(Boolean).join(' ') },
     '@/hooks/use-confirm': { useConfirm: () => async () => true },
+      '@/components/ui/dialog': {}, './editorCompact.css': {},
     'lucide-react': new Proxy({}, { get: (_, name) => name }),
     '@/components/ui/button': { Button: 'button' }, './BoardHealth': { BoardHealth: () => null },
     '@/lib/roleSuitability': { BADGE_STYLES: {}, ROLE_CLASS_LABELS: {}, hasProfileData: () => true },

@@ -19,7 +19,10 @@ export function getThrowInView(width: number, height: number, ball: GeoPoint = D
   const scale = Math.max(1, Math.min(4, Math.max(fitZone, fillWideViewport)));
   const nearLeft = ball.x <= 50;
   const touchlineX = pitch.boundary.x + (nearLeft ? 0 : pitch.pitchW);
-  const inset = Math.min(width * 0.1, 64);
+  // Short landscape screens can fit both sidelines. Share the unused width
+  // between them instead of pushing all the grass to one edge.
+  const spareWidth = width - pitch.pitchW * scale;
+  const inset = Math.max(Math.min(width * 0.1, 64), spareWidth * 0.45);
   const desiredTouchlineX = nearLeft ? inset : width - inset;
   const anchorY = height * (ball.y <= 50 ? 0.38 : 0.62);
   const ballY = pitch.percentToPixel(ball).y;

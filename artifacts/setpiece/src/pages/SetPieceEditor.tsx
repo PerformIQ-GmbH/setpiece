@@ -22,6 +22,7 @@ import { clampViewAxis } from '@/components/editor/EditorCanvas';
 import { getThrowInView } from '@/components/editor/throwInCamera';
 import { FIFA_PITCH } from '@/utils/pitchGeometry';
 import { cn } from '@/lib/utils';
+import { categoryLabel } from '@/lib/templateFilters';
 import { Link } from 'wouter';
 import { useBreakpoint } from '@/hooks/use-mobile';
 import type { Breakpoint } from '@/hooks/use-mobile';
@@ -35,12 +36,21 @@ import type { AiDraftResult } from '@/lib/aiDraft';
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 type SnapTarget = { id: string; kind: 'ball' | 'role' | 'marker'; label?: string };
 const HAPTICS_KEY = 'setpiece-editor-haptics';
-const TOUCH_TABLET_QUERY = '(max-width: 1100px) and (orientation: portrait)';
+function useEditorMedia(query: string) {
+  const [matches, setMatches] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
+}
 
 const THEME_OPTIONS: { value: PitchTheme; label: string; icon: React.ElementType }[] = [
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'green', label: 'Green', icon: Trees },
-  { value: 'light', label: 'Light', icon: Sun },
+  { value: 'dark', label: 'Dunkel', icon: Moon },
+  { value: 'green', label: 'Grün', icon: Trees },
+  { value: 'light', label: 'Hell', icon: Sun },
 ];
 
 export default function SetPieceEditor() {
@@ -104,17 +114,17 @@ export default function SetPieceEditor() {
   const setShowTips = useEditorStore((s) => s.setShowTips);
   const inspectorCollapsed = useEditorStore((s) => s.inspectorCollapsed);
   const mirrorBoard = useEditorStore((s) => s.mirrorBoard);
+  const mirrored = useEditorStore(s => s.mirrored);
+  // Role edits refetch metadata without reloading the local drawing.
+  useEffect(() => {
+    if (setPiece?.roles) useEditorStore.setState({ roleIds: new Set(setPiece.roles.map(role => role.id)) });
+  }, [setPiece?.roles]);
   const presentationMode = useEditorStore((s) => s.presentationMode);
   const setPresentationMode = useEditorStore((s) => s.setPresentationMode);
 
   const bp: Breakpoint = useBreakpoint();
-  const [portraitTablet, setPortraitTablet] = useState(() => typeof window !== 'undefined' && window.matchMedia(TOUCH_TABLET_QUERY).matches);
-  useEffect(() => {
-    const query = window.matchMedia(TOUCH_TABLET_QUERY);
-    const update = () => setPortraitTablet(query.matches);
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
+  const portraitTablet = useEditorMedia('(max-width: 1100px) and (orientation: portrait)');
+  const inlineCamera = useEditorMedia('(min-width: 580px) and (max-width: 1023px) and (max-height: 500px) and (orientation: landscape)');
   const isMobile = bp !== 'desktop' || portraitTablet;
   const isDesktop = !isMobile;
 
@@ -336,7 +346,7 @@ export default function SetPieceEditor() {
       appliedCamera.current = '';
       return;
     }
-    const key = `${setPieceId}:${activeVariantId}:${cameraMode}:${cameraRevision}:${width}:${height}`;
+    const key = `${setPieceId}:${activeVariantId}:${cameraMode}:${cameraRevision}:${cameraMode === 'zone' && mirrored}:${width}:${height}`;
     if (appliedCamera.current === key) return;
     appliedCamera.current = key;
     if (cameraMode === 'full') {
@@ -355,7 +365,7 @@ export default function SetPieceEditor() {
       !closest || Math.min(point.x, 100 - point.x) < Math.min(closest.x, 100 - closest.x) ? point : closest, undefined);
     const focus = ball ? state.entityStepPositions[phaseId]?.[ball.id] ?? ball.position : roleNearTouchline;
     setEditorView(getThrowInView(width, height, focus));
-  }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
+  }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, mirrored, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
 
   const saveBoardData = useCallback((boardData = buildBoardDataPayload()) => {
     const revision = boardRevisionRef.current;
@@ -612,7 +622,7 @@ export default function SetPieceEditor() {
       const offsetY = Math.min(srcY + 3, 98);
       const res = await trackMetadataWrite(createRole.mutateAsync({
         teamId, setPieceId,
-        data: { name: `${sourceRole.name} (copy)`, startPosition: { x: offsetX, y: offsetY } },
+        data: { name: `${sourceRole.name} (Kopie)`, startPosition: { x: offsetX, y: offsetY } },
       }));
       setActiveRoleId(res.id);
       setActiveTool('select');
@@ -868,8 +878,38 @@ export default function SetPieceEditor() {
     />
   );
 
+  const cameraControls = isThrowIn && (
+    <div role="group" aria-label="Spielfeldansicht" className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
+      {(['zone', 'full'] as const).map(mode => (
+        <button key={mode} type="button" aria-pressed={cameraMode === mode} disabled={cameraBusy || presentationMode}
+          onClick={() => chooseCamera(mode)}
+          className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-50 sm:px-3">
+          {mode === 'zone' ? 'Einwurfzone' : 'Ganzes Feld'}
+        </button>
+      ))}
+      <div className="ml-auto flex shrink-0 items-center">
+        {([
+          { label: t('Zoom out'), Icon: ZoomOut, scale: editorView.scale / 1.25, atLimit: editorView.scale <= 1 },
+          { label: t('Zoom in'), Icon: ZoomIn, scale: editorView.scale * 1.25, atLimit: editorView.scale >= 4 },
+        ]).map(({ label, Icon, scale, atLimit }) => (
+          <button key={label} type="button" aria-label={label} title={label}
+            onClick={() => zoomTo(scale)} disabled={cameraBusy || presentationMode || atLimit}
+            className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30">
+            <Icon className="size-4" aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+      {isDesktop && (
+        <button type="button" onClick={() => setPresentationMode(true)}
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-foreground hover:bg-secondary">
+          <Presentation className="size-4" aria-hidden="true" /> Vorschau
+        </button>
+      )}
+    </div>
+  );
+
   return (
-    <div className="bg-background text-foreground flex h-dvh min-h-[30rem] flex-col overflow-hidden">
+    <div className="bg-background text-foreground flex h-dvh min-h-0 flex-col overflow-hidden">
       {/* ─── HEADER ─── */}
       <header
         data-tutorial="header"
@@ -881,11 +921,11 @@ export default function SetPieceEditor() {
         <div className="flex items-center gap-2 min-w-0">
           <Link href={`/teams/${teamId}/templates`}>
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-white rounded-full h-8 w-8 shrink-0">
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" /><span className="sr-only">Zurück zum Playbook</span>
             </Button>
           </Link>
           <div className="h-5 w-px bg-border shrink-0" />
-          <div className="min-w-0">
+          <div className="min-w-0 overflow-hidden">
             {editingTitle ? (
               <input
                 autoFocus
@@ -904,19 +944,28 @@ export default function SetPieceEditor() {
                   "font-display font-bold leading-none text-white cursor-pointer hover:text-primary transition-colors truncate",
                   isMobile ? "text-xs max-w-[120px]" : "text-sm max-w-[200px]"
                 )}
+                tabIndex={0}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    setTitleDraft(setPiece.title);
+                    setEditingTitle(true);
+                  }
+                }}
                 onClick={() => { setTitleDraft(setPiece.title); setEditingTitle(true); }}
-                title="Click to rename"
+                title="Standard umbenennen"
               >
                 {setPiece.title}
               </h1>
             )}
             {!isMobile && (
-              <p className="text-[9px] text-muted-foreground uppercase tracking-wider font-semibold">{setPiece.category.replace(/_/g, ' ')}</p>
+              <p className="truncate text-[9px] text-muted-foreground uppercase tracking-wider font-semibold">{categoryLabel(setPiece.category)}</p>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        {inlineCamera && cameraControls}
+        <div className="flex shrink-0 items-center gap-1">
           {/* Save state badge */}
           <div className={cn(
             "flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide transition-colors border",
@@ -946,7 +995,7 @@ export default function SetPieceEditor() {
                   <button
                     key={opt.value}
                     onClick={() => setPitchTheme(opt.value)}
-                    title={`${opt.label} Pitch`}
+                    title={`Spielfeld ${opt.label.toLowerCase()}`} aria-pressed={pitchTheme === opt.value}
                     className={cn(
                       "w-7 h-6 rounded-md flex items-center justify-center transition-all",
                       pitchTheme === opt.value
@@ -963,8 +1012,8 @@ export default function SetPieceEditor() {
 
               <button
                 onClick={() => setShowLegend(!showLegend)}
-                title="Toggle Legend"
-                aria-label="Toggle Legend"
+                title="Legende ein- oder ausblenden"
+                aria-label="Legende ein- oder ausblenden"
                 aria-pressed={showLegend}
                 className={cn(
                   "w-7 h-7 rounded flex items-center justify-center transition-colors",
@@ -1036,9 +1085,9 @@ export default function SetPieceEditor() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" disabled={exportingPDF}>
+                  <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title="Drucken" disabled={exportingPDF}>
                     {exportingPDF ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FileDown className="w-3 h-3 mr-1" />}
-                    {exportingPDF ? 'PDF wird erstellt …' : 'Drucken'}
+                    <span className="max-xl:sr-only">{exportingPDF ? 'PDF wird erstellt …' : 'Drucken'}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -1048,9 +1097,9 @@ export default function SetPieceEditor() {
               </DropdownMenu>
 
               {videoExportSupported() && (
-                <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportVideo} disabled={exportingVideo} title="Record the animation as a video and share it">
+                <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportVideo} disabled={exportingVideo} title="Animation als Video aufnehmen und teilen">
                   {exportingVideo ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Clapperboard className="w-3 h-3 mr-1" />}
-                  {exportingVideo ? t('Recording…') : 'Video'}
+                  <span className="max-xl:sr-only">{exportingVideo ? t('Recording…') : 'Video'}</span>
                 </Button>
               )}
 
@@ -1060,13 +1109,13 @@ export default function SetPieceEditor() {
                 </Button>
               )}
 
-              <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={() => setClipsOpen(true)}>
-                <Film className="w-3 h-3 mr-1" /> {t('Video clips')}{setPiece.media?.length ? ` (${setPiece.media.length})` : ''}
+              <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title="Videoszenen" onClick={() => setClipsOpen(true)}>
+                <Film className="w-3 h-3 mr-1" /><span className="max-xl:sr-only">{t('Video clips')}{setPiece.media?.length ? ` (${setPiece.media.length})` : ''}</span>
               </Button>
 
               <Link href={`/teams/${teamId}/ghost/${setPieceId}`}>
-                <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2">
-                  <Ghost className="w-3 h-3 mr-1" /> Ghost
+                <Button title="Ghost-Ansicht" size="sm" variant="outline" className="text-[10px] h-6 border-border px-2">
+                  <Ghost className="w-3 h-3 mr-1" /><span className="max-xl:sr-only">Ghost-Ansicht</span>
                 </Button>
               </Link>
 
@@ -1099,7 +1148,7 @@ export default function SetPieceEditor() {
                       </div>
 
                       <div className="px-3 py-2 border-b border-border/50">
-                        <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1.5">Pitch Theme</p>
+                        <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1.5">Spielfeldfarbe</p>
                         <div className="flex gap-1">
                           {THEME_OPTIONS.map(opt => (
                             <button
@@ -1272,35 +1321,7 @@ export default function SetPieceEditor() {
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row" inert={publishing}>
         {/* ─── PITCH AREA ─── */}
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-          {isThrowIn && (
-            <div role="group" aria-label="Spielfeldansicht" className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
-              {(['zone', 'full'] as const).map(mode => (
-                <button key={mode} type="button" aria-pressed={cameraMode === mode} disabled={cameraBusy || presentationMode}
-                  onClick={() => chooseCamera(mode)}
-                  className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-50 sm:px-3">
-                  {mode === 'zone' ? 'Einwurfzone' : 'Ganzes Feld'}
-                </button>
-              ))}
-              <div className="ml-auto flex shrink-0 items-center">
-                {([
-                  { label: t('Zoom out'), Icon: ZoomOut, scale: editorView.scale / 1.25, atLimit: editorView.scale <= 1 },
-                  { label: t('Zoom in'), Icon: ZoomIn, scale: editorView.scale * 1.25, atLimit: editorView.scale >= 4 },
-                ]).map(({ label, Icon, scale, atLimit }) => (
-                  <button key={label} type="button" aria-label={label} title={label}
-                    onClick={() => zoomTo(scale)} disabled={cameraBusy || presentationMode || atLimit}
-                    className="flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-30">
-                    <Icon className="size-4" aria-hidden="true" />
-                  </button>
-                ))}
-              </div>
-              {isDesktop && (
-                <button type="button" onClick={() => setPresentationMode(true)}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-foreground hover:bg-secondary">
-                  <Presentation className="size-4" aria-hidden="true" /> Vorschau
-                </button>
-              )}
-            </div>
-          )}
+          {!inlineCamera && cameraControls}
           <div className="relative flex min-h-0 flex-1">
           {isDesktop && (
             <div className={cn(
@@ -1387,7 +1408,7 @@ export default function SetPieceEditor() {
               <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-0.5 rounded-xl bg-card/80 backdrop-blur-sm border border-white/[0.08] p-1">
                 <button
                   aria-label={t('Zoom in')}
-                  title="Zoom in (scroll / pinch)"
+                  title="Vergrössern (Mausrad oder zwei Finger)"
                   onClick={() => zoomTo(editorView.scale * 1.25)}
                   disabled={editorView.scale >= 4}
                   className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-colors"
@@ -1397,7 +1418,7 @@ export default function SetPieceEditor() {
                 {editorView.scale > 1 && (
                   <button
                     aria-label={t('Reset zoom')}
-                    title="Reset zoom"
+                    title="Zoom zurücksetzen"
                     onClick={() => zoomTo(1)}
                     className="w-10 h-10 rounded-lg flex flex-col items-center justify-center text-primary hover:bg-secondary transition-colors"
                   >
@@ -1407,7 +1428,7 @@ export default function SetPieceEditor() {
                 )}
                 <button
                   aria-label={t('Zoom out')}
-                  title="Zoom out"
+                  title="Verkleinern"
                   onClick={() => zoomTo(editorView.scale / 1.25)}
                   disabled={editorView.scale <= 1}
                   className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-colors"
@@ -1429,7 +1450,7 @@ export default function SetPieceEditor() {
                   onClick={() => canvasHandleRef.current?.finishDrawing()}
                   className="absolute z-30 w-10 h-10 rounded-full bg-emerald-500 text-white shadow-lg flex items-center justify-center hover:bg-emerald-400 active:scale-90 transition-all"
                   style={{ left: relX, top: relY }}
-                  title="Confirm drawing (Enter)"
+                  title="Zeichnung abschliessen (Enter)"
                 >
                   <Check className="w-4 h-4" />
                 </button>
@@ -1559,7 +1580,7 @@ export default function SetPieceEditor() {
               placeholder={t('Label text...')}
               className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm focus:border-primary/40 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
             />
-            <Button type="submit" className="w-full rounded-xl">Add Label</Button>
+            <Button type="submit" className="w-full rounded-xl">Beschriftung hinzufügen</Button>
           </form>
         </DialogContent>
       </Dialog>
