@@ -14,6 +14,17 @@ export type DrawingPointResolver = (point: Point, preference?: DrawingPreference
 const SNAP_ENTER_MARGIN = 8;
 const SNAP_EXIT_MARGIN = 16;
 
+function markerRadius(type: DrawingMarker['type']) {
+  return type === 'ball' ? 10 : type === 'goalkeeper' ? 18 : 16;
+}
+
+/** The eraser works in stage coordinates. Only the visible symbol scales with zoom. */
+export function eraserRadius(zoom: number, target: EntityMarker['type'] | 'label' | 'line', markerScale = 1) {
+  if (target === 'line') return 14 / zoom;
+  if (target === 'label') return 22 / zoom;
+  return Math.max(22 / zoom, markerRadius(target) * markerScale + 6 / zoom);
+}
+
 export function findDrawingMarker(point: Point, markers: readonly DrawingMarker[], toPixel: (point: Point) => Point,
   zoom: number, preference?: DrawingPreference, retainedMarkerId?: string, markerScale = 1): DrawingMarker | undefined {
   const pixel = toPixel(point);
@@ -23,7 +34,7 @@ export function findDrawingMarker(point: Point, markers: readonly DrawingMarker[
     const target = toPixel(marker.position);
     const next = Math.hypot(pixel.x - target.x, pixel.y - target.y) * zoom;
     // The marker scales with the stage. Both margins stay in CSS pixels.
-    const radius = (marker.type === 'ball' ? 10 : marker.type === 'goalkeeper' ? 18 : 16) * markerScale * zoom;
+    const radius = markerRadius(marker.type) * markerScale * zoom;
     if (marker.id === retainedMarkerId && next <= radius + SNAP_EXIT_MARGIN) return marker;
     if (next > radius + SNAP_ENTER_MARGIN) continue;
     if (next < distance || (next === distance && marker.type === preference && nearest?.type !== preference)) {
@@ -51,10 +62,15 @@ export function bindDrawingPoints(resolved: readonly ResolvedDrawingPoint[], isR
   };
 }
 
+/** A curved run can return to its origin. Only stationary paths are invalid. */
+export function hasPathLength(points: readonly Point[]): boolean {
+  return points.some(point => point.x !== points[0].x || point.y !== points[0].y);
+}
+
 /** A free sketch never assigns a movement to a player by array order. */
 export function findRoleRun(roleId: string, annotations: Annotation[]): Annotation | undefined {
   return annotations.find(annotation => annotation.linkedRoleId === roleId &&
-    (annotation.type === 'run_path' || annotation.type === 'curved_run') && annotation.points.length >= 2);
+    (annotation.type === 'run_path' || annotation.type === 'curved_run') && hasPathLength(annotation.points));
 }
 
 export function rolePositionAtStep(role: RolePositionSource, index: number, steps: readonly { id: string }[],
@@ -78,7 +94,7 @@ export function entityPositionAtStep(entity: EntityMarker, stepId?: string, posi
 export function findBallPass(ballId: string, entities: EntityMarker[], annotations: Annotation[]): Annotation | undefined {
   const balls = entities.filter(entity => entity.type === 'ball');
   const passes = annotations.filter(annotation => (annotation.type === 'pass_line' || annotation.type === 'curved_cross') &&
-    annotation.points.length >= 2);
+    hasPathLength(annotation.points));
   return passes.find(pass => pass.snappedStartRef === ballId) ??
     (balls[0]?.id === ballId ? passes.find(pass => !balls.some(ball => ball.id === pass.snappedStartRef)) : undefined);
 }
@@ -99,7 +115,12 @@ export function updateAnnotationEndpoint(annotation: Annotation, index: number, 
   const points = [...annotation.points];
   points[index] = marker ? { ...marker.position } :
     { x: Math.max(0, Math.min(100, position.x)), y: Math.max(0, Math.min(100, position.y)) };
+  // A different manually assigned runner takes precedence over the geometric start.
+  const reassignRunner = index === 0 && marker?.type === 'role' &&
+    (annotation.type === 'run_path' || annotation.type === 'curved_run') &&
+    annotation.linkedRoleId === annotation.snappedStartRef;
   return { ...annotation, points,
+    ...(reassignRunner ? { linkedRoleId: marker.id } : {}),
     snappedStartRef: index === 0 ? marker?.id : annotation.snappedStartRef,
     snappedEndRef: index === points.length - 1 ? marker?.id : annotation.snappedEndRef };
 }

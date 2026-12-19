@@ -27,6 +27,16 @@ test('the throw-in zone frames either touchline and retains the full-pitch coord
   }
 });
 
+test('short landscape views distribute the spare space across both touchlines', () => {
+  const width = 844, height = 191;
+  const pitch = buildPitchGeometry({ width, height, pad: editorPitchPadding(width) });
+  for (const x of [2, 98]) {
+    const view = getThrowInView(width, height, { x, y: 20 });
+    const centre = pitch.percentToPixel({ x: 50, y: 50 }).x * view.scale + view.x;
+    assert.ok(Math.abs(centre - width / 2) < width * 0.05);
+  }
+});
+
 test('a wide desktop shows at least 80 percent field width in the focus and an empty board has a deterministic focus', () => {
   const width = 1180;
   const height = 500;

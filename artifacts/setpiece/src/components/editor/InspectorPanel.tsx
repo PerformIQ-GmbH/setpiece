@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useMemo, useLayoutEffect, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorStore } from './editorStore';
-import { ANNOTATION_COLORS } from './types';
+import { ANNOTATION_COLORS, ACTION_SEMANTICS } from './types';
 import type { Annotation, AnnotationType, EntityMarker } from './types';
 import { cn } from '@/lib/utils';
 import { Users, Layers, Trash2, Copy, Plus, ChevronDown, ChevronRight, ArrowLeft, UserRound, Info, Search, X, Sparkles, Loader2, Wand2 } from 'lucide-react';
@@ -269,7 +269,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
                     <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">Verletzt</span>
                   )}
                   {p.status === 'suspended' && (
-                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">Susp.</span>
+                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">Gesperrt</span>
                   )}
                   {isTaken && !isCurrent && (
                     <span className="text-[8px] text-muted-foreground shrink-0 truncate max-w-[80px]" title={`Taken by: ${takenByRoleName}`}>
@@ -280,7 +280,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               );
             })}
             {filteredPlayers.length === 0 && (
-              <div className="px-2 py-3 text-[11px] text-muted-foreground text-center">No players found</div>
+              <div className="px-2 py-3 text-[11px] text-muted-foreground text-center">Keine Spieler gefunden</div>
             )}
           </div>
         </div>,
@@ -374,21 +374,16 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
   const steps = useEditorStore((s) => s.steps);
 
   const typeLabels: Record<string, string> = {
-    run_path: 'Run Path',
-    curved_run: 'Curved Run',
-    pass_line: 'Pass Line',
-    curved_cross: 'Curved Cross',
-    zone_circle: 'Circle Zone',
-    zone_rect: 'Rectangle Zone',
-    label: 'Text Label',
+    run_path: 'Laufweg',
+    curved_run: 'Gebogener Lauf',
+    pass_line: 'Pass',
+    curved_cross: 'Gebogener Pass',
+    zone_circle: 'Kreiszone',
+    zone_rect: 'Rechteckzone',
+    label: 'Beschriftung',
   };
 
-  const semanticHint: Record<string, string> = {
-    run_path: 'Dashed line showing player movement',
-    curved_run: 'Curved dashed line for arcing runs',
-    pass_line: 'Solid line representing a pass',
-    curved_cross: 'Curved solid line for crosses',
-  };
+  const semanticHint = ACTION_SEMANTICS[annotation.type]?.description;
 
   return (
     <div className="flex flex-col h-full">
@@ -396,15 +391,15 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         <h2 className="font-display font-bold text-sm flex items-center gap-2">
           <Layers className="w-4 h-4 text-primary" /> {typeLabels[annotation.type] || annotation.type}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onDelete} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+        <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Auswahl entfernen" className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
       </div>
       <div className="flex-1 overflow-y-auto">
-        {semanticHint[annotation.type] && (
+        {semanticHint && (
           <div className="mx-3 mt-3 flex items-start gap-2 p-2 rounded-lg bg-primary/5 border border-primary/10">
             <Info className="w-3 h-3 text-primary mt-0.5 shrink-0" />
-            <span className="text-[10px] text-primary/80 leading-snug">{semanticHint[annotation.type]}</span>
+            <span className="text-[10px] text-primary/80 leading-snug">{semanticHint}</span>
           </div>
         )}
 
@@ -449,33 +444,33 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
                 ) : (
                   <>
                     <div className="space-y-1">
-                      <label className="text-[10px] text-muted-foreground">Line Style</label>
+                      <label className="text-[10px] text-muted-foreground">Linienstil</label>
                       <div className="flex gap-2">
                         <button
                           onClick={() => onUpdate({ dashed: false })}
                           className={cn("flex-1 py-1.5 rounded border text-xs font-semibold transition-all",
                             !annotation.dashed ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                         >
-                          Solid
+                          Durchgezogen
                         </button>
                         <button
                           onClick={() => onUpdate({ dashed: true })}
                           className={cn("flex-1 py-1.5 rounded border text-xs font-semibold transition-all",
                             annotation.dashed ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                         >
-                          Dashed
+                          Gestrichelt
                         </button>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-muted-foreground">Arrowhead</label>
+                      <label className="text-[10px] text-muted-foreground">Pfeilspitze</label>
                       <button
                         onClick={() => onUpdate({ arrowhead: !annotation.arrowhead })}
                         className={cn("px-3 py-1.5 rounded border text-xs font-semibold transition-all",
                           annotation.arrowhead ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                       >
-                        {annotation.arrowhead ? 'On' : 'Off'}
+                        {annotation.arrowhead ? 'Ein' : 'Aus'}
                       </button>
                     </div>
                   </>
@@ -496,22 +491,22 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         })()}
 
         {(annotation.type === 'run_path' || annotation.type === 'curved_run' || annotation.type === 'pass_line' || annotation.type === 'curved_cross') && (
-          <CollapsibleSection title="Ghost / Substitution">
+          <CollapsibleSection title="Wechsel anzeigen">
             <div className="space-y-1">
               <button
                 onClick={() => onUpdate({ ghost: !annotation.ghost })}
                 className={cn("w-full py-1.5 rounded border text-xs font-semibold transition-all",
                   annotation.ghost ? "bg-blue-500/20 border-blue-500/30 text-blue-400" : "border-border text-muted-foreground hover:border-muted-foreground")}
               >
-                {annotation.ghost ? 'Ghost Style Active' : 'Enable Ghost Style'}
+                {annotation.ghost ? 'Wechsel hervorgehoben' : 'Wechsel hervorheben'}
               </button>
-              <p className="text-[9px] text-muted-foreground">Blue translucent style for substitution movements</p>
+              <p className="text-[9px] text-muted-foreground">Halbtransparente blaue Linie für Wechselbewegungen</p>
             </div>
           </CollapsibleSection>
         )}
 
         {roles && roles.length > 0 && (annotation.type === 'run_path' || annotation.type === 'curved_run') && (
-          <CollapsibleSection title="Link to Role">
+          <CollapsibleSection title="Mit Rolle verknüpfen">
             <div className="space-y-1">
               <select
                 value={annotation.linkedRoleId || ''}
@@ -529,7 +524,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         )}
 
         {steps.length > 1 && (
-          <CollapsibleSection title="Animation Step">
+          <CollapsibleSection title="Phase">
             <div className="space-y-1">
               <select
                 value={annotation.stepId || ''}
@@ -540,7 +535,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
                   <option key={st.id} value={st.id}>{idx + 1}. {st.label}</option>
                 ))}
               </select>
-              <p className="text-[9px] text-muted-foreground">Which step this annotation plays in</p>
+              <p className="text-[9px] text-muted-foreground">Diese Zeichnung erscheint in der gewählten Phase.</p>
             </div>
           </CollapsibleSection>
         )}
@@ -608,7 +603,7 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-white/[0.06] bg-white/[0.02]">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0">
+          <button onClick={onBack} aria-label="Zur Rollenliste" className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0">
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className={cn(
@@ -633,26 +628,25 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
                 maxLength={100}
               />
             ) : (
-              <h2
-                className="font-display font-bold text-sm text-white cursor-text hover:text-primary transition-colors truncate"
-                onClick={() => setEditing(true)}
-                title="Click to rename"
-              >{role.name}</h2>
+              <h2 className="font-display font-bold text-sm text-white">
+                <button type="button" className="block max-w-full truncate hover:text-primary"
+                  onClick={() => setEditing(true)} title="Umbenennen">{role.name}</button>
+              </h2>
             )}
-            <p className="text-[10px] text-muted-foreground mt-0.5">{assignment ? 'Assigned' : 'Noch nicht zugewiesen'}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{assignment ? 'Zugewiesen' : 'Noch nicht zugewiesen'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 mt-3 ml-11">
+        <div className="flex flex-wrap items-center gap-1.5 mt-3 ml-11">
           <Button size="sm" variant="ghost" onClick={onDuplicateRole} className="h-7 text-muted-foreground hover:text-white text-[10px] gap-1" title="Rolle duplizieren">
-            <Copy className="w-3 h-3" /> Duplicate
+            <Copy className="w-3 h-3" /> Duplizieren
           </Button>
           <Button size="sm" variant="ghost" onClick={onDeleteRole} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10 text-[10px] gap-1">
-            <Trash2 className="w-3 h-3" /> Delete
+            <Trash2 className="w-3 h-3" /> Löschen
           </Button>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
-        <CollapsibleSection title="Assignment" icon={Users}>
+        <CollapsibleSection title="Zuweisung" icon={Users}>
           <PlayerCombobox
             players={players}
             assignments={assignments}
@@ -666,12 +660,12 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
           {!assignment && (
             <p className="text-[9px] text-amber-300 mt-2 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              Assign a squad player to this role
+              Weise dieser Rolle einen Spieler aus dem Kader zu.
             </p>
           )}
         </CollapsibleSection>
 
-        <CollapsibleSection title="Backup Player" defaultOpen={!!assignment?.backupPlayerId}>
+        <CollapsibleSection title="Ersatzspieler" defaultOpen={!!assignment?.backupPlayerId}>
           <PlayerCombobox
             players={players}
             assignments={assignments}
@@ -682,7 +676,7 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
             teamId={teamId}
             setPieceId={setPieceId}
           />
-          <p className="text-[9px] text-muted-foreground mt-2">Optional substitute if primary player is unavailable</p>
+          <p className="text-[9px] text-muted-foreground mt-2">Optionaler Ersatz bei Ausfall des vorgesehenen Spielers</p>
         </CollapsibleSection>
 
         {onUpdateRoleField && (
@@ -718,7 +712,7 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
         )}
 
         {player && (
-          <CollapsibleSection title="Player Details">
+          <CollapsibleSection title="Spielerdetails">
             <div className="space-y-2 p-2.5 rounded-xl bg-background border border-border">
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div>
@@ -727,19 +721,19 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
                 </div>
                 {player.shirtNumber && (
                   <div>
-                    <span className="text-muted-foreground">Shirt</span>
+                    <span className="text-muted-foreground">Nummer</span>
                     <p className="text-primary font-bold">#{player.shirtNumber}</p>
                   </div>
                 )}
                 {player.dominantFoot && (
                   <div>
-                    <span className="text-muted-foreground">Foot</span>
-                    <p className="text-white">{player.dominantFoot}</p>
+                    <span className="text-muted-foreground">Starker Fuss</span>
+                    <p className="text-white">{({ left: 'Links', right: 'Rechts', both: 'Beide' } as Record<string, string>)[player.dominantFoot] ?? player.dominantFoot}</p>
                   </div>
                 )}
                 {player.height && (
                   <div>
-                    <span className="text-muted-foreground">Height</span>
+                    <span className="text-muted-foreground">Grösse</span>
                     <p className="text-white">{player.height}cm</p>
                   </div>
                 )}
@@ -776,11 +770,11 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
         </CollapsibleSection>
 
         {linkedAnnotations.length > 0 && (
-          <CollapsibleSection title={`Linked Paths (${linkedAnnotations.length})`} defaultOpen={false}>
+          <CollapsibleSection title={`Verknüpfte Wege (${linkedAnnotations.length})`} defaultOpen={false}>
             {linkedAnnotations.map(a => (
               <div key={a.id} className="text-[10px] text-muted-foreground flex items-center gap-1.5 py-0.5">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: a.color }} />
-                {a.type === 'run_path' ? 'Run Path' : 'Curved Run'} ({a.points.length} pts)
+                {a.type === 'run_path' ? 'Laufweg' : 'Gebogener Lauf'} ({a.points.length} Punkte)
               </div>
             ))}
           </CollapsibleSection>
@@ -795,7 +789,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
   onUpdate: (updates: Partial<EntityMarker>) => void;
   onDelete: () => void;
 }) {
-  const typeLabels = { opponent: 'Opponent', goalkeeper: 'Goalkeeper', ball: 'Ball' };
+  const typeLabels = { opponent: 'Gegner', goalkeeper: 'Torwart', ball: 'Ball' };
 
   return (
     <div className="flex flex-col h-full">
@@ -803,7 +797,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
         <h2 className="font-display font-bold text-sm flex items-center gap-2">
           <Layers className="w-4 h-4 text-primary" /> {typeLabels[entity.type]}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onDelete} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+        <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Auswahl entfernen" className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
       </div>
@@ -813,7 +807,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
             <CollapsibleSection title="Details">
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground">Shirt Number</label>
+                  <label className="text-[10px] text-muted-foreground">Rückennummer</label>
                   <input
                     type="number" min={1} max={99}
                     value={entity.shirtNumber ?? ''}
@@ -822,7 +816,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground">Label</label>
+                  <label className="text-[10px] text-muted-foreground">Beschriftung</label>
                   <input
                     value={entity.label || ''}
                     onChange={(e) => onUpdate({ label: e.target.value })}
@@ -834,7 +828,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
           </>
         ) : (
           <div className="p-4 text-center">
-            <p className="text-[11px] text-muted-foreground">Drag the ball to reposition it on the pitch.</p>
+            <p className="text-[11px] text-muted-foreground">Ziehe den Ball an die gewünschte Position.</p>
           </div>
         )}
       </div>
@@ -879,7 +873,7 @@ function RoleFitSection({
         },
         onError: (err) => {
           if (cancelled) return;
-          setError(err instanceof Error ? err.message : 'Could not load suggestions');
+          setError(err instanceof Error ? err.message : 'Vorschläge konnten nicht geladen werden');
         },
       },
     );
@@ -902,11 +896,11 @@ function RoleFitSection({
   const isLoading = suggest.isPending && !data;
 
   return (
-    <CollapsibleSection title="Role Fit" icon={Sparkles} defaultOpen>
+    <CollapsibleSection title="Eignung für die Rolle" icon={Sparkles} defaultOpen>
       <div className="space-y-3 p-2.5 rounded-xl bg-background border border-border" data-testid={`role-fit-${roleId}`}>
         {isLoading && (
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Scoring this role…
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Eignung wird ermittelt …
           </div>
         )}
         {error && !isLoading && (
@@ -918,7 +912,7 @@ function RoleFitSection({
             {/* Current assignment fit */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Current</span>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Aktuell</span>
                 <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{classLabel}</span>
               </div>
               {currentPlayerId && currentBadge && data.currentScore != null ? (
@@ -929,7 +923,7 @@ function RoleFitSection({
                   </span>
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground">No player assigned yet.</p>
+                <p className="text-[11px] text-muted-foreground">Noch kein Spieler zugewiesen.</p>
               )}
               {data.currentReasons.slice(0, 2).map((r, i) => (
                 <p key={`r-${i}`} className="text-[10px] text-emerald-400/90 leading-snug">+ {r}</p>
@@ -943,7 +937,7 @@ function RoleFitSection({
             {alternatives.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-white/[0.05]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Top alternatives</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Beste Alternativen</span>
                   {bestAlternative && bestAlternative.playerId !== currentPlayerId && (
                     <Button
                       size="sm"
@@ -952,7 +946,7 @@ function RoleFitSection({
                       className="h-6 px-2 text-[10px] text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10"
                       data-testid={`assign-best-${roleId}`}
                     >
-                      <Wand2 className="w-3 h-3 mr-1" /> Assign best
+                      <Wand2 className="w-3 h-3 mr-1" /> Besten zuweisen
                     </Button>
                   )}
                 </div>
@@ -969,7 +963,7 @@ function RoleFitSection({
                       >
                         {p?.shirtNumber && <span className="font-mono text-[10px] text-muted-foreground">#{p.shirtNumber}</span>}
                         <span className="text-[11px] text-white truncate flex-1 min-w-0">
-                          {p ? `${p.firstName} ${p.lastName}` : 'Unknown player'}
+                          {p ? `${p.firstName} ${p.lastName}` : 'Unbekannter Spieler'}
                         </span>
                         <span className={cn('flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-bold uppercase tracking-wider shrink-0', style.bg, style.text, style.ring)}>
                           <span className={cn('w-1.5 h-1.5 rounded-full', style.dot)} />
@@ -983,7 +977,7 @@ function RoleFitSection({
             )}
 
             {alternatives.length === 0 && currentPlayerId && (
-              <p className="text-[10px] text-muted-foreground pt-1">No stronger alternatives in the squad.</p>
+              <p className="text-[10px] text-muted-foreground pt-1">Keine besser geeigneten Spieler im Kader.</p>
             )}
           </>
         )}

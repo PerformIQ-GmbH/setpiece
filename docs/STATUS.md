@@ -1,12 +1,18 @@
 # Status · SETPIECE
 
+## Editor nach dem Bedienungstest · 19.12.2026
+
+- **Umgesetzt** sind die acht Korrekturen für Phasenwechsel, Zeichnen nach der Wiedergabe, kurze Magnetgesten, Radierer bei Zoom, Laufzuordnung, gespiegelte Einwürfe, Querformat und neue Phasen. Desktop erhält dauerhaft erreichbares Rückgängig und Wiederholen sowie deutsche Beschriftungen. Keine Änderungen am Datenbankschema.
+- **Prüfung** mit fiktiven Teams und lokal beantworteten API-Aufrufen. Die Browserregression in `artifacts/setpiece/tests/editor-touch-ux.test.mjs` deckt die Abläufe bei 390, 820 und 1366 Pixeln sowie das Handy-Querformat ab. Touch ist emuliert. Physische Vibration und Bildrate auf realen Geräten sind damit nicht belegt.
+- **Auslieferung** über GitHub und Google Cloud Run in Zürich. Vor diesem Update bedient `setpiece-production-video-79695d5` die Produktionsdomain. Merge, Cloud Build und Abnahme der neuen Revision separat belegen.
+
 ## Einwurf-Editor · 14.12.2026
 
 [PR #38](https://github.com/PerformIQ-GmbH/setpiece/pull/38) enthält die Einwurfzone, Variantenminiaturen und direkte Zeichenwerkzeuge. Auf Desktop liegen Werkzeuge und Rollen neben dem Spielfeld. Die Vorschau öffnet den vollständigen Ablauf. Die Kamera verwendet die bestehenden Feldkoordinaten.
 
 Der Magnet hält das Ziel beim Zeichnen und Verschieben eines Pfeilendes stabil. Die Browserprüfung verwendet fiktive Daten und Touch-Emulation. Geprüft werden Ball- und Spielerbindungen, Rückgängig, der optionale Einzelimpuls und die Bedienung ohne Vibrations-API. Der Editor-Latenztest prüft Pfeil und Endgriff im selben Zeigerereignis. Die Prüfung der physischen Vibrationsstärke ist offen.
 
-GitHub dokumentiert Checks und Merge. Die Veröffentlichung auf Replit wird separat erfasst.
+PR #38 ist gemergt. Die erste Veröffentlichung des Einwurf-Editors erfolgte am 15.12.2026 auf Google Cloud Run mit der Revision `setpiece-production-editor-7304668`. Ältere Angaben zum Hosting beschreiben den damaligen Stand.
 
 ## Migration zu Google Cloud
 

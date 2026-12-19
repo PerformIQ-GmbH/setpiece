@@ -127,21 +127,40 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
   useEffect(() => {
     if (showLayerPanel && layerBtnRef.current) {
       const rect = layerBtnRef.current.getBoundingClientRect();
-      setLayerPanelPos({ top: rect.top, left: rect.right + 8 });
+      setLayerPanelPos({ top: Math.max(8, Math.min(rect.top, window.innerHeight - 300)), left: rect.right + 8 });
     }
   }, [showLayerPanel]);
 
   return (
-    <div data-tutorial="toolbar" className="w-14 bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/[0.08] flex flex-col items-center py-3 gap-1 relative">
+    <div data-tutorial="toolbar" className="w-14 bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/[0.08] flex h-max flex-col items-center pb-3 gap-1 relative">
+      <div className="sticky top-0 z-10 flex w-full flex-col items-center gap-0.5 rounded-t-2xl border-b border-border bg-card py-1">
+        <button
+          onClick={onUndo}
+          disabled={!canUndo}
+          title={t('Undo (Ctrl+Z)')}
+          className="w-10 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-25 transition-all"
+        >
+          <Undo2 className="w-4 h-4" />
+        </button>
+        <button
+          onClick={onRedo}
+          disabled={!canRedo}
+          title={t('Redo (Ctrl+Y)')}
+          className="w-10 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-25 transition-all"
+        >
+          <Redo2 className="w-4 h-4" />
+        </button>
+      </div>
+
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Select" />
+        <ToolGroupLabel text="Auswahl" />
         {SELECT_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
       </div>
 
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Place" />
+        <ToolGroupLabel text="Figuren" />
         {ENTITY_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
         {isAdvanced && ADVANCED_ENTITY_TOOLS.map((t) => <ToolButton key={t.tool} {...t} compact />)}
       </div>
@@ -149,7 +168,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Draw" />
+        <ToolGroupLabel text="Zeichnen" />
         {ACTION_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
         {isAdvanced && ADVANCED_ACTION_TOOLS.map((t) => <ToolButton key={t.tool} {...t} compact />)}
       </div>
@@ -160,20 +179,20 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
         onClick={() => setEditorMode(isAdvanced ? 'basic' : 'advanced')}
         title={isAdvanced ? t('Switch to Basic') : t('Show Advanced Tools')}
         className={cn(
-          "w-10 h-7 rounded-md flex items-center justify-center gap-0.5 text-[8px] font-bold uppercase tracking-wide transition-all",
+          "w-12 h-8 rounded-md flex items-center justify-center gap-0.5 text-[8px] font-bold uppercase tracking-wide transition-all",
           isAdvanced
             ? "bg-primary/15 text-primary border border-primary/30"
             : "text-muted-foreground/70 hover:bg-secondary hover:text-white border border-transparent"
         )}
       >
         {isAdvanced ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-        <span>{isAdvanced ? 'Less' : 'More'}</span>
+        <span>{isAdvanced ? 'Weniger' : 'Mehr'}</span>
       </button>
 
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Tools" />
+        <ToolGroupLabel text="Hilfen" />
         <button
           onClick={() => setSnapEnabled(!snapEnabled)}
           title={snapEnabled ? t('Disable Snap') : t('Enable Snap')}
@@ -217,10 +236,10 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
             <>
               <div className="fixed inset-0 z-[9998]" onClick={() => setShowLayerPanel(false)} />
               <div
-                className="fixed w-52 bg-card border border-border rounded-xl shadow-2xl z-[9999] p-2"
+                className="fixed w-52 max-h-[calc(100dvh-16px)] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl z-[9999] p-2"
                 style={layerPanelPos ? { top: layerPanelPos.top, left: layerPanelPos.left } : undefined}
               >
-                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 mb-1">Layers</div>
+                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 mb-1">Ebenen</div>
                 <LayerPanel />
               </div>
             </>,
@@ -234,7 +253,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       {showPreview && (
         <button
           onClick={() => setPresentationMode(true)}
-          title={t('Presentation Mode')}
+          title="Vorschau"
           aria-label="Vorschau"
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white transition-all"
         >
@@ -245,7 +264,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Play" />
+        <ToolGroupLabel text="Ablauf" />
         <button
           onClick={() => setPlaying(!animation.playing)}
           title={animation.playing ? t('Pause Animation') : t('Play Animation')}
@@ -269,28 +288,6 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
 
       <Divider />
 
-      <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="History" />
-        <button
-          onClick={onUndo}
-          disabled={!canUndo}
-          title={t('Undo (Ctrl+Z)')}
-          className="w-10 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-25 transition-all"
-        >
-          <Undo2 className="w-4 h-4" />
-        </button>
-        <button
-          onClick={onRedo}
-          disabled={!canRedo}
-          title={t('Redo (Ctrl+Y)')}
-          className="w-10 h-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-25 transition-all"
-        >
-          <Redo2 className="w-4 h-4" />
-        </button>
-      </div>
-
-      <Divider />
-
       <button
         onClick={() => {
           if (useSheetInspector && onOpenInspectorSheet) {
@@ -299,7 +296,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
             setInspectorCollapsed(!inspectorCollapsed);
           }
         }}
-        title={useSheetInspector ? 'Open Inspector' : (inspectorCollapsed ? 'Show Inspector' : 'Hide Inspector')}
+        title={useSheetInspector ? 'Details öffnen' : (inspectorCollapsed ? 'Details anzeigen' : 'Details ausblenden')}
         className={cn(
           "w-10 h-9 rounded-lg flex items-center justify-center transition-all",
           !useSheetInspector && !inspectorCollapsed ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-secondary hover:text-white"
@@ -365,7 +362,7 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
   return (
     <>
       {QUICK_TOOLS.map(({ tool, icon: Icon, label }) => (
-        <button key={tool} type="button" onClick={() => { if (activeTool !== tool) setActiveTool(tool); }}
+        <button key={tool} type="button" onClick={() => setActiveTool(tool)}
           aria-pressed={activeTool === tool}
           className={cn(touchToolClass, activeTool === tool ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-secondary')}>
           <Icon className="size-4" aria-hidden="true" /> {label}

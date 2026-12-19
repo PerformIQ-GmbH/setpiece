@@ -97,6 +97,20 @@ async function screenPoints(page) {
   return { ball: screen(ballPosition), receiver: screen(receiverPosition) };
 }
 
+// Playwright clicks scroll controls into view. Check visibility before clicking
+// to catch both overflowing pages and controls clipped by inner toolbars.
+async function visibleWithoutScrolling(locator) {
+  await locator.waitFor();
+  const fraction = await locator.evaluate(node => new Promise(resolve => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry.intersectionRatio);
+    });
+    observer.observe(node);
+  }));
+  assert.ok(fraction > 0.95, `${locator} soll ohne Scrollen sichtbar sein (${fraction})`);
+}
+
 function nextSave(page, arrowCount = 1) {
   return page.waitForRequest(request => request.method() === 'PATCH' &&
     new URL(request.url()).pathname === `/api${piecePath}` &&
@@ -160,8 +174,13 @@ test('Einwurfeditor bleibt auf Touch- und Desktopansichten bedienbar', async () 
         await page.getByRole('dialog', { name: 'Werkzeuge' }).waitFor({ state: 'hidden' });
         if (config.width === 390) {
           await page.setViewportSize({ width: 844, height: 390 });
-          await page.waitForFunction(() => window.Konva?.stages[0]?.width() > 700);
+          await page.waitForFunction(() => window.Konva?.stages[0]?.width() > 500);
+          await page.waitForFunction(() => window.Konva.stages[0].height() >= 170);
           assert.ok(await noOverflow(page, 844), 'Einwurfzone bleibt bei Querformat sichtbar');
+          assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= 391), 'kein vertikaler Überlauf im Querformat');
+          for (const name of ['Pass', 'Lauf', 'Rückgängig', 'Rollen', 'Vorschau']) {
+            await visibleWithoutScrolling(page.getByRole('button', { name, exact: true }));
+          }
         }
       } else {
         await page.getByLabel('Taktikfeld').focus();
@@ -175,6 +194,14 @@ test('Einwurfeditor bleibt auf Touch- und Desktopansichten bedienbar', async () 
         assert.equal(savedArrows(await save)[0].snappedEndRef, 'role-target');
         assert.deepEqual(await page.evaluate(() => window.__vibrations), []);
         if (screenshotDir) await page.screenshot({ path: path.join(screenshotDir, 'setpiece-editor-desktop.png'), fullPage: true });
+        await page.setViewportSize({ width: 1024, height: 720 });
+        await page.waitForFunction(() => window.Konva.stages[0].width() < 700);
+        assert.ok(await page.evaluate(() => {
+          const header = document.querySelector('header[data-tutorial="header"]');
+          const title = header.querySelector('h1').getBoundingClientRect();
+          const actions = header.lastElementChild.getBoundingClientRect();
+          return title.width > 60 && title.right <= actions.left && actions.right <= innerWidth;
+        }), 'Titel und Speicherstatus bleiben auch am kleinen Desktop getrennt');
       }
     } finally { await browser.close(); }
   }
@@ -232,6 +259,140 @@ for (const [width, height] of [[390, 844], [820, 1000]]) {
       assert.equal(second.snappedStartRef, 'role-target');
       assert.equal(second.snappedEndRef, 'ball-short');
       assert.deepEqual(await pulses(), touch ? [10] : [], 'Magnet funktioniert auch bei ausgeschalteter oder fehlender Haptik');
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+for (const [width, height, mobile] of [[390, 844, true], [820, 1000, true], [1366, 900, false]]) {
+  test(`Einwurf bearbeiten, abspielen und in neuer Phase weiterzeichnen bei ${width}px`, async () => {
+    const { browser, context, page } = await launch(width, height, mobile);
+    page.setDefaultTimeout(6_000);
+    const button = name => page.getByRole('button', { name, exact: true });
+    const tools = page.locator('[data-tutorial="mobile-tools"]');
+    const drawer = page.getByRole('dialog', { name: 'Werkzeuge' });
+    const phases = page.getByRole('group', { name: 'Phasen' });
+    const undo = mobile ? button('Rückgängig') : page.getByTitle(/^Rückgängig/);
+    const pass = mobile ? tools.getByRole('button', { name: 'Pass' }) : button('Pass (L)');
+    const tap = point => mobile ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y);
+    const draw = async (from, to) => {
+      await pass.click();
+      await tap(from);
+      await tap(to);
+    };
+
+    try {
+      // A deliberate mirror changes the throw-in camera. Undo and redo must
+      // refocus it too, without relying on a second click on Einwurfzone.
+      const before = await stageView(page);
+      if (mobile) {
+        await button('Mehr').click();
+        await button('Spiegeln').click();
+        await drawer.waitFor({ state: 'hidden' });
+      } else {
+        await visibleWithoutScrolling(undo);
+        await visibleWithoutScrolling(page.getByTitle(/^Wiederholen/));
+        await page.getByTitle(/spiegeln/i).click();
+      }
+      const mirrored = await stageView(page);
+      assert.ok(mirrored.x < before.x - 50, 'die Kamera wechselt mit dem Ball zur rechten Seitenlinie');
+      await undo.click();
+      assert.deepEqual(await stageView(page), before, 'Rückgängig zeigt wieder die linke Seitenlinie');
+      if (!mobile) {
+        await page.getByTitle(/^Wiederholen/).click();
+        assert.deepEqual(await stageView(page), mirrored);
+        await undo.click();
+      }
+      const { ball, receiver } = await screenPoints(page);
+
+      // The ball has a visible radius of about 11 CSS px. A near miss must
+      // leave the board clean, while the same tool must erase a direct hit.
+      if (mobile) {
+        await button('Mehr').click();
+        await button('Erweiterte Werkzeuge').click();
+        await drawer.getByRole('button', { name: /Radierer/ }).click();
+        await drawer.waitFor({ state: 'hidden' });
+      } else {
+        await page.getByLabel('Taktikfeld').focus();
+        await page.keyboard.press('e');
+      }
+      await tap({ ...ball, x: ball.x + 40 });
+      assert.ok(await undo.isDisabled(), 'Radierer neben dem Ball darf nichts löschen');
+      await tap(ball);
+      assert.ok(await undo.isEnabled(), 'Radierer auf dem Ball muss ihn löschen');
+      await undo.click();
+
+      // Exercise a real short drag in Chromium. WebKit uses a mouse drag
+      // here because Playwright's touchscreen exposes taps only.
+      await pass.click();
+      if (mobile && engine === chromium) {
+        const cdp = await context.newCDPSession(page);
+        for (const [type, dx] of [['touchStart', 0], ['touchMove', 20], ['touchEnd', null]]) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type, touchPoints: dx === null ? [] : [{ ...ball, x: ball.x + dx, id: 1 }],
+          });
+        }
+        await cdp.detach();
+      } else {
+        await page.mouse.move(ball.x, ball.y);
+        await page.mouse.down();
+        await page.mouse.move(ball.x + 20, ball.y);
+        await page.mouse.up();
+      }
+      assert.ok(await undo.isDisabled(), 'der Magnet darf keinen Pass vom Ball zum selben Ball speichern');
+
+      // Convert a pass starting at #6 into a run. Check actual player motion
+      // on the stage in addition to the linkedRoleId in the saved payload.
+      await draw(receiver, { x: receiver.x + 100, y: receiver.y + 70 });
+      const convert = page.getByTitle('In Lauf umwandeln', { exact: true });
+      await convert.click();
+      await (mobile ? button('Abspielen') : page.getByTitle('Phase 1 abspielen')).click();
+      await page.waitForFunction(start => {
+        const number = window.Konva.stages[0].find('Text').find(node => node.text() === '6');
+        return number?.getParent().getAbsolutePosition().x > start + 20;
+      }, receiver.x - before.left);
+      await (mobile ? button('Pausieren') : page.getByTitle('Pausieren', { exact: true })).click();
+      await draw(ball, receiver);
+      await convert.waitFor();
+
+      // Both the mini bar and keyboard must release the previous selection.
+      await phases.getByRole('button', { name: /Anschluss/ }).click();
+      await convert.waitFor({ state: 'hidden' });
+      await page.getByLabel('Taktikfeld').focus();
+      await page.keyboard.press('Delete');
+      await button('Phase hinzufügen').click();
+      const active = phases.locator('[aria-current="step"]');
+      assert.match(await active.innerText(), /Phase 3/);
+      await visibleWithoutScrolling(active);
+      if (mobile) {
+        await button('Phase bearbeiten').click();
+        await button('Nach vorne').click();
+        assert.ok(await button('Nach hinten').isEnabled(), 'die neue Phase kann wieder nach hinten verschoben werden');
+        await button('Nach hinten').click();
+        assert.ok(await button('Nach hinten').isDisabled());
+        await page.getByLabel('Phasenname').fill('Abschluss');
+        await button('Speichern').click();
+        await active.filter({ hasText: 'Abschluss' }).waitFor();
+      }
+
+      await draw(ball, { x: ball.x + 110, y: ball.y + 155 });
+      const request = await nextSave(page, 3);
+      const variant = request.postDataJSON().boardData.variants.find(item => item.id === 'variant-one');
+      const [run, firstPass, lastPass] = variant.annotations;
+      assert.equal(run.type, 'run_path');
+      assert.equal(run.linkedRoleId, 'role-target');
+      assert.equal(firstPass.stepId, 'step-one');
+      assert.equal(firstPass.snappedStartRef, 'ball-short');
+      assert.equal(firstPass.snappedEndRef, 'role-target');
+      assert.equal(lastPass.stepId, variant.steps[2].id);
+      assert.equal(variant.steps[2].label, mobile ? 'Abschluss' : 'Phase 3');
+
+      if (mobile) await button('Phase bearbeiten').click();
+      await button('Phase löschen').click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen', exact: true }).click();
+      await active.filter({ hasText: 'Anschluss' }).waitFor();
+      assert.equal(await phases.getByRole('button', { name: /Abschluss|Phase 3/ }).count(), 0);
     } finally {
       await browser.close();
     }

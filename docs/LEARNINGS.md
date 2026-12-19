@@ -1,5 +1,7 @@
 # Learnings
 
+- **19.12.2026 · Editor:** Eine Phase besitzt ihre Zeichnungen. Beim Wechsel auch Auswahl, unfertige Zeichnung und Kontextmenü verwerfen. Der Zoom darf die Bildschirmdistanz zum Radierziel nicht vergrössern. Eine Bewegung vom Ball zurück auf denselben Punkt darf keinen geraden Pass speichern. Die Wiedergabe überspringt solche Altbestände.
+
 Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STATUS, Geschäftsentscheide in DECISIONS.
 
 - **14.12.2026 · Einwurfkamera:** Fokus als Ansichts-Transformation derselben Feldgeometrie speichern. Gespeicherte Feldkoordinaten beziehen sich weiterhin auf das ganze Feld. Kamerawechsel dürfen eine laufende Zeichengeste nicht verschieben. Fang- und Löseabstand für Pfeile in Bildschirmpixeln bestimmen.

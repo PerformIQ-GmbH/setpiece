@@ -7,7 +7,8 @@ import { TeamPlayerMarker, OpponentMarker, GoalkeeperMarker, BallMarker } from '
 import { AnnotationLayer, AnnotationHandles } from './AnnotationLayer';
 import { useEditorStore } from './editorStore';
 import type { Point, Annotation, AnnotationType, EditorTool, EntityMarker } from './types';
-import { bindDrawingPoints, entityPositionAtStep, findBallPass, findDrawingMarker, findRoleRun, moveAnnotationGeometry, rolePositionAtStep, type DrawingMarker, type DrawingPreference, type ResolvedDrawingPoint } from './editorInteraction';
+import { bindDrawingPoints, entityPositionAtStep, eraserRadius, findBallPass, findDrawingMarker, findRoleRun,
+  hasPathLength, moveAnnotationGeometry, rolePositionAtStep, type DrawingMarker, type DrawingPreference, type ResolvedDrawingPoint } from './editorInteraction';
 import { snapHaptic, type HapticPointer } from './editorHaptics';
 import { editorKeyboardBlocked } from './keyboardScope';
 import { buildPitchAnchors, snapPosition } from './snapUtils';
@@ -347,7 +348,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const fixed = gesture?.dragged ? [gesture.start] : useEditorStore.getState().drawingPoints.map(resolveFixedPoint);
     const input = cursorPoint.current ? [...fixed, cursorPoint.current] : fixed;
     const preview = bindDrawingPoints(input, isRunTool);
-    const visible = fixed.length > 0 && preview.points.length > 1;
+    const visible = fixed.length > 0 && hasPathLength(preview.points);
     previewLine.current?.setAttrs({
       points: visible ? annotationPath(activeTool, preview.points).flatMap(point => {
         const { x, y } = toPixel(point);
@@ -435,19 +436,17 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const points = completedPoints ?? state.drawingPoints.map(resolveFixedPoint);
     fixedMarkerIds.current = [];
     cursorPoint.current = null;
+    const binding = bindDrawingPoints(points, isRunTool);
     if (!canPreview || state.activeTool !== activeTool || state.layerLocked.actions ||
-        !state.layerVisibility.actions || points.length < 2) {
+        !state.layerVisibility.actions || !hasPathLength(binding.points)) {
       if (state.drawingPoints.length) clearDrawingPoints();
       setDrawingCursor(null);
       return;
     }
     const toolType = activeTool as AnnotationType;
-    const isRunType = toolType === 'run_path' || toolType === 'curved_run';
     const isPassType = toolType === 'pass_line' || toolType === 'curved_cross';
-    const semanticDashed = isRunType ? true : isPassType ? false : isDashed;
-    const semanticArrowhead = isRunType || isPassType ? true : showArrowhead;
-
-    const binding = bindDrawingPoints(points, isRunType);
+    const semanticDashed = isRunTool ? true : isPassType ? false : isDashed;
+    const semanticArrowhead = isRunTool || isPassType ? true : showArrowhead;
 
     const ann: Annotation = {
       id: crypto.randomUUID(),
@@ -462,7 +461,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
 
     addAnnotation(ann);
     setDrawingCursor(null);
-  }, [activeTool, canPreview, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length,
+  }, [activeTool, canPreview, isRunTool, strokeColor, strokeWidth, isDashed, showArrowhead, annotations.length,
     addAnnotation, clearDrawingPoints, resolveFixedPoint, setDrawingCursor]);
 
   const pointToScreen = useCallback((point: Point): Point | null => {
@@ -729,8 +728,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     if (activeTool === 'erase') {
       // Hit-test in pixel space against the actual drawn geometry (segments,
       // circle edges, rect bounds) — not just the stored control points.
-      const HIT_PX = 14;
-      const ENTITY_HIT_PX = 22;
+      const lineRadius = eraserRadius(view.scale, 'line');
       const cursor = pos;
       const state = useEditorStore.getState();
       const lv = state.layerVisibility;
@@ -753,20 +751,20 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
         if (ann.type === 'zone_circle' && ann.points.length >= 1) {
           const c = toPixel(ann.points[0]);
           const r = ((ann.radius ?? 10) / 100) * Math.min(pitchW, pitchH);
-          consider(Math.max(0, Math.hypot(cursor.x - c.x, cursor.y - c.y) - r), HIT_PX, () => deleteAnnotation(ann.id));
+          consider(Math.max(0, Math.hypot(cursor.x - c.x, cursor.y - c.y) - r), lineRadius, () => deleteAnnotation(ann.id));
         } else if (ann.type === 'zone_rect' && ann.points.length >= 2) {
           const p1 = toPixel(ann.points[0]);
           const p2 = toPixel(ann.points[1]);
           const dx = Math.max(Math.min(p1.x, p2.x) - cursor.x, 0, cursor.x - Math.max(p1.x, p2.x));
           const dy = Math.max(Math.min(p1.y, p2.y) - cursor.y, 0, cursor.y - Math.max(p1.y, p2.y));
-          consider(Math.hypot(dx, dy), HIT_PX, () => deleteAnnotation(ann.id));
+          consider(Math.hypot(dx, dy), lineRadius, () => deleteAnnotation(ann.id));
         } else if (ann.type === 'label' && ann.points.length >= 1) {
           const p = toPixel(ann.points[0]);
-          consider(Math.hypot(cursor.x - p.x, cursor.y - p.y), ENTITY_HIT_PX, () => deleteAnnotation(ann.id));
+          consider(Math.hypot(cursor.x - p.x, cursor.y - p.y), eraserRadius(view.scale, 'label'), () => deleteAnnotation(ann.id));
         } else if (ann.points.length >= 2) {
           const px = annotationPath(ann.type, ann.points).map(toPixel);
           for (let i = 1; i < px.length; i++) {
-            consider(distToSegment(cursor, px[i - 1], px[i]), HIT_PX, () => deleteAnnotation(ann.id));
+            consider(distToSegment(cursor, px[i - 1], px[i]), lineRadius, () => deleteAnnotation(ann.id));
           }
         }
       }
@@ -774,7 +772,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
         const layerKey = ent.type === 'opponent' ? 'opponents' as const : ent.type === 'ball' ? 'ball' as const : 'team' as const;
         if (!lv[layerKey] || ll[layerKey]) continue;
         const p = toPixel(entityPositionAtStep(ent, currentStepId, state.entityStepPositions));
-        consider(Math.hypot(cursor.x - p.x, cursor.y - p.y), ENTITY_HIT_PX, () => deleteEntity(ent.id));
+        consider(Math.hypot(cursor.x - p.x, cursor.y - p.y), eraserRadius(view.scale, ent.type, symbolScale), () => deleteEntity(ent.id));
       }
       (best as { d: number; del: () => void } | null)?.del();
       return;
@@ -850,7 +848,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     setSelectedAnnotationId, setSelectedEntityId, isDrawingTool, isEntityTool, onLabelPrompt,
     deleteAnnotation, deleteEntity, readOnly, geometry, contentPointer, toPixel, pitchW, pitchH, isCurved,
     finishDrawing, toDrawingPoint, canPreview, startPreference, pulseSnap, resolveFixedPoint,
-    refreshDrawingPreview, reportSnapTarget]);
+    refreshDrawingPreview, reportSnapTarget, view.scale, symbolScale]);
 
   const handleDblClick = useCallback(() => {
     if (readOnly) return;
@@ -865,9 +863,11 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
       if (readOnly || useEditorStore.getState().presentationMode) return;
       const state = useEditorStore.getState();
       const stepId = state.steps[state.animation.activeStepIndex]?.id;
+      const annotation = state.selectedAnnotationId
+        ? state.annotations.find(ann => ann.id === state.selectedAnnotationId && (!stepId || ann.stepId === stepId))
+        : undefined;
 
       if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'd') {
-        const annotation = state.annotations.find(ann => ann.id === state.selectedAnnotationId);
         const entity = state.entities.find(ent => ent.id === state.selectedEntityId);
         if (!annotation && !entity) return;
         e.preventDefault();
@@ -909,7 +909,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (state.selectedAnnotationId) deleteAnnotation(state.selectedAnnotationId);
+        if (annotation) deleteAnnotation(annotation.id);
         if (state.selectedEntityId) deleteEntity(state.selectedEntityId);
         return;
       }
@@ -941,10 +941,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           if (state.animation.progress) state.setAnimationProgress(0);
           state.updateSnappedAnnotations(ent.id, position, stepId);
           state.updateEntity(ent.id, { position });
-        } else if (state.selectedAnnotationId) {
+        } else if (annotation) {
           e.preventDefault();
           state.snapshotBoard();
-          moveAnnotation(state.selectedAnnotationId, dx, dy);
+          moveAnnotation(annotation.id, dx, dy);
         } else if (activeRoleId && stepId && state.layerVisibility.team && !state.layerLocked.team) {
           const role = roles.find(candidate => candidate.id === activeRoleId);
           if (!role) return;
@@ -1038,7 +1038,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     e.evt.preventDefault();
     if (readOnly) return;
     const state = useEditorStore.getState();
-    if (state.selectedAnnotationId) {
+    if (state.selectedAnnotationId && state.annotations.some(ann =>
+      ann.id === state.selectedAnnotationId && (!activeStepId || ann.stepId === activeStepId))) {
       setContextMenu({
         x: e.evt.clientX,
         y: e.evt.clientY,
@@ -1055,7 +1056,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
         targetId: state.selectedEntityId,
       });
     }
-  }, [setContextMenu, readOnly]);
+  }, [setContextMenu, readOnly, activeStepId]);
 
   const gridColor = lightPitch ? '#0f172a' : '#ffffff';
   const PreviewShape = showArrowhead ? Arrow : Line;
@@ -1139,7 +1140,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
 
       {/* While erasing, shapes must not swallow clicks — the stage handler
           does the hit-testing and deletion. */}
-      <Layer listening={activeTool === 'select'}>
+      <Layer listening={activeTool === 'select' && !isPlaying}>
         <AnnotationLayer
           annotations={filteredAnnotations}
           showHandles={false}

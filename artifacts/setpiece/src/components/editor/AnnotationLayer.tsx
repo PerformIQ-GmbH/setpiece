@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { Group, Line, Circle, Rect, Text, Arrow } from 'react-konva';
 import type Konva from 'konva';
 import type { Annotation, Point } from './types';
-import type { DrawingMarker, DrawingPreference } from './editorInteraction';
+import { hasPathLength, type DrawingMarker, type DrawingPreference } from './editorInteraction';
 import { annotationPath, expandCurve } from './pathUtils';
 import { useEditorStore } from './editorStore';
 
@@ -157,18 +157,18 @@ function DragHandle({
       onDragEnd={(e: Konva.KonvaEventObject<Event>) => {
         if (arrow) {
           if (!activeCancel.current) return;
-          if (e.evt?.type.endsWith('cancel')) {
+          const result = dragPoint.current;
+          const position = result?.marker?.position ?? result?.position;
+          if (e.evt?.type.endsWith('cancel') || !result || !position ||
+              !hasPathLength(arrow.points.map((p, i) => i === index ? position : p))) {
             activeCancel.current();
             return;
           }
-          const result = dragPoint.current;
           activeCancel.current = null;
           dragPoint.current = null;
           arrowShapes.current = [];
           if (snapFeedback) snapFeedback.cancelArrowDrag.current = null;
           snapFeedback?.showSnap(undefined, false);
-          if (!result) return;
-          const position = result.marker?.position ?? result.position;
           if (position.x === point.x && position.y === point.y && result.marker?.id === boundMarkerId) return;
           snapshotForDrag();
           onUpdatePoint(annId, index, result.position, result.marker);
