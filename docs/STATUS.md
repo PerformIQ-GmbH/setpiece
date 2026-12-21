@@ -1,5 +1,12 @@
 # Status · SETPIECE
 
+## Spielerquiz mit Auswahlfrage · 21.12.2026
+
+- **Umgesetzt** auf `feature/quiz-auswahlfragen`. Alle Quiztexte sind auf Deutsch. Bei Abläufen mit mehreren Phasen wählt der Spieler, in welcher Phase sein erster Laufweg beginnt. Lässt die Zeichnung das offen, fragt das Quiz nach der eigenen Rolle. Beides stammt aus den Eingaben des Trainers. Hat ein Standard nur einen Rollennamen und keinen eindeutigen Laufweg, entfällt die Auswahlfrage.
+- **Auswertung** auf dem Server. Der Spielerlink erhält Fragen und Auswahl ohne Lösung. Bestanden ist das Quiz, wenn alle Antworten stimmen. Das galt mit bis zu drei Fragen schon bisher. Mit vier Fragen hätte die alte 70-Prozent-Regel eine falsche Antwort oder ein «Nein» als bestanden gemeldet.
+- **Bestehende Abgaben** behalten Status und Inhaltsversion. Keine Änderung am Datenbankschema.
+- **Prüfung** mit fiktiven Daten: Typprüfung, Regressionen und Produktionsbuild lokal. Quizablauf im gebauten Frontend bei 390 px mit falscher und richtiger Antwort, API lokal nachgebildet. Merge, Deployment und Abnahme mit echter Datenbank stehen aus.
+
 ## Mitmach-Demo und neue Beispielvariante · 21.12.2026
 
 - **Umgesetzt** im Branch `feature/demo-variante`: Startseite und Demo zeigen zuerst «Kurze Ecke · Flanke von der Kante». Auf der Startseite läuft sie als animierte Tafel. In der Demo verschieben Besucher Spieler, spielen die Phasen ab, lösen als Spieler das Quiz und sehen ihre Antwort in der Traineransicht. Alles bleibt im Arbeitsspeicher des Browsers, «Zurücksetzen» stellt das Beispiel wieder her. Keine Änderungen an API oder Datenbankschema.

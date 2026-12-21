@@ -13,6 +13,7 @@ import {
 import { requireShareToken, isSetPieceInShareScope } from "../lib/authorization";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskScopeAnswer, type ContentRole } from "../lib/variantContent";
+import { generateQuizQuestions, publicQuestion, scoreAnswers } from "../lib/quiz";
 
 const router: IRouter = Router();
 
@@ -34,105 +35,16 @@ const quizQuerySchema = z.object({
   playerId: z.string().min(1).optional(),
 });
 
-async function findPlayerRole(
-  roles: ContentRole[],
-  playerId: string,
-  requestedRoleId?: string,
-) {
-  const candidates = requestedRoleId ? roles.filter((role) => role.id === requestedRoleId) : roles;
-  if (candidates.length === 0) return null;
-  const [assignment] = await db.select().from(roleAssignmentsTable).where(and(
+async function findPlayerRole(roles: ContentRole[], playerId: string, requestedRoleId?: string) {
+  if (roles.length === 0) return null;
+  const assignments = await db.select().from(roleAssignmentsTable).where(and(
     eq(roleAssignmentsTable.playerId, playerId),
-    inArray(roleAssignmentsTable.roleId, candidates.map((role) => role.id)),
+    inArray(roleAssignmentsTable.roleId, roles.map((role) => role.id)),
   ));
-  return assignment ? candidates.find((role) => role.id === assignment.roleId) ?? null : null;
-}
-
-interface QuizQuestion {
-  id: string;
-  type: "tap_zone" | "yes_no";
-  prompt: string;
-  correctAnswer: unknown;
-}
-
-function generateQuizQuestions(
-  role: { name: string; startPosition: { x: number; y: number } | null; coachingPoint: string | null; movementPath: Array<{ x: number; y: number }> | null },
-  setPieceTitle: string,
-): QuizQuestion[] {
-  const questions: QuizQuestion[] = [];
-
-  if (role.startPosition) {
-    questions.push({
-      id: "q1_start_zone",
-      type: "tap_zone",
-      prompt: `Tap your start position for "${setPieceTitle}"`,
-      correctAnswer: role.startPosition,
-    });
-  }
-
-  questions.push({
-    id: "q3_understand",
-    type: "yes_no",
-    prompt: `Do you understand your role as ${role.name}?`,
-    correctAnswer: true,
-  });
-
-  if (role.coachingPoint) {
-    questions.push({
-      id: "q4_coaching",
-      type: "yes_no",
-      prompt: `Key coaching point: "${role.coachingPoint}" — Got it?`,
-      correctAnswer: true,
-    });
-  }
-
-  return questions;
-}
-
-function scoreAnswers(
-  submitted: Array<{ questionId: string; answer: unknown }>,
-  canonical: QuizQuestion[],
-): { score: number; correct: number; total: number; passed: boolean; gradedAnswers: Array<{ questionId: string; answer: unknown; correct: boolean }> } {
-  const total = canonical.length;
-  let correct = 0;
-  const gradedAnswers = [];
-
-  for (const q of canonical) {
-    const submittedAnswer = submitted.find((a) => a.questionId === q.id);
-    let isCorrect = false;
-
-    if (submittedAnswer) {
-      if (q.type === "yes_no") {
-        const ans = submittedAnswer.answer;
-        const normalised = ans === true || ans === "yes" || ans === "true";
-        isCorrect = normalised === q.correctAnswer;
-      } else if (q.type === "tap_zone") {
-        const target = q.correctAnswer as { x: number; y: number };
-        const answer = submittedAnswer.answer as { x: number; y: number };
-        if (answer && typeof answer.x === "number" && typeof answer.y === "number") {
-          const dist = Math.sqrt(Math.pow(target.x - answer.x, 2) + Math.pow(target.y - answer.y, 2));
-          isCorrect = dist <= 15;
-        }
-      }
-    }
-
-    if (isCorrect) correct++;
-    gradedAnswers.push({
-      questionId: q.id,
-      answer: submittedAnswer?.answer ?? null,
-      correct: isCorrect,
-    });
-  }
-
-  const percentage = total > 0 ? Math.round((correct / total) * 100) : 0;
-
-  return {
-    score: percentage,
-    correct,
-    total,
-    passed: correct >= Math.ceil(total * 0.7),
-    gradedAnswers,
-  };
+  const assigned = new Set(assignments.map((assignment) => assignment.roleId));
+  const role = roles.find((candidate) => candidate.id === (requestedRoleId || assignments[0]?.roleId));
+  if (!role || !assigned.has(role.id)) return null;
+  return { role, otherRoleNames: roles.filter((candidate) => !assigned.has(candidate.id)).map((candidate) => candidate.name) };
 }
 
 router.get("/p/:shareToken/quiz", async (req, res): Promise<void> => {
@@ -173,7 +85,7 @@ router.get("/p/:shareToken/quiz", async (req, res): Promise<void> => {
 
   const content = playerContent(setPiece, roles);
   if (!content) { res.status(409).json({ error: "Set piece has no published content" }); return; }
-  let playerRole: ContentRole | null = null;
+  let assignment: Awaited<ReturnType<typeof findPlayerRole>> = null;
   if (resolvePlayerId) {
     const [player] = await db.select({ id: playersTable.id }).from(playersTable).where(and(
       eq(playersTable.id, resolvePlayerId), eq(playersTable.teamId, link.teamId),
@@ -182,16 +94,17 @@ router.get("/p/:shareToken/quiz", async (req, res): Promise<void> => {
       res.status(403).json({ error: "Player does not belong to this team" });
       return;
     }
-    playerRole = await findPlayerRole(content.roles, resolvePlayerId, roleId);
+    assignment = await findPlayerRole(content.roles, resolvePlayerId, roleId);
   }
+  const playerRole = assignment?.role;
 
   let task;
   try { task = playerRole ? variantTask(content.piece, playerRole, variantId) : null; }
   catch { res.status(400).json({ error: "Unknown variant" }); return; }
   if (variantId && !task) { res.status(400).json({ error: "No assigned role for variant" }); return; }
-  const questions = task ? generateQuizQuestions(task.role, content.piece.title) : [];
-
-  const safeQuestions = questions.map(({ correctAnswer, ...q }) => q);
+  const questions = task && assignment
+    ? generateQuizQuestions({ role: task.role, title: content.piece.title, boardData: task.boardData, otherRoleNames: assignment.otherRoleNames })
+    : [];
 
   res.json({
     setPieceId,
@@ -199,7 +112,7 @@ router.get("/p/:shareToken/quiz", async (req, res): Promise<void> => {
     variantId: task?.variantId,
     contentVersion: task?.contentVersion,
     publishedVersion: content.publication?.version,
-    questions: safeQuestions,
+    questions: questions.map(publicQuestion),
   });
 });
 
@@ -251,12 +164,13 @@ router.post("/p/:shareToken/quiz", async (req, res): Promise<void> => {
 
   const content = playerContent(setPiece, roles);
   if (!content) { res.status(409).json({ error: "Set piece has no published content" }); return; }
-  const playerRole = await findPlayerRole(content.roles, playerId, roleId);
+  const assignment = await findPlayerRole(content.roles, playerId, roleId);
 
-  if (!playerRole) {
+  if (!assignment) {
     res.status(400).json({ error: "No role assignment found for this player on this set piece" });
     return;
   }
+  const playerRole = assignment.role;
 
   let task;
   try { task = variantTask(content.piece, playerRole, variantId); }
@@ -264,7 +178,7 @@ router.post("/p/:shareToken/quiz", async (req, res): Promise<void> => {
   if (task.contentVersion && (!variantId || !roleId || contentVersion !== task.contentVersion)) {
     res.status(409).json({ error: "Task changed; reload the published variant" }); return;
   }
-  const canonicalQuestions = generateQuizQuestions(task.role, content.piece.title);
+  const canonicalQuestions = generateQuizQuestions({ role: task.role, title: content.piece.title, boardData: task.boardData, otherRoleNames: assignment.otherRoleNames });
 
   const { score, correct, total, passed, gradedAnswers } = scoreAnswers(answers, canonicalQuestions);
 

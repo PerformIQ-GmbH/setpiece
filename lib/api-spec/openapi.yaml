@@ -2974,11 +2974,20 @@ components:
                 type: string
               type:
                 type: string
-                enum: [tap_zone, yes_no]
+                enum: [tap_zone, yes_no, choice]
               prompt:
                 type: string
-              correctAnswer:
-                {}
+              options:
+                description: Selectable answers, only for type choice. The answer is the option id.
+                type: array
+                items:
+                  type: object
+                  required: [id, label]
+                  properties:
+                    id:
+                      type: string
+                    label:
+                      type: string
     SubmitQuizBody:
       type: object
       required: [playerId, setPieceId, answers]

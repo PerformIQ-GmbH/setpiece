@@ -237,7 +237,7 @@ export default function PlayerQuiz() {
               className="flex-1 flex flex-col"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-6 self-start">
-                {currentQ.type === 'tap_zone' ? 'Position antippen' : 'Ja oder Nein'}
+                {{ tap_zone: 'Position antippen', yes_no: 'Ja oder Nein', choice: 'Eine Antwort wählen' }[currentQ.type]}
               </div>
 
               <h2 className="text-xl font-display font-bold mb-8 leading-snug">{currentQ.prompt}</h2>
@@ -257,6 +257,26 @@ export default function PlayerQuiz() {
                       }`}
                     >
                       {val === 'yes' ? 'Ja' : 'Nein'}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {currentQ.type === 'choice' && (
+                <div className="space-y-3">
+                  {currentQ.options?.map(option => (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={currentAnswer === option.id}
+                      onClick={() => handleAnswer(option.id)}
+                      className={`w-full min-h-14 px-4 py-3 rounded-2xl border-2 text-left text-base font-semibold break-words transition-all active:scale-[0.98] ${
+                        currentAnswer === option.id
+                          ? 'bg-primary/15 border-primary text-white'
+                          : 'bg-white/[0.03] border-white/[0.08] hover:border-white/20 text-white/80'
+                      }`}
+                    >
+                      {option.label}
                     </button>
                   ))}
                 </div>

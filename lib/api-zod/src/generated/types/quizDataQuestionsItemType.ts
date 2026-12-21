@@ -12,4 +12,5 @@ export type QuizDataQuestionsItemType =
 export const QuizDataQuestionsItemType = {
   tap_zone: "tap_zone",
   yes_no: "yes_no",
+  choice: "choice",
 } as const;
