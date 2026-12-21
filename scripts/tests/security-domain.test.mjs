@@ -5,6 +5,7 @@ import path from "node:path";
 import vm from "node:vm";
 import crypto from "node:crypto";
 import * as variantContent from "../../artifacts/api-server/src/lib/variantContent.ts";
+import * as quizLib from "../../artifacts/api-server/src/lib/quiz.ts";
 import * as videoClip from "../../artifacts/api-server/src/lib/videoClip.ts";
 import * as platformAdmin from "../../artifacts/api-server/src/lib/platformAdmin.ts";
 import { createRequire } from "node:module";
@@ -446,7 +447,7 @@ function quizFixture(initial, link = { teamId: "team", playerScope: ["player"] }
   const db = database(initial); const h = harness();
   load("artifacts/api-server/src/routes/quiz.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
-    "../lib/variantContent": variantContent, "../lib/videoClip": videoClip,
+    "../lib/variantContent": variantContent, "../lib/quiz": quizLib, "../lib/videoClip": videoClip,
     "../lib/authorization": { async requireShareToken(_req, res) { if (!link) res.status(403).json({ error: "revoked" }); return link; }, async isSetPieceInShareScope() { return true; } },
   });
   return { db, ...h };
@@ -467,11 +468,30 @@ test("quiz submission rejects someone else's role before persisting an attempt o
 test("valid quiz derives and stores the player's actual role, including submissions without roleId", async () => {
   const f = quizFixture(quizData());
   const res = await invoke(f.routes, "POST /p/:shareToken/quiz", request({ playerId: "player", setPieceId: "piece", answers: [
-    { questionId: "q1_start_zone", answer: { x: 10, y: 20 } }, { questionId: "q3_understand", answer: true },
+    { questionId: "q1_start_zone", answer: { x: 10, y: 20 } }, { questionId: "q2_role", answer: "Near post" }, { questionId: "q3_understand", answer: true },
   ] }));
   assert.equal(res.body.passed, true);
   assert.equal(f.db.data.quizAttemptsTable[0].roleId, "own-role");
   assert.equal(f.db.data.playerReadinessTable[0].roleId, "own-role");
+});
+
+test("choice question: the response hides the answer, the server grades it, and a second own role is no wrong option", async () => {
+  const f = quizFixture(publishedQuizData());
+  const quiz = (await invoke(f.routes, "GET /p/:shareToken/quiz", quizQuery("A"))).body;
+  const question = quiz.questions.find(q => q.type === "choice");
+  assert.deepEqual(Array.from(question.options, option => option.label), ["Near post", "Other"]);
+  assert.doesNotMatch(JSON.stringify(quiz), /correct/i);
+  const wrong = answerTask(quiz);
+  wrong.answers[1].answer = "Other";
+  const res = await invoke(f.routes, "POST /p/:shareToken/quiz", request(wrong));
+  assert.deepEqual([res.body.passed, res.body.correct, res.body.total], [false, 2, 3]);
+  assert.doesNotMatch(JSON.stringify(res.body), /Near post/);
+  const stored = f.db.data.quizAttemptsTable[0];
+  assert.equal(stored.passed, false);
+  assert.deepEqual({ ...stored.answers[1] }, { questionId: "q2_role", answer: "Other", correct: false });
+  assert.equal(stored.answers.at(-1).answer.status, "needs_review");
+  f.db.data.roleAssignmentsTable.push({ roleId: "other-role", playerId: "player" });
+  assert.ok((await invoke(f.routes, "GET /p/:shareToken/quiz", quizQuery("A"))).body.questions.every(q => q.type !== "choice"));
 });
 
 test("quiz questions enforce player scope; foreign-team pieces and revoked links cannot be used", async () => {
@@ -549,7 +569,7 @@ function publishedQuizData() {
   return data;
 }
 const quizQuery = (variantId = "A") => request({}, { query: { setPieceId: "piece", playerId: "player", roleId: "own-role", variantId } });
-const answerTask = task => ({ playerId: "player", setPieceId: "piece", roleId: "own-role", variantId: task.variantId, contentVersion: task.contentVersion, answers: [{ questionId: "q1_start_zone", answer: task.variantId === "A" ? { x: 10, y: 20 } : { x: 80, y: 90 } }, { questionId: "q3_understand", answer: true }] });
+const answerTask = task => ({ playerId: "player", setPieceId: "piece", roleId: "own-role", variantId: task.variantId, contentVersion: task.contentVersion, answers: [{ questionId: "q1_start_zone", answer: task.variantId === "A" ? { x: 10, y: 20 } : { x: 80, y: 90 } }, { questionId: "q2_role", answer: "Near post" }, { questionId: "q3_understand", answer: true }] });
 
 test("published quiz grades the selected variant, rejects wrong/stale scopes, and never writes unscoped completion", async () => {
   const f = quizFixture(publishedQuizData());
@@ -766,7 +786,7 @@ for (const legacyStatus of ["ready", "active_matchday"]) test(`first V2 autosave
   assert.equal(player.body.setPieces[0].tasks, undefined);
   assert.equal(player.body.setPieces[0].readiness.status, "passed");
   const quiz = quizFixture(f.db.data);
-  const response = await invoke(quiz.routes, "POST /p/:shareToken/quiz", request({ playerId: "player", setPieceId: "piece", roleId: "own-role", answers: [{ questionId: "q1_start_zone", answer: { x: 10, y: 20 } }, { questionId: "q3_understand", answer: true }] }));
+  const response = await invoke(quiz.routes, "POST /p/:shareToken/quiz", request({ playerId: "player", setPieceId: "piece", roleId: "own-role", answers: [{ questionId: "q1_start_zone", answer: { x: 10, y: 20 } }, { questionId: "q2_role", answer: "Near post" }, { questionId: "q3_understand", answer: true }] }));
   assert.equal(response.body.passed, true);
   const ready = readinessFixture(f.db.data);
   assert.equal((await invoke(ready.routes, "GET /teams/:teamId/readiness", request())).body.summary.passed, 1);

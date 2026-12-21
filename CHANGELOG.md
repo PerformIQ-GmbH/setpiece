@@ -1,5 +1,10 @@
 # Änderungen
 
+## Spielerquiz · unveröffentlicht
+
+- Das Quiz ist durchgehend auf Deutsch und enthält eine Auswahlfrage zum eigenen Laufweg oder zur eigenen Rolle, abgeleitet aus den Eingaben des Trainers.
+- Eine falsche Antwort oder ein «Nein» erscheint beim Trainer immer als «noch nicht bestanden». Frühere Ergebnisse bleiben erhalten.
+
 ## Einwurf und Zeichenwerkzeuge · 14.12.2026
 
 - Einwürfe öffnen an der Seitenlinie. «Ganzes Feld» wechselt zur Übersicht. Varianten zeigen die tatsächliche Aufstellung als Miniatur.

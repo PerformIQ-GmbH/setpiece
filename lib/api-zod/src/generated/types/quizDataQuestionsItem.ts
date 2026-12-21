@@ -5,11 +5,13 @@
  * SETPIECE by PerformIQ API
  * OpenAPI spec version: 0.1.0
  */
+import type { QuizDataQuestionsItemOptionsItem } from "./quizDataQuestionsItemOptionsItem";
 import type { QuizDataQuestionsItemType } from "./quizDataQuestionsItemType";
 
 export type QuizDataQuestionsItem = {
   id: string;
   type: QuizDataQuestionsItemType;
   prompt: string;
-  correctAnswer?: unknown;
+  /** Selectable answers, only for type choice. The answer is the option id. */
+  options?: QuizDataQuestionsItemOptionsItem[];
 };

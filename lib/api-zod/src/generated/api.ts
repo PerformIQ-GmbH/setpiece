@@ -1986,9 +1986,19 @@ export const GetQuizQuestionsResponse = zod.object({
   questions: zod.array(
     zod.object({
       id: zod.string(),
-      type: zod.enum(["tap_zone", "yes_no"]),
+      type: zod.enum(["tap_zone", "yes_no", "choice"]),
       prompt: zod.string(),
-      correctAnswer: zod.unknown().optional(),
+      options: zod
+        .array(
+          zod.object({
+            id: zod.string(),
+            label: zod.string(),
+          }),
+        )
+        .optional()
+        .describe(
+          "Selectable answers, only for type choice. The answer is the option id.",
+        ),
     }),
   ),
 });

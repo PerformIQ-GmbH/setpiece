@@ -974,13 +974,20 @@ export type QuizDataQuestionsItemType =
 export const QuizDataQuestionsItemType = {
   tap_zone: "tap_zone",
   yes_no: "yes_no",
+  choice: "choice",
 } as const;
+
+export type QuizDataQuestionsItemOptionsItem = {
+  id: string;
+  label: string;
+};
 
 export type QuizDataQuestionsItem = {
   id: string;
   type: QuizDataQuestionsItemType;
   prompt: string;
-  correctAnswer?: unknown;
+  /** Selectable answers, only for type choice. The answer is the option id. */
+  options?: QuizDataQuestionsItemOptionsItem[];
 };
 
 export interface QuizData {
