@@ -85,7 +85,8 @@ export function PlayerBoardViewer({
     if (!el) return;
     const observer = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect;
-      setDims({ width, height });
+      // Konva cannot draw on an empty canvas; a briefly hidden container would crash the page.
+      if (width > 0 && height > 0) setDims({ width, height });
     });
     observer.observe(el);
     return () => observer.disconnect();
@@ -291,10 +292,10 @@ export function PlayerBoardViewer({
   // ─── Pinch-zoom & pan via Konva Stage scale/position ────────────
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  // Start view: the focus area fills the width, with room left of the zoom buttons (36 px column) and above the goal line.
+  // Start view: the focus area fills the width, with room left of the zoom buttons (44 px column) and above the goal line.
   const homeView = useMemo(() => {
     if (!focus || width < 50) return { zoom: 1, pan: { x: 0, y: 0 } };
-    const left = 10, right = 56, top = 30;
+    const left = 10, right = 74, top = 30;
     const a = toPixel({ x: focus.x0, y: focus.y0 });
     const b = toPixel({ x: focus.x1, y: focus.y0 });
     const z = Math.min(3, (width - left - right) / Math.max(b.x - a.x, 1));

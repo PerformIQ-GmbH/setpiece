@@ -14,6 +14,7 @@ import '../src/index.css';
 
 const piece = structuredClone(demoSetPiece) as any;
 piece.status = 'draft';
+piece.boardData.entityStepPositions = {};
 piece.boardData.entities = [
   { id: 'audit-defender', type: 'opponent', position: { x: 53, y: 33 }, shirtNumber: 4 },
   { id: 'audit-gk', type: 'goalkeeper', position: { x: 50, y: 5 }, shirtNumber: 1 },
@@ -29,7 +30,7 @@ window.fetch = async (input, init) => {
   const reply = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
   if (url.pathname.endsWith('/players')) return reply(demoPlayers);
   if (url.pathname === '/api/teams/demo-team') return reply(demoTeam);
-  const base = '/api/teams/demo-team/set-pieces/demo-corner';
+  const base = `/api/teams/demo-team/set-pieces/${demoSetPiece.id}`;
   if (url.pathname === base + '/role-suggestions') return reply({ roles: [] });
   if (url.pathname === base + '/status' && method === 'PATCH') {
     piece.status = body.status;
@@ -68,7 +69,7 @@ function AuditState() {
     }, null, 1)}</pre>
   </details>;
 }
-const path = '/teams/demo-team/set-pieces/demo-corner/editor';
+const path = `/teams/demo-team/set-pieces/${demoSetPiece.id}/editor`;
 const hook = (): [string, (to: string) => void] => [path, () => {}];
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false,refetchOnWindowFocus:false}}})}>

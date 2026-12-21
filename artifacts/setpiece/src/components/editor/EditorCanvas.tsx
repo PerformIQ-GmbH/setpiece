@@ -85,6 +85,8 @@ interface EditorCanvasProps {
   onSnapTargetChange?: (target: EditorSnapTarget | null) => void;
   onRoleClick: (roleId: string) => void;
   onRoleDragEnd: (roleId: string, pos: { x: number; y: number }) => void;
+  /** Replaces the default update of the active phase when an entity is dragged or any marker is moved by keyboard. */
+  onMarkerMove?: (markerId: string, pos: Point) => void;
   onPitchClick: (pos: { x: number; y: number }) => void;
   onLabelPrompt: (pos: Point) => void;
 }
@@ -99,7 +101,7 @@ export interface EditorCanvasHandle {
 
 export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(function EditorCanvas({
   width, height, roles, assignments, players,
-  activeRoleId, category = '', readOnly = false, fitViewport = false, compact = false, onRoleClick, onRoleDragEnd, onPitchClick, onLabelPrompt,
+  activeRoleId, category = '', readOnly = false, fitViewport = false, compact = false, onRoleClick, onRoleDragEnd, onMarkerMove, onPitchClick, onLabelPrompt,
   hapticsEnabled = true, onSnapTargetChange,
 }, ref) {
   const PAD = editorPitchPadding(width);
@@ -940,7 +942,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           state.snapshotBoard();
           if (state.animation.progress) state.setAnimationProgress(0);
           state.updateSnappedAnnotations(ent.id, position, stepId);
-          state.updateEntity(ent.id, { position });
+          if (onMarkerMove) onMarkerMove(ent.id, position);
+          else state.updateEntity(ent.id, { position });
         } else if (annotation) {
           e.preventDefault();
           state.snapshotBoard();
@@ -955,7 +958,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
           state.snapshotBoard();
           if (state.animation.progress) state.setAnimationProgress(0);
           state.updateSnappedAnnotations(role.id, position, stepId);
-          state.setStepRolePosition(stepId, role.id, position);
+          if (onMarkerMove) onMarkerMove(role.id, position);
+          else state.setStepRolePosition(stepId, role.id, position);
         }
         return;
       }
@@ -971,7 +975,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     return () => window.removeEventListener('keydown', handler);
   }, [readOnly, activeRoleId, roles, onRoleClick, isDrawingTool, drawingPoints.length, finishDrawing, clearDrawingPoints, cancelDrawingGesture,
     setSelectedAnnotationId, setSelectedEntityId, deleteAnnotation, deleteEntity,
-    setAnimationPlaying, moveAnnotation]);
+    setAnimationPlaying, moveAnnotation, onMarkerMove]);
 
   const stepAnnotations = activeStepId
     ? annotations.filter(a => a.stepId === activeStepId)
@@ -1205,7 +1209,8 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
               setDragGuides(null);
               const newPct = toPct(pos);
               updateSnappedAnnotations(ent.id, newPct, activeStepId);
-              updateEntity(ent.id, { position: newPct });
+              if (onMarkerMove) onMarkerMove(ent.id, newPct);
+              else updateEntity(ent.id, { position: newPct });
             },
           } : {};
 

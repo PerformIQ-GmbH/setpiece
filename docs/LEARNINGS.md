@@ -1,5 +1,8 @@
 # Learnings
 
+- **21.12.2026 · Phasenpositionen:** `loadBoardData` füllt jede Phase mit eigenen Positionen. Wird ein Marker nur in einer Phase verschoben, springt er beim Abspielen zurück. Die Demo nutzt deshalb `moveMarker` aus `lib/setPiecePlayback.ts`: Es verschiebt den Marker für alle Phasen, in denen er stehen bleibt, samt Laufwegen und Pässen.
+- **21.12.2026 · Konva ohne Fläche:** Eine Stage mit Breite oder Höhe 0 wirft beim Zeichnen einen Fehler und reisst die Seite mit. Nullwerte aus dem `ResizeObserver` ignorieren.
+
 - **19.12.2026 · Editor:** Eine Phase besitzt ihre Zeichnungen. Beim Wechsel auch Auswahl, unfertige Zeichnung und Kontextmenü verwerfen. Der Zoom darf die Bildschirmdistanz zum Radierziel nicht vergrössern. Eine Bewegung vom Ball zurück auf denselben Punkt darf keinen geraden Pass speichern. Die Wiedergabe überspringt solche Altbestände.
 
 Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STATUS, Geschäftsentscheide in DECISIONS.
