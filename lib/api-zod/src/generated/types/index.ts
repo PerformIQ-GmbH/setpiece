@@ -94,6 +94,7 @@ export * from "./pricingDataTiersItem";
 export * from "./pricingDataTiersItemLimits";
 export * from "./quizData";
 export * from "./quizDataQuestionsItem";
+export * from "./quizDataQuestionsItemOptionsItem";
 export * from "./quizDataQuestionsItemType";
 export * from "./quizResult";
 export * from "./readinessDashboard";

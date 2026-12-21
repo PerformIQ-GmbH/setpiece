@@ -6,12 +6,20 @@
 - **Prüfung** mit fiktiven Daten: API- und Logikregressionen in `scripts/tests`, Browserabläufe in `artifacts/setpiece/tests/matchday-flows.test.mjs` mit lokal beantworteten API-Aufrufen (Edge, 390 und 1280 Pixel). Kein Test gegen eine echte Datenbank.
 - **Offen:** Merge, Deployment und Abnahme in der Produktion.
 
+## Spielerquiz mit Auswahlfrage · 21.12.2026
+
+- **Umgesetzt** auf `feature/quiz-auswahlfragen`. Alle Quiztexte sind auf Deutsch. Bei Abläufen mit mehreren Phasen wählt der Spieler, in welcher Phase sein erster Laufweg beginnt. Lässt die Zeichnung das offen, fragt das Quiz nach der eigenen Rolle. Beides stammt aus den Eingaben des Trainers. Hat ein Standard nur einen Rollennamen und keinen eindeutigen Laufweg, entfällt die Auswahlfrage.
+- **Auswertung** auf dem Server. Der Spielerlink erhält Fragen und Auswahl ohne Lösung. Bestanden ist das Quiz, wenn alle Antworten stimmen. Das galt mit bis zu drei Fragen schon bisher. Mit vier Fragen hätte die alte 70-Prozent-Regel eine falsche Antwort oder ein «Nein» als bestanden gemeldet.
+- **Bestehende Abgaben** behalten Status und Inhaltsversion. Keine Änderung am Datenbankschema.
+- **Prüfung** mit fiktiven Daten: Typprüfung, Regressionen und Produktionsbuild lokal. Quizablauf im gebauten Frontend bei 390 px mit falscher und richtiger Antwort, API lokal nachgebildet. Gemergt mit PR #42. Deployment und Abnahme mit echter Datenbank stehen aus.
+
 ## Mitmach-Demo und neue Beispielvariante · 21.12.2026
 
 - **Umgesetzt** im Branch `feature/demo-variante`: Startseite und Demo zeigen zuerst «Kurze Ecke · Flanke von der Kante». Auf der Startseite läuft sie als animierte Tafel. In der Demo verschieben Besucher Spieler, spielen die Phasen ab, lösen als Spieler das Quiz und sehen ihre Antwort in der Traineransicht. Alles bleibt im Arbeitsspeicher des Browsers, «Zurücksetzen» stellt das Beispiel wieder her. Keine Änderungen an API oder Datenbankschema.
 - **Mitbehoben:** Die Spieleransicht stürzte ab, wenn ihr Spielfeld kurz ausgeblendet war (Breite 0).
 - **Lokal geprüft:** Typprüfung, Tests, Produktionsbuild und der ganze Klickweg in Edge bei 360, 390 und 1440 Pixeln. Touch ist emuliert, echte Handys sind nicht geprüft.
-- **Offen:** Merge, Deployment und Abnahme auf der Produktionsdomain.
+- **Live seit 21.12.2026:** PR #41 gemergt (`968ac4e`), Cloud-Run-Revision `setpiece-production-demo-968ac4e` mit 100 Prozent des Traffics. Klickweg auf der Produktionsdomain in Edge bei 390 und 1440 Pixeln geprüft. Rückweg: `setpiece-production-editor-9beeef9`.
+- **Bekannt:** Während der Wiedergabe lassen sich Marker nicht verschieben. Wer mitten in einem Laufweg pausiert und zieht, sieht den Marker springen.
 
 ## Editor nach dem Bedienungstest · 19.12.2026
 
