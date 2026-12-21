@@ -73,9 +73,9 @@ export function DemoLayout({ children, teamName }: DemoLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <DemoBanner />
+      <div className="sticky top-0 z-50"><DemoBanner /></div>
       <div className="flex flex-1 flex-col md:flex-row">
-        <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-40">
+        <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md z-40">
           <div className="flex items-center gap-2">
             <Link href="/" aria-label="Zur Startseite"><BrandLogo /></Link>
             <span className="text-[9px] bg-primary/20 text-primary px-2 py-0.5 rounded-full font-bold uppercase">Demo</span>
@@ -97,7 +97,7 @@ export function DemoLayout({ children, teamName }: DemoLayoutProps) {
           </Sheet>
         </div>
 
-        <aside className="hidden md:flex flex-col w-[260px] border-r border-border bg-card/30 backdrop-blur-xl h-[calc(100vh-40px)] sticky top-[40px]">
+        <aside className="hidden md:flex flex-col w-[260px] border-r border-border bg-card/30 backdrop-blur-xl h-[calc(100vh-49px)] sticky top-[49px]">
           <Link href="/" aria-label="Zur Startseite" className="p-5"><BrandLogo /></Link>
 
           <nav className="flex-1 px-3 mt-4 overflow-y-auto">
@@ -111,7 +111,7 @@ export function DemoLayout({ children, teamName }: DemoLayoutProps) {
           </div>
         </aside>
 
-        <main className="flex-1 flex flex-col min-h-[calc(100vh-40px)] relative">
+        <main className="flex-1 flex flex-col min-h-[calc(100vh-49px)] relative">
           <div className="flex-1 overflow-y-auto p-4 md:p-8">
             {children}
           </div>

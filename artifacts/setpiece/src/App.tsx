@@ -39,6 +39,7 @@ const DemoTeamDashboard = lazy(() => import("./pages/DemoTeamDashboard"));
 const DemoPlayers = lazy(() => import("./pages/DemoPlayers"));
 const DemoSetPieces = lazy(() => import("./pages/DemoSetPieces"));
 const DemoSetPieceViewer = lazy(() => import("./pages/DemoSetPieceViewer"));
+const DemoPlayerView = lazy(() => import("./pages/DemoPlayerView"));
 const DemoMatchdays = lazy(() => import("./pages/DemoMatchdays"));
 const DemoMatchdayDetail = lazy(() => import("./pages/DemoMatchdayDetail"));
 const DemoReadiness = lazy(() => import("./pages/DemoReadiness"));
@@ -97,6 +98,7 @@ function AppRouter() {
       <Route path="/demo/teams/:teamId/players">{() => <DemoWrap component={DemoPlayers} />}</Route>
       <Route path="/demo/teams/:teamId/templates">{() => <DemoWrap component={DemoSetPieces} />}</Route>
       <Route path="/demo/teams/:teamId/set-pieces/:setPieceId/editor">{() => <DemoWrap component={DemoSetPieceViewer} />}</Route>
+      <Route path="/demo/teams/:teamId/set-pieces/:setPieceId/player">{() => <DemoWrap component={DemoPlayerView} />}</Route>
       <Route path="/demo/teams/:teamId/matchdays">{() => <DemoWrap component={DemoMatchdays} />}</Route>
       <Route path="/demo/teams/:teamId/matchdays/:matchdayId">{() => <DemoWrap component={DemoMatchdayDetail} />}</Route>
       <Route path="/demo/teams/:teamId/readiness">{() => <DemoWrap component={DemoReadiness} />}</Route>

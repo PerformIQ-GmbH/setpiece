@@ -7,6 +7,13 @@
 - **Bestehende Abgaben** behalten Status und Inhaltsversion. Keine Änderung am Datenbankschema.
 - **Prüfung** mit fiktiven Daten: Typprüfung, Regressionen und Produktionsbuild lokal. Quizablauf im gebauten Frontend bei 390 px mit falscher und richtiger Antwort, API lokal nachgebildet. Merge, Deployment und Abnahme mit echter Datenbank stehen aus.
 
+## Mitmach-Demo und neue Beispielvariante · 21.12.2026
+
+- **Umgesetzt** im Branch `feature/demo-variante`: Startseite und Demo zeigen zuerst «Kurze Ecke · Flanke von der Kante». Auf der Startseite läuft sie als animierte Tafel. In der Demo verschieben Besucher Spieler, spielen die Phasen ab, lösen als Spieler das Quiz und sehen ihre Antwort in der Traineransicht. Alles bleibt im Arbeitsspeicher des Browsers, «Zurücksetzen» stellt das Beispiel wieder her. Keine Änderungen an API oder Datenbankschema.
+- **Mitbehoben:** Die Spieleransicht stürzte ab, wenn ihr Spielfeld kurz ausgeblendet war (Breite 0).
+- **Lokal geprüft:** Typprüfung, Tests, Produktionsbuild und der ganze Klickweg in Edge bei 360, 390 und 1440 Pixeln. Touch ist emuliert, echte Handys sind nicht geprüft.
+- **Offen:** Merge, Deployment und Abnahme auf der Produktionsdomain.
+
 ## Editor nach dem Bedienungstest · 19.12.2026
 
 - **Umgesetzt** sind die acht Korrekturen für Phasenwechsel, Zeichnen nach der Wiedergabe, kurze Magnetgesten, Radierer bei Zoom, Laufzuordnung, gespiegelte Einwürfe, Querformat und neue Phasen. Desktop erhält dauerhaft erreichbares Rückgängig und Wiederholen sowie deutsche Beschriftungen. Keine Änderungen am Datenbankschema.

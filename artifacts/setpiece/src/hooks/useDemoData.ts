@@ -1,6 +1,8 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { demoTeam, demoPlayers, demoSetPieces, demoMatchday, demoReadiness } from '@/lib/demo-fixture';
+import { demoTeam, demoPlayers, demoSetPieces, demoMatchday, demoReadinessFor } from '@/lib/demo-fixture';
+import { useDemoStore } from '@/lib/demoStore';
 
 export function useDemoTeam() {
   return useQuery({
@@ -49,10 +51,7 @@ export function useDemoMatchday(teamId: string, matchdayId: string) {
   });
 }
 
-export function useDemoReadiness(teamId: string) {
-  return useQuery({
-    queryKey: ['demo', 'readiness', teamId],
-    queryFn: () => teamId === demoTeam.id ? demoReadiness : null,
-    enabled: !!teamId,
-  });
+export function useDemoReadiness() {
+  const status = useDemoStore(state => state.status);
+  return useMemo(() => demoReadinessFor(status), [status]);
 }
