@@ -19,6 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Archive, ArchiveRestore, Copy, Loader2, MoreHorizontal, Plus, ScanLine, Sparkles, Trash2 } from 'lucide-react';
 import { AiDraftImport } from '@/components/ai-drafts/AiDraftImport';
 import { useAiDraftStatus } from '@/lib/aiDraft';
+import { planLimitOf } from '@/lib/apiErrors';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { TemplateDetail } from '@/components/templates/TemplateDetail';
 import { TemplateFilterBar } from '@/components/templates/TemplateFilterBar';
@@ -45,12 +46,6 @@ const CATEGORIES = [
 
 type PieceView = 'active' | 'draft' | 'ready' | 'archived';
 const VIEW_LABELS: Record<PieceView, string> = { active: 'Alle aktiven', draft: 'Entwürfe', ready: 'Freigegeben', archived: 'Archiv' };
-
-/** Server meldet erreichte Plangrenzen mit 403 und {error: 'Plan limit reached', limit, current}. */
-function planLimitOf(err: unknown): { limit?: number } | null {
-  const e = err as { status?: number; data?: { error?: string; limit?: number } | null };
-  return e?.status === 403 && e.data?.error === 'Plan limit reached' ? { limit: e.data.limit } : null;
-}
 
 export default function Templates() {
   const [, params] = useRoute('/teams/:teamId/templates');

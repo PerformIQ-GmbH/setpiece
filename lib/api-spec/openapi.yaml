@@ -2271,9 +2271,11 @@ components:
         playerId:
           type: string
         backupPlayerId:
-          type: string
+          type: [string, 'null']
+          description: Omit to keep the stored backup player, send null to remove it.
         notes:
-          type: string
+          type: [string, 'null']
+          description: Omit to keep the stored notes, send null to remove them.
 
     # ─── Matchday ───
     MatchdaySquad:

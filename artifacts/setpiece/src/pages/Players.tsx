@@ -10,6 +10,7 @@ import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw,
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import { useConfirm } from '@/hooks/use-confirm';
+import { describeError } from '@/lib/apiErrors';
 import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { ROSTER_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { STANDARD_PROFILE_TAG_OPTIONS, SELF_REPORTED_TAG, tagLabel } from '@/lib/roleSuitability';
@@ -54,6 +55,7 @@ export default function Players() {
   const [search, setSearch] = useState('');
   const [filterTag, setFilterTag] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -111,10 +113,16 @@ export default function Players() {
       speed: form.speed ? parseInt(form.speed) : undefined,
       notes: form.notes || undefined,
     };
-    if (editingId) {
-      await updatePlayer.mutateAsync({ teamId, playerId: editingId, data });
-    } else {
-      await createPlayer.mutateAsync({ teamId, data });
+    setSaveError('');
+    try {
+      if (editingId) {
+        await updatePlayer.mutateAsync({ teamId, playerId: editingId, data });
+      } else {
+        await createPlayer.mutateAsync({ teamId, data });
+      }
+    } catch (err) {
+      setSaveError(describeError(err, 'Der Spieler konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.', 'Entferne einen Spieler, der nicht mehr zum Kader gehört, oder wechsle unter «Preise» auf einen grösseren Plan.'));
+      return;
     }
     setDialogOpen(false);
     refetch();
@@ -307,7 +315,7 @@ export default function Players() {
         </div>
       </Card>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+      <Dialog open={dialogOpen} onOpenChange={open => { setDialogOpen(open); setSaveError(''); }}>
         <DialogContent className="bg-card border-border sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle>{editingId ? 'Edit Player' : 'Add Player'}</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
@@ -361,6 +369,7 @@ export default function Players() {
               <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Notes</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
+            {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}
             <Button type="submit" className="w-full" disabled={createPlayer.isPending || updatePlayer.isPending}>
               {editingId ? 'Save Changes' : 'Add Player'}
             </Button>

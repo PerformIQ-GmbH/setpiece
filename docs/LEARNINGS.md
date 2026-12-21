@@ -1,5 +1,6 @@
 # Learnings
 
+- **22.12.2026 · Zuweisungen:** `PUT …/assignments` lässt fehlende Felder unverändert, `null` entfernt Ersatzspieler oder Notizen. Wer ein Feld leeren will, muss `null` senden.
 - **21.12.2026 · Phasenpositionen:** `loadBoardData` füllt jede Phase mit eigenen Positionen. Wird ein Marker nur in einer Phase verschoben, springt er beim Abspielen zurück. Die Demo nutzt deshalb `moveMarker` aus `lib/setPiecePlayback.ts`: Es verschiebt den Marker für alle Phasen, in denen er stehen bleibt, samt Laufwegen und Pässen.
 - **21.12.2026 · Konva ohne Fläche:** Eine Stage mit Breite oder Höhe 0 wirft beim Zeichnen einen Fehler und reisst die Seite mit. Nullwerte aus dem `ResizeObserver` ignorieren.
 

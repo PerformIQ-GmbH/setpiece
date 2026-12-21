@@ -1,5 +1,11 @@
 # Status · SETPIECE
 
+## Spieltag, Auswechslung und Planlimits · 22.12.2026
+
+- **Umgesetzt:** Die Spieltag-Checkliste zählt Standards mit Status `active_matchday` als bereit. Drucken verwendet den gültigen Spielerlink des Spieltags wieder. Ist kein Link möglich, entsteht das PDF ohne QR-Code und mit Meldung. Abgelaufene und widerrufene Links zählen nicht mehr zum Planlimit; die Limits selbst sind unverändert. In der Ghost-Ansicht wird jede Auswechslung einzeln gespeichert, Ersatzspieler und Notizen bleiben erhalten. Beim Anlegen von Spieltagen und Spielern erscheint das Planlimit im Formular. Keine Änderung am Datenbankschema.
+- **Prüfung** mit fiktiven Daten: API- und Logikregressionen in `scripts/tests`, Browserabläufe in `artifacts/setpiece/tests/matchday-flows.test.mjs` mit lokal beantworteten API-Aufrufen (Edge, 390 und 1280 Pixel). Kein Test gegen eine echte Datenbank.
+- **Offen:** Merge, Deployment und Abnahme in der Produktion.
+
 ## Mitmach-Demo und neue Beispielvariante · 21.12.2026
 
 - **Umgesetzt** im Branch `feature/demo-variante`: Startseite und Demo zeigen zuerst «Kurze Ecke · Flanke von der Kante». Auf der Startseite läuft sie als animierte Tafel. In der Demo verschieben Besucher Spieler, spielen die Phasen ab, lösen als Spieler das Quiz und sehen ihre Antwort in der Traineransicht. Alles bleibt im Arbeitsspeicher des Browsers, «Zurücksetzen» stellt das Beispiel wieder her. Keine Änderungen an API oder Datenbankschema.

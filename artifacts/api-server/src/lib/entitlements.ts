@@ -1,4 +1,4 @@
-import { eq, count } from "drizzle-orm";
+import { and, count, eq, gt, isNull, or } from "drizzle-orm";
 import { db, teamsTable, playersTable, setPiecesTable, matchdaysTable, shareLinksTable } from "@workspace/db";
 import type { Request, Response } from "express";
 import { teamAccess } from "./teamAccess";
@@ -45,10 +45,14 @@ async function getEntityCount(entityType: EntityType, teamId: string): Promise<n
     share_links: shareLinksTable,
   }[entityType];
 
+  const inTeam = eq((table as typeof playersTable).teamId, teamId);
+  // Widerrufene und abgelaufene Links öffnen nichts mehr und belegen keinen Platz.
   const [result] = await db
     .select({ value: count() })
     .from(table)
-    .where(eq((table as typeof playersTable).teamId, teamId));
+    .where(entityType === "share_links"
+      ? and(inTeam, isNull(shareLinksTable.revokedAt), or(isNull(shareLinksTable.expiresAt), gt(shareLinksTable.expiresAt, new Date())))
+      : inTeam);
 
   return result?.value ?? 0;
 }

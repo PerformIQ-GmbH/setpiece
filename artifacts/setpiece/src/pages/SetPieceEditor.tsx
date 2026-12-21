@@ -577,7 +577,7 @@ export default function SetPieceEditor() {
     try {
       await trackMetadataWrite(upsertAssignment.mutateAsync({
         teamId, setPieceId,
-        data: { roleId, playerId: assignment.playerId, backupPlayerId: backupPlayerId || undefined },
+        data: { roleId, playerId: assignment.playerId, backupPlayerId: backupPlayerId || null },
       }));
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');

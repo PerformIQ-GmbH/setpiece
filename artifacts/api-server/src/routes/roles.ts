@@ -20,8 +20,9 @@ const updateRoleSchema = createRoleSchema.partial();
 const upsertAssignmentSchema = z.object({
   roleId: z.string().min(1),
   playerId: z.string().min(1),
-  backupPlayerId: z.string().optional(),
-  notes: z.string().optional(),
+  // Fehlendes Feld lässt den gespeicherten Wert stehen, null entfernt ihn.
+  backupPlayerId: z.string().nullable().optional(),
+  notes: z.string().nullable().optional(),
 });
 
 async function verifySetPieceBelongsToTeam(setPieceId: string, teamId: string): Promise<boolean> {
@@ -215,12 +216,14 @@ router.put("/teams/:teamId/set-pieces/:setPieceId/assignments", async (req, res)
 
   let assignment;
   if (existing.length > 0) {
+    // Rückt der Ersatzspieler selbst nach, ist er nicht mehr sein eigener Ersatz.
+    const keptBackup = existing[0].backupPlayerId === playerId ? null : existing[0].backupPlayerId;
     [assignment] = await db
       .update(roleAssignmentsTable)
       .set({
         playerId,
-        backupPlayerId: backupPlayerId || null,
-        notes: notes || null,
+        backupPlayerId: backupPlayerId === undefined ? keptBackup : backupPlayerId || null,
+        notes: notes === undefined ? existing[0].notes : notes || null,
       })
       .where(eq(roleAssignmentsTable.roleId, roleId))
       .returning();
