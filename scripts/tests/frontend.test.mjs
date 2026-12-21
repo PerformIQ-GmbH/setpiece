@@ -5,7 +5,8 @@ import vm from 'node:vm';
 import { clearClientSession } from '../../artifacts/setpiece/src/lib/session-cleanup.ts';
 import { computeStructural } from '../../artifacts/setpiece/src/lib/board-health.ts';
 import { safeReturnTo } from '../../artifacts/setpiece/src/lib/auth-return-to.ts';
-import { demoTeam, demoPlayers, demoSetPiece, demoSetPieceShort, demoSetPieces, demoWalkthroughs, demoMatchday, demoReadiness, demoReadinessForAnswer } from '../../artifacts/setpiece/src/lib/demo-fixture.ts';
+import { demoTeam, demoPlayers, demoSetPiece, demoSetPieceShort, demoSetPieces, demoQuestions, demoStartRole, demoMatchday, demoMatchDate, demoReadinessFor, demoStatusKey } from '../../artifacts/setpiece/src/lib/demo-fixture.ts';
+import { moveMarker, sceneAt } from '../../artifacts/setpiece/src/lib/setPiecePlayback.ts';
 
 const swSource = await readFile(new URL('../../artifacts/setpiece/public/sw.js', import.meta.url), 'utf8');
 
@@ -123,7 +124,7 @@ test('the fictional demo has a complete, consistent team, set pieces and matchda
       assert.ok(Number.isFinite(role.startPosition.x) && Number.isFinite(role.startPosition.y));
     }
   }
-  assert.ok(demoSetPiece.boardData.annotations.some(item => item.linkedRoleId === 'role-9' && item.points.length >= 2));
+  assert.ok(demoSetPiece.boardData.annotations.some(item => item.linkedRoleId === 'edge-role-9' && item.points.length >= 2));
 });
 
 test('the short-corner demo matches the reel (cover-b8.js): positions, legal offside set-up, step-wise movement, quiz for player 8', () => {
@@ -157,23 +158,85 @@ test('the short-corner demo matches the reel (cover-b8.js): positions, legal off
   for (const annotation of board.annotations) assert.ok(stepIds.includes(annotation.stepId));
   for (const item of board.entities) assert.ok(item.position.x >= 0 && item.position.x <= 100 && item.position.y >= 0 && item.position.y <= 100);
   assert.ok(board.annotations.some(item => item.linkedRoleId === 'short-role-11' && item.type === 'run_path'));
-  const quiz = demoWalkthroughs.find(item => item.playerId === 'demo-8');
-  assert.equal(quiz.setPiece.id, demoSetPieceShort.id);
-  assert.ok(demoSetPieceShort.assignments.some(item => item.roleId === quiz.roleId && item.playerId === 'demo-8'));
-  assert.equal(quiz.question, 'Wann startest du aus dem Rückraum?');
-  assert.equal(quiz.correct, 'Wenn die 10 den Ball annimmt');
+  assert.equal(demoStartRole[demoSetPieceShort.id], 'short-role-8');
+  assert.ok(demoSetPieceShort.assignments.some(item => item.roleId === 'short-role-8' && item.playerId === 'demo-8'));
+  assert.equal(demoQuestions['short-role-8'].question, 'Wann startest du aus dem Rückraum?');
+  assert.equal(demoQuestions['short-role-8'].options[0], 'Wenn die 10 den Ball annimmt');
 });
 
-test('a local quiz answer updates the correct demo player and the coach totals without modifying the fixture', () => {
-  const before = structuredClone(demoReadiness);
-  for (const playerId of ['demo-9', 'demo-8']) for (const correct of [true, false]) {
-    const next = demoReadinessForAnswer(correct, playerId);
-    assert.equal(next.details.find(item => item.playerId === playerId).status, correct ? 'passed' : 'needs_review');
-    assert.equal(Object.values(next.summary).reduce((a, b) => a + b, 0), demoReadiness.details.length);
+const metres = point => ({ depth: point.y / 100 * 52.5, side: point.x / 100 * 68 - 34 });
+const gap = (a, b) => { const p = metres(a), q = metres(b); return Math.hypot(p.depth - q.depth, p.side - q.side); };
+const placeOf = (scene, id) => [...scene.roles, ...scene.entities].find(item => item.id === id).position;
+const markersOf = piece => [...piece.roles.map(item => item.id), ...piece.boardData.entities.map(item => item.id)];
+// The editor stores every position in every phase; fill them in the same way before moving something.
+const storedBoard = piece => {
+  const scenes = piece.boardData.steps.map((step, index) => [step.id, sceneAt(piece.boardData, piece.roles, index, 0)]);
+  const store = key => Object.fromEntries(scenes.map(([id, scene]) => [id, Object.fromEntries(scene[key].map(item => [item.id, item.position]))]));
+  return { ...piece.boardData, stepPositions: store('roles'), entityStepPositions: store('entities') };
+};
+const assertContinuous = (piece, board) => {
+  for (let index = 1; index < board.steps.length; index++) for (const id of markersOf(piece)) {
+    const end = placeOf(sceneAt(board, piece.roles, index - 1, 1), id), start = placeOf(sceneAt(board, piece.roles, index, 0), id);
+    assert.ok(gap(end, start) < 0.05, `${piece.id}: ${id} jumps ${gap(end, start).toFixed(2)} m into phase ${index + 1}`);
   }
-  assert.equal(demoReadinessForAnswer(true).summary.passed, 2);
-  assert.equal(demoReadinessForAnswer(false).summary.needsReview, 1);
-  assert.deepEqual(demoReadiness, before);
+};
+
+test('every demo role has a question, and the match is always ahead', () => {
+  for (const piece of demoSetPieces) {
+    assert.ok(piece.roles.some(role => role.id === demoStartRole[piece.id]));
+    for (const role of piece.roles) {
+      const item = demoQuestions[role.id];
+      assert.ok(item, role.id);
+      assert.equal(new Set(item.options).size, 3, role.id);
+      assert.ok(item.right && item.retry && role.description && role.coachingPoint, role.id);
+    }
+  }
+  assert.ok(Date.parse(demoMatchDate()) > Date.now());
+  assert.equal(new Date(demoMatchday.date).getDay(), 6);
+});
+
+test('demo set pieces play without jumps, start in the corner arc, and the target stays onside', () => {
+  for (const piece of demoSetPieces) {
+    assertContinuous(piece, piece.boardData);
+    const ball = metres(placeOf(sceneAt(piece.boardData, piece.roles, 0, 0), piece.boardData.entities.find(item => item.type === 'ball').id));
+    assert.ok(Math.hypot(ball.depth, 34 - ball.side) <= 1.05, `${piece.id}: ${JSON.stringify(ball)}`);
+  }
+  // When the 8 crosses (start of phase 3), the 9 may not be nearer the goal line than ball and second-last opponent.
+  const scene = sceneAt(demoSetPiece.boardData, demoSetPiece.roles, 2, 0);
+  const defenders = scene.entities.filter(item => item.type !== 'ball').map(item => metres(item.position).depth).sort((a, b) => a - b);
+  const ballDepth = metres(scene.entities.find(item => item.type === 'ball').position).depth;
+  for (const id of ['edge-role-9', 'edge-role-11']) assert.ok(metres(placeOf(scene, id)).depth >= Math.min(defenders[1], ballDepth), id);
+});
+
+test('moving any demo marker in any phase keeps the playback free of jumps and leaves the fixture alone', () => {
+  for (const piece of demoSetPieces) {
+    const stored = storedBoard(piece), before = structuredClone(stored);
+    const ballId = piece.boardData.entities.find(item => item.type === 'ball').id;
+    for (let index = 0; index < piece.boardData.steps.length; index++) for (const id of markersOf(piece)) {
+      if (id === ballId) continue;
+      const from = placeOf(sceneAt(piece.boardData, piece.roles, index, 0), id);
+      const to = { x: Math.max(2, from.x - 6), y: Math.min(98, from.y + 6) };
+      const board = moveMarker(stored, index, id, to);
+      assert.ok(gap(placeOf(sceneAt(board, piece.roles, index, 0), id), to) < 0.05, `${id} in phase ${index + 1}`);
+      assertContinuous(piece, board);
+      const ball = metres(placeOf(sceneAt(board, piece.roles, 0, 0), ballId));
+      assert.ok(Math.hypot(ball.depth, 34 - ball.side) <= 1.05, `${id} moved the ball out of the corner arc`);
+    }
+    assert.deepEqual(stored, before);
+  }
+});
+
+test('a visitor answer changes only that player and set piece in the coach view', () => {
+  const start = demoReadinessFor({});
+  assert.equal(start.details.length, demoSetPieces.reduce((sum, piece) => sum + piece.roles.length, 0));
+  assert.ok(start.details.every(item => !item.own));
+  for (const status of ['passed', 'needs_review']) {
+    const next = demoReadinessFor({ [demoStatusKey(demoSetPiece.id, 'demo-9')]: status });
+    const changed = next.details.filter((item, index) => item.status !== start.details[index].status);
+    assert.deepEqual(changed.map(item => [item.setPieceId, item.playerId, item.status, item.own]), [[demoSetPiece.id, 'demo-9', status, true]]);
+    assert.equal(Object.values(next.summary).reduce((a, b) => a + b, 0), next.details.length);
+  }
+  assert.deepEqual(demoReadinessFor({}), start);
 });
 
 test('a stationary, assigned role needs no movement path; missing or unavailable players remain visible', () => {

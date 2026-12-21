@@ -1,306 +1,219 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { useRoute, Link } from 'wouter';
-import { useDemoMode } from '@/contexts/DemoContext';
-import { useDemoSetPiece, useDemoPlayers } from '@/hooks/useDemoData';
-import { EditorCanvas, QuickLegend, useEditorStore } from '@/components/editor';
-import type { BoardData } from '@/components/editor';
-import { StatusBadge } from '@/components/StatusBadge';
-import { Button } from '@/components/ui/button';
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { ArrowLeft, Loader2, Lock, Moon, Trees, Sun, Info, MoreVertical, Users } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useRoute } from 'wouter';
+import { ArrowLeft, ArrowRight, Move, Pause, Play, RotateCcw, Undo2, Users } from 'lucide-react';
 import { DemoBanner } from '@/components/DemoBanner';
+import { EditorCanvas, useEditorStore } from '@/components/editor';
+import type { BoardData, Point } from '@/components/editor';
+import { clampViewAxis } from '@/components/editor/EditorCanvas';
+import { REDUCED_MOTION } from '@/components/editor/pathUtils';
+import { Button } from '@/components/ui/button';
+import { Drawer, DrawerContent, DrawerTitle, DrawerTrigger } from '@/components/ui/drawer';
 import { useBreakpoint } from '@/hooks/use-mobile';
-import type { PitchTheme } from '@/components/editor';
+import { useDemoPlayers, useDemoSetPiece } from '@/hooks/useDemoData';
+import { useDemoStore } from '@/lib/demoStore';
+import { moveMarker, type PlaybackBoard } from '@/lib/setPiecePlayback';
+import { categoryLabel } from '@/lib/templateFilters';
+import { cn } from '@/lib/utils';
+import { buildPitchGeometry, editorPitchPadding } from '@/utils/pitchGeometry';
 
-const THEME_OPTIONS: { value: PitchTheme; label: string; icon: React.ElementType }[] = [
-  { value: 'dark', label: 'Dunkel', icon: Moon },
-  { value: 'green', label: 'Grün', icon: Trees },
-  { value: 'light', label: 'Hell', icon: Sun },
-];
+/** The visitor can move markers, not delete arrows or lift the ball out of the corner arc. */
+const LOCKED_LAYERS = ['actions', 'ball'];
 
 export default function DemoSetPieceViewer() {
   const [, params] = useRoute('/demo/teams/:teamId/set-pieces/:setPieceId/editor');
-  const teamId = params?.teamId || '';
-  const setPieceId = params?.setPieceId || '';
-  const { demoTeam } = useDemoMode();
-
+  const teamId = params?.teamId ?? '';
+  const setPieceId = params?.setPieceId ?? '';
   const { data: setPiece, isLoading } = useDemoSetPiece(teamId, setPieceId);
   const { data: players } = useDemoPlayers(teamId);
 
-  const pitchTheme = useEditorStore((s) => s.pitchTheme);
-  const setPitchTheme = useEditorStore((s) => s.setPitchTheme);
-  const showLegend = useEditorStore((s) => s.showLegend);
-  const setShowLegend = useEditorStore((s) => s.setShowLegend);
-  const loadBoardData = useEditorStore((s) => s.loadBoardData);
-  const resetStore = useEditorStore((s) => s.resetStore);
-
-  const bp = useBreakpoint();
-  const isMobile = bp !== 'desktop';
-
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileRolesOpen, setMobileRolesOpen] = useState(false);
+  const steps = useEditorStore(state => state.steps);
+  const animation = useEditorStore(state => state.animation);
+  const activeTool = useEditorStore(state => state.activeTool);
+  const undoStack = useEditorStore(state => state.undoStack);
+  const changed = useDemoStore(state => !!state.boards[setPieceId]);
+  const setBoard = useDemoStore(state => state.setBoard);
+  const isMobile = useBreakpoint() !== 'desktop';
 
   const canvasRef = useRef<HTMLDivElement>(null);
-  const [canvasSize, setCanvasSize] = useState({ width: 600, height: 500 });
-  const boardDataLoadedRef = useRef<string | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [loadedId, setLoadedId] = useState<string>();
+  const [activeRoleId, setActiveRoleId] = useState<string | null>(null);
+  const [touched, setTouched] = useState(false);
+
+  // Load the example, or the version this visitor already changed.
+  useEffect(() => {
+    if (!setPiece) return;
+    const store = useEditorStore.getState();
+    store.resetStore();
+    store.loadBoardData(useDemoStore.getState().boards[setPiece.id] ?? setPiece.boardData as Partial<BoardData>, setPiece.roles);
+    store.setPlayMode('all');
+    for (const layer of LOCKED_LAYERS) store.setLayerLocked(layer, true);
+    // The recorded routine runs through once, so that visitors see what they can change.
+    useEditorStore.setState(state => ({ animation: { ...state.animation, speed: 2.4 } }));
+    setActiveRoleId(null);
+    setTouched(false);
+    setLoadedId(setPiece.id);
+    const start = REDUCED_MOTION ? undefined : window.setTimeout(() => useEditorStore.getState().setAnimationPlaying(true), 700);
+    return () => {
+      window.clearTimeout(start);
+      const current = useEditorStore.getState();
+      for (const layer of LOCKED_LAYERS) current.setLayerLocked(layer, false);
+      current.resetStore();
+    };
+  }, [setPiece]);
+
+  // The board has no drawing tools here, so ignore their keyboard shortcuts.
+  useEffect(() => { if (activeTool !== 'select') useEditorStore.getState().setActiveTool('select'); }, [activeTool]);
 
   useEffect(() => {
-    if (!setPiece?.id) return;
-    if (boardDataLoadedRef.current === setPiece.id) return;
-    resetStore();
-    if (setPiece.boardData && typeof setPiece.boardData === 'object') {
-      const board = setPiece.boardData as Partial<BoardData>;
-      loadBoardData({ ...board, activeVariantId: board.defaultVariantId }, setPiece.roles);
-    }
-    boardDataLoadedRef.current = setPiece.id;
+    const element = canvasRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => setSize({ width: Math.floor(entry.contentRect.width), height: Math.floor(entry.contentRect.height) }));
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [setPiece?.id]);
 
+  // Start with the part of the half pitch where the routine happens.
   useEffect(() => {
-    return () => { resetStore(); };
-  }, []);
+    if (!setPiece || loadedId !== setPiece.id || size.width < 50 || size.height < 50) return;
+    const { width, height } = size;
+    const geometry = buildPitchGeometry({ width, height, pad: editorPitchPadding(width), orientation: 'half' });
+    const from = geometry.percentToPixel({ x: setPiece.focus.x0, y: setPiece.focus.y0 });
+    const to = geometry.percentToPixel({ x: setPiece.focus.x1, y: setPiece.focus.y1 });
+    const margin = geometry.scale(3);
+    const scale = Math.max(1, Math.min(4, Math.min(width / (to.x - from.x + 2 * margin), height / (to.y - from.y + 2 * margin))));
+    const { boundary } = geometry;
+    // Centre the focus, but spend spare room on the pitch instead of the area beside it.
+    const offset = (size: number, start: number, end: number, pitchStart: number, pitchEnd: number) => {
+      const shown = size / scale;
+      const first = Math.max(pitchStart - margin, Math.min(pitchEnd + margin - shown, (start + end - shown) / 2));
+      return clampViewAxis(-first * scale, size, scale);
+    };
+    useEditorStore.getState().setView({ scale,
+      x: offset(width, from.x, to.x, boundary.x, boundary.x + boundary.width),
+      y: offset(height, from.y, to.y, boundary.y, boundary.y + boundary.height) });
+  }, [setPiece, loadedId, size]);
 
-  useEffect(() => {
-    const el = canvasRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        let { width, height } = entry.contentRect;
-        width = Math.floor(width);
-        height = Math.floor(height);
-        setCanvasSize({ width, height });
-      }
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [setPiece?.id, isMobile]);
+  const applyMove = useCallback((markerId: string, position: Point) => {
+    const state = useEditorStore.getState();
+    const board: PlaybackBoard = { annotations: state.annotations, entities: state.entities, steps: state.steps,
+      stepPositions: state.stepPositions, entityStepPositions: state.entityStepPositions };
+    const next = moveMarker(board, state.animation.activeStepIndex, markerId, position);
+    useEditorStore.setState({ annotations: next.annotations, entities: next.entities,
+      stepPositions: next.stepPositions ?? {}, entityStepPositions: next.entityStepPositions ?? {} });
+    setBoard(setPieceId, useEditorStore.getState().serializeBoardData());
+    setTouched(true);
+  }, [setBoard, setPieceId]);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <p className="text-muted-foreground text-sm">Taktiktafel wird geladen …</p>
-        </div>
-      </div>
-    );
-  }
+  const handleRoleDragEnd = useCallback((roleId: string, position: Point) => {
+    applyMove(roleId, position);
+    useEditorStore.getState().commitDrag();
+  }, [applyMove]);
 
-  if (!setPiece) {
-    return (
-      <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
-        <p className="text-muted-foreground">Diese Demovariante wurde nicht gefunden.</p>
-      </div>
-    );
-  }
-
-  const rolesPanel = (
-    <div className="p-4">
-      <h2 className="font-display font-bold text-sm text-white mb-3">Rollen und Spieler</h2>
-      <div className="space-y-2">
-        {(setPiece.roles || []).map((role: any) => {
-          const assignment = setPiece.assignments?.find((a: any) => a.roleId === role.id);
-          const player = assignment ? players?.find((p: any) => p.id === assignment.playerId) : null;
-          return (
-            <div key={role.id} className="p-3 rounded-lg bg-secondary/30 border border-border">
-              <p className="font-semibold text-xs text-primary">{role.name}</p>
-              {role.description && <p className="text-[10px] text-muted-foreground mt-0.5">{role.description}</p>}
-              <div className="mt-2 flex items-center gap-2">
-                <div className="h-6 w-6 rounded-full bg-secondary flex items-center justify-center border border-border text-[9px] font-bold text-primary">
-                  {player?.shirtNumber || '?'}
-                </div>
-                <span className="text-xs text-foreground">
-                  {player ? `${player.firstName} ${player.lastName}` : 'Noch nicht zugewiesen'}
-                </span>
-              </div>
-              {role.coachingPoint && (
-                <p className="text-[10px] text-muted-foreground mt-2 italic">"{role.coachingPoint}"</p>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {setPiece.coachingNotes && (
-        <div className="mt-4 p-3 rounded-lg bg-primary/5 border border-primary/20">
-          <p className="text-xs font-semibold text-primary mb-1">Trainerhinweise</p>
-          <p className="text-xs text-muted-foreground">{setPiece.coachingNotes}</p>
-        </div>
-      )}
+  if (isLoading || !setPiece) return <div className="min-h-screen bg-background text-foreground">
+    <DemoBanner />
+    <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-5 text-center">
+      <p role="status">{isLoading ? 'Taktiktafel wird geladen …' : 'Diese Variante gibt es in der Demo nicht mehr.'}</p>
+      {!isLoading && <Button asChild variant="outline"><Link href="/demo">Zur Demo</Link></Button>}
     </div>
-  );
+  </div>;
 
-  return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col h-screen overflow-hidden">
-      <DemoBanner />
+  const resetBoard = () => {
+    setBoard(setPiece.id, null);
+    const { view, loadBoardData, setView } = useEditorStore.getState();
+    loadBoardData(setPiece.boardData as Partial<BoardData>, setPiece.roles);
+    setView(view);
+    setActiveRoleId(null);
+  };
+  const undo = () => {
+    const state = useEditorStore.getState();
+    state.undo();
+    const rest = useEditorStore.getState();
+    setBoard(setPiece.id, rest.undoStack.length ? rest.serializeBoardData() : null);
+  };
+  const finished = animation.activeStepIndex === steps.length - 1 && animation.progress >= 1;
+  const togglePlay = () => {
+    const state = useEditorStore.getState();
+    if (finished) state.setActiveStepIndex(0);
+    state.setAnimationPlaying(!animation.playing);
+  };
 
-      <header className={cn(
-        "border-b border-border bg-card/80 backdrop-blur-md flex items-center justify-between shrink-0 z-10",
-        isMobile ? "h-11 px-2" : "h-12 px-3 md:px-4"
-      )}>
-        <div className="flex items-center gap-2 min-w-0">
-          <Link href={`/demo/teams/${teamId}/templates`}>
-            <Button variant="ghost" size="icon" aria-label="Zur Variantenübersicht" className="text-muted-foreground hover:text-white rounded-full h-8 w-8 shrink-0">
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          </Link>
-          <div className="h-5 w-px bg-border shrink-0" />
-          <div className="min-w-0">
-            <h1 className={cn(
-              "font-display font-bold leading-none text-white truncate",
-              isMobile ? "text-xs max-w-[120px]" : "text-sm max-w-[200px]"
-            )}>
-              {setPiece.title}
-            </h1>
-            {!isMobile && (
-              <p className="text-[9px] text-muted-foreground uppercase tracking-wider font-semibold">{setPiece.category === 'corner_offensive' ? 'Offensive Ecke' : setPiece.category.replace(/_/g, ' ')}</p>
-            )}
-          </div>
-        </div>
+  const playerFor = (roleId: string) => players?.find(item => item.id === setPiece.assignments.find(assignment => assignment.roleId === roleId)?.playerId);
+  const activeRole = setPiece.roles.find(role => role.id === activeRoleId);
+  const hint = touched ? 'Spiel die Variante mit deiner Änderung ab.' : 'Zieh einen Spieler an eine andere Stelle.';
 
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center gap-1 px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide bg-amber-500/10 text-amber-400 border border-amber-500/20">
-            <Lock className="h-3 w-3" />
-            {!isMobile && <span>Nur ansehen</span>}
-          </div>
+  const rolesPanel = <div className="p-4">
+    <h2 className="text-base font-semibold">Rollen und Spieler</h2>
+    <p className="mt-1 text-xs text-muted-foreground">Tippe auf eine Rolle, um sie auf der Tafel hervorzuheben.</p>
+    <ul className="mt-3 space-y-2">
+      {setPiece.roles.map(role => {
+        const player = playerFor(role.id);
+        const active = role.id === activeRoleId;
+        return <li key={role.id}><button type="button" aria-pressed={active} onClick={() => setActiveRoleId(active ? null : role.id)}
+          className={cn('flex w-full gap-3 rounded-lg border p-3 text-left', active ? 'border-primary bg-primary/10' : 'border-border bg-secondary/30 hover:border-primary/40')}>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{player?.shirtNumber}</span>
+          <span className="min-w-0"><span className="block text-sm font-semibold">{role.name}</span>
+            <span className="block text-xs text-muted-foreground">{player?.firstName} {player?.lastName}</span>
+            <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{role.description}</span></span>
+        </button></li>;
+      })}
+    </ul>
+    <h2 className="mt-5 text-sm font-semibold">Trainerhinweis</h2>
+    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{setPiece.coachingNotes}</p>
+  </div>;
 
-          {!isMobile && (
-            <>
-              <div className="flex items-center bg-secondary/50 rounded-lg border border-border p-0.5 gap-0.5">
-                {THEME_OPTIONS.map(opt => (
-                  <button
-                    key={opt.value}
-                    onClick={() => setPitchTheme(opt.value)}
-                    title={`Spielfeld: ${opt.label}`}
-                    className={cn(
-                      "w-7 h-6 rounded-md flex items-center justify-center transition-all",
-                      pitchTheme === opt.value
-                        ? "bg-primary/20 text-primary shadow-sm"
-                        : "text-muted-foreground hover:text-white"
-                    )}
-                  >
-                    <opt.icon className="w-3.5 h-3.5" />
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={() => setShowLegend(!showLegend)}
-                title="Legende umschalten"
-                className={cn(
-                  "w-7 h-7 rounded flex items-center justify-center transition-colors",
-                  showLegend ? "text-primary" : "text-muted-foreground hover:text-white"
-                )}
-              >
-                <Info className="w-3.5 h-3.5" />
-              </button>
-
-              <StatusBadge status={setPiece.status} />
-            </>
-          )}
-
-          {isMobile && (
-            <>
-              <button
-                onClick={() => setMobileRolesOpen(true)}
-                aria-label="Rollen und Spieler anzeigen"
-                className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95 transition-all"
-              >
-                <Users className="w-4 h-4" />
-              </button>
-
-              <div className="relative">
-                <button
-                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                  aria-label="Darstellung öffnen"
-                  aria-expanded={mobileMenuOpen}
-                  className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95 transition-all"
-                >
-                  <MoreVertical className="w-4 h-4" />
-                </button>
-                {mobileMenuOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setMobileMenuOpen(false)} />
-                    <div className="absolute right-0 top-full mt-1 w-52 bg-card border border-border rounded-2xl shadow-xl z-50 py-1.5">
-                      <div className="px-3 py-2 border-b border-border/50">
-                        <StatusBadge status={setPiece.status} />
-                      </div>
-                      <div className="px-3 py-2 border-b border-border/50">
-                        <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1.5">Spielfelddarstellung</p>
-                        <div className="flex gap-1">
-                          {THEME_OPTIONS.map(opt => (
-                            <button
-                              key={opt.value}
-                              onClick={() => setPitchTheme(opt.value)}
-                              className={cn(
-                                "flex-1 py-1.5 rounded-lg flex items-center justify-center gap-1 text-[10px] font-medium transition-all",
-                                pitchTheme === opt.value ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
-                              )}
-                            >
-                              <opt.icon className="w-3 h-3" />
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => { setShowLegend(!showLegend); setMobileMenuOpen(false); }}
-                        className="w-full text-left px-3 py-2.5 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors flex items-center gap-2"
-                      >
-                        <Info className="w-3.5 h-3.5" />
-                        {showLegend ? 'Legende ausblenden' : 'Legende anzeigen'}
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </header>
-
-      <div className="flex flex-1 overflow-hidden">
-        <div ref={canvasRef} className={cn(
-          "flex-1 relative overflow-hidden flex items-center justify-center bg-background",
-          isMobile ? "p-0" : "p-2"
-        )}>
-          <EditorCanvas
-            width={canvasSize.width}
-            height={canvasSize.height}
-            roles={setPiece.roles || []}
-            assignments={setPiece.assignments || []}
-            players={players || []}
-            activeRoleId={null}
-            onRoleClick={() => {}}
-            onRoleDragEnd={() => {}}
-            onPitchClick={() => {}}
-            onLabelPrompt={() => {}}
-            category={setPiece.category}
-            compact={isMobile}
-            readOnly
-          />
-          {showLegend && (
-            <div className="absolute inset-x-0 top-0 z-10">
-              <QuickLegend german />
-            </div>
-          )}
-        </div>
-
-        <aside className="hidden lg:block w-[280px] border-l border-border bg-card/30 backdrop-blur-xl overflow-y-auto">
-          {rolesPanel}
-        </aside>
+  return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
+    <DemoBanner setPieceId={setPiece.id} />
+    <header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1.5 sm:px-4">
+      <Button asChild variant="ghost" size="icon" className="size-11 shrink-0"><Link href={`/demo/teams/${teamId}`} aria-label="Zur Teamübersicht"><ArrowLeft className="size-4" aria-hidden="true" /></Link></Button>
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-sm font-semibold sm:text-base">{setPiece.title}</h1>
+        <p className="truncate text-xs text-muted-foreground">{categoryLabel(setPiece.category)}</p>
       </div>
+      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Rückgängig" title="Rückgängig" disabled={!undoStack.length} onClick={undo}><Undo2 className="size-4" aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" className="min-h-11 shrink-0 px-3 text-xs" disabled={!changed} onClick={resetBoard}><RotateCcw className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Zurücksetzen</span><span className="sr-only sm:hidden">Zurücksetzen</span></Button>
+      {isMobile && <Drawer>
+        <DrawerTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Rollen und Spieler anzeigen"><Users className="size-4" aria-hidden="true" /></Button></DrawerTrigger>
+        <DrawerContent aria-describedby={undefined} className="max-h-[80vh] border-border bg-card"><DrawerTitle className="sr-only">Rollen und Spieler</DrawerTitle><div className="overflow-y-auto">{rolesPanel}</div></DrawerContent>
+      </Drawer>}
+    </header>
 
-      {isMobile && (
-        <Drawer open={mobileRolesOpen} onOpenChange={setMobileRolesOpen}>
-          <DrawerContent className="bg-card border-white/[0.08] max-h-[80vh]">
-            <DrawerTitle className="sr-only">Rollen und Spieler</DrawerTitle>
-            <div className="overflow-y-auto max-h-[70vh]">
-              {rolesPanel}
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div ref={canvasRef} data-demo-board className="relative min-h-0 flex-1 overflow-hidden max-md:flex-[0_1_100vw]">
+          {size.width > 0 && loadedId === setPiece.id && <EditorCanvas width={size.width} height={size.height} roles={setPiece.roles} assignments={setPiece.assignments}
+            players={players ?? []} activeRoleId={activeRoleId} category={setPiece.category} compact
+            onRoleClick={id => setActiveRoleId(current => current === id ? null : id)} onRoleDragEnd={handleRoleDragEnd} onMarkerMove={applyMove}
+            onPitchClick={() => setActiveRoleId(null)} onLabelPrompt={() => {}} />}
+          {!animation.playing && <p className="pointer-events-none absolute inset-x-0 bottom-3 mx-auto hidden md:flex w-fit max-w-[92%] items-center gap-2 rounded-full bg-black/75 px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">
+            <Move className="size-4 shrink-0" aria-hidden="true" />{hint}
+          </p>}
+        </div>
+        <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto border-t border-border px-4 py-3 md:hidden">
+          {activeRole ? <>
+            <p className="text-sm font-semibold">{activeRole.name}, {playerFor(activeRole.id)?.firstName} {playerFor(activeRole.id)?.lastName}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{activeRole.description}</p>
+          </> : <>
+            <p className="flex items-center gap-2 text-sm font-semibold"><Move className="size-4 shrink-0 text-primary" aria-hidden="true" />{hint}</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Tippe einen Spieler an, um seine Aufgabe zu lesen.</p>
+          </>}
+        </div>
+        <div className="shrink-0 border-t border-border bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
+          <div className="flex items-center gap-2">
+            <Button type="button" className="min-h-11 shrink-0 px-4" onClick={togglePlay}>{animation.playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}{animation.playing ? 'Pause' : 'Abspielen'}</Button>
+            <div role="group" aria-label="Phasen" className="hide-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
+              {steps.map((step, index) => <button key={step.id} type="button" aria-label={`${index + 1}. ${step.label}`} aria-current={index === animation.activeStepIndex ? 'step' : undefined}
+                onClick={() => useEditorStore.getState().setActiveStepIndex(index)}
+                className={cn('min-h-11 min-w-9 shrink-0 rounded-lg px-3 text-xs font-medium sm:text-sm', index === animation.activeStepIndex ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground')}>
+                {index + 1}<span className={index === animation.activeStepIndex ? undefined : 'max-sm:sr-only'}>. {step.label}</span>
+              </button>)}
             </div>
-          </DrawerContent>
-        </Drawer>
-      )}
+            <Button asChild variant="outline" className="hidden min-h-11 shrink-0 lg:inline-flex"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>Als Spieler ansehen <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
+          </div>
+          <Button asChild variant="outline" className="mt-2 min-h-11 w-full lg:hidden"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>Als Spieler ansehen <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
+        </div>
+      </div>
+      <aside aria-label="Rollen und Spieler" className="hidden w-[300px] shrink-0 overflow-y-auto border-l border-border bg-card/40 lg:block">{rolesPanel}</aside>
     </div>
-  );
+  </div>;
 }
