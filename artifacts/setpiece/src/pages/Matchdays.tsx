@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Plus, Calendar, ArrowRight, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useConfirm } from '@/hooks/use-confirm';
+import { describeError } from '@/lib/apiErrors';
 
 export default function Matchdays() {
   const [, params] = useRoute('/teams/:teamId/matchdays');
@@ -18,12 +19,19 @@ export default function Matchdays() {
   const deleteMatchday = useDeleteMatchday();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [form, setForm] = useState({ title: '', opponent: '', date: '', notes: '' });
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.title) return;
-    await createMatchday.mutateAsync({ teamId, data: { ...form, date: form.date || undefined, notes: form.notes || undefined } });
+    setCreateError('');
+    try {
+      await createMatchday.mutateAsync({ teamId, data: { ...form, date: form.date || undefined, notes: form.notes || undefined } });
+    } catch (err) {
+      setCreateError(describeError(err, 'Der Spieltag konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.', 'Lösche einen nicht mehr benötigten Spieltag oder wechsle unter «Preise» auf einen grösseren Plan.'));
+      return;
+    }
     setOpen(false);
     setForm({ title: '', opponent: '', date: '', notes: '' });
     refetch();
@@ -87,7 +95,7 @@ export default function Matchdays() {
         </div>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={next => { setOpen(next); setCreateError(''); }}>
         <DialogContent className="bg-card border-border sm:max-w-md">
           <DialogHeader><DialogTitle>Create Matchday</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
@@ -109,6 +117,7 @@ export default function Matchdays() {
               <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Notes</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
+            {createError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{createError}</p>}
             <Button type="submit" className="w-full" disabled={createMatchday.isPending}>Create Matchday</Button>
           </form>
         </DialogContent>

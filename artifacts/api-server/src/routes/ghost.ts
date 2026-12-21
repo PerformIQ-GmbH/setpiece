@@ -116,10 +116,10 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/ghost", async (req, res): Pro
   }
 
   if (playerIn.status === "injured") {
-    warnings.push(`${playerIn.firstName} ${playerIn.lastName} is currently injured`);
+    warnings.push(`${playerIn.firstName} ${playerIn.lastName} ist derzeit verletzt`);
   }
   if (playerIn.status === "suspended") {
-    warnings.push(`${playerIn.firstName} ${playerIn.lastName} is currently suspended`);
+    warnings.push(`${playerIn.firstName} ${playerIn.lastName} ist derzeit gesperrt`);
   }
 
   res.json({

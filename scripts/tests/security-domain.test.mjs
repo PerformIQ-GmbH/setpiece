@@ -27,16 +27,18 @@ const schema = Object.fromEntries(Object.entries({
   setPieceRolesTable: ["id", "setPieceId", "createdAt", "updatedAt"],
   roleAssignmentsTable: ["roleId", "playerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
   playerReadinessTable: ["id", "playerId", "setPieceId"], matchdaysTable: ["id", "teamId"], matchdaySetPiecesTable: ["matchdayId", "setPieceId"],
+  shareLinksTable: ["id", "teamId", "expiresAt", "revokedAt"],
 }).map(([name, columns]) => [name, { name, ...Object.fromEntries(columns.map((column) => [column, { table: name, column }])) }]));
 const orm = {
   eq: (a, b) => ({ op: "eq", a, b }), gt: (a, b) => ({ op: "gt", a, b }),
-  isNull: (a) => ({ op: "null", a }), and: (...items) => ({ op: "and", items }),
+  isNull: (a) => ({ op: "null", a }), and: (...items) => ({ op: "and", items }), or: (...items) => ({ op: "or", items }),
   inArray: (a, b) => ({ op: "in", a, b }), sql: (strings, ...values) => ({ op: strings[1] === " + 1" ? "increment" : "sessionUser", values }),
 };
 const value = (row, column) => column?.table ? row[column.table]?.[column.column] : column;
 function matches(row, condition) {
   if (!condition) return true;
   if (condition.op === "and") return condition.items.every((item) => matches(row, item));
+  if (condition.op === "or") return condition.items.some((item) => matches(row, item));
   if (condition.op === "eq") return value(row, condition.a) === value(row, condition.b);
   if (condition.op === "gt") return value(row, condition.a) > value(row, condition.b);
   if (condition.op === "null") return value(row, condition.a) == null;
@@ -863,6 +865,67 @@ test("matchday removal requires same-team membership and retains activation in o
     assert.equal(f.db.data.setPiecesTable[0].status, "active_matchday");
     assert.equal(f.db.calls.some(call => call.action === "update"), false);
   }
+});
+
+function rolesFixture(assignment) {
+  const db = database({
+    playersTable: ["starter", "substitute", "backup"].map(id => ({ id, teamId: "team" })).concat({ id: "foreign", teamId: "other-team" }),
+    setPiecesTable: [{ id: "piece", teamId: "team" }], setPieceRolesTable: [{ id: "role", setPieceId: "piece" }],
+    roleAssignmentsTable: [{ id: "assignment", roleId: "role", playerId: "starter", backupPlayerId: "backup", notes: "Kurzer Anlauf", ...assignment }],
+  }), h = harness();
+  load("artifacts/api-server/src/routes/roles.ts", {
+    express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
+    "../lib/authorization": { async requireCoachAccess() { return "team"; }, parseParam: value => value },
+  });
+  const save = body => invoke(h.routes, "PUT /teams/:teamId/set-pieces/:setPieceId/assignments",
+    request({ roleId: "role", ...body }, { params: { setPieceId: "piece" }, user: { id: "coach" } }));
+  return { db, save };
+}
+
+test("a substitution keeps backup player and notes; only an explicit null removes them", async () => {
+  const f = rolesFixture();
+  const stored = () => { const { playerId, backupPlayerId, notes } = f.db.data.roleAssignmentsTable[0]; return { playerId, backupPlayerId, notes }; };
+  assert.equal((await f.save({ playerId: "substitute" })).statusCode, 200);
+  assert.deepEqual(stored(), { playerId: "substitute", backupPlayerId: "backup", notes: "Kurzer Anlauf" });
+  assert.equal((await f.save({ playerId: "substitute", backupPlayerId: "foreign" })).statusCode, 400);
+  assert.equal((await f.save({ playerId: "substitute", backupPlayerId: null })).statusCode, 200);
+  assert.deepEqual(stored(), { playerId: "substitute", backupPlayerId: null, notes: "Kurzer Anlauf" });
+  await f.save({ playerId: "substitute", backupPlayerId: "starter", notes: null });
+  assert.deepEqual(stored(), { playerId: "substitute", backupPlayerId: "starter", notes: null });
+});
+
+test("a backup player who comes on is no longer their own backup", async () => {
+  const f = rolesFixture();
+  await f.save({ playerId: "backup" });
+  assert.equal(f.db.data.roleAssignmentsTable[0].playerId, "backup");
+  assert.equal(f.db.data.roleAssignmentsTable[0].backupPlayerId, null);
+  assert.equal(f.db.data.roleAssignmentsTable[0].notes, "Kurzer Anlauf");
+});
+
+test("only valid share links use up the plan limit; the limits and other counts stay unchanged", async () => {
+  const past = new Date(Date.now() - 60_000), future = new Date(Date.now() + 3_600_000);
+  const link = (id, extra = {}) => ({ id, teamId: "team", expiresAt: null, revokedAt: null, ...extra });
+  const data = {
+    teamsTable: [{ id: "team", tier: "free" }], matchdaysTable: [1, 2, 3].map(id => ({ id, teamId: "team" })), playersTable: [], setPiecesTable: [],
+    shareLinksTable: [link("a"), link("b", { expiresAt: future }), link("c"), link("d"),
+      link("revoked", { revokedAt: past }), link("expired", { expiresAt: past }), link("foreign", { teamId: "other-team" })],
+  };
+  const db = { select: shape => ({ from: table => ({ async where(condition) {
+    const rows = data[tableName(table)].filter(record => matches({ [tableName(table)]: record }, condition));
+    return shape.value ? [{ value: rows.length }] : rows;
+  } }) }) };
+  const { checkEntitlement } = load("artifacts/api-server/src/lib/entitlements.ts", {
+    "@workspace/db": { db, ...schema }, "drizzle-orm": { ...orm, count: () => "count" },
+    "./teamAccess": { teamAccess: async (_team, tier) => ({ effectiveTier: tier }) },
+  });
+  assert.equal(await checkEntitlement("team", "share_links", response()), true);
+  data.shareLinksTable.push(link("e"));
+  const full = response();
+  assert.equal(await checkEntitlement("team", "share_links", full), false);
+  assert.equal(full.statusCode, 403);
+  assert.equal(full.body.current, 5);
+  assert.equal(full.body.limit, 5);
+  assert.equal(await checkEntitlement("team", "matchdays", response()), false);
 });
 
 const syntheticJoinProfile = {

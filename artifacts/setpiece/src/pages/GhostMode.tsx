@@ -14,13 +14,14 @@ import { Pitch } from '@/components/Pitch';
 import { pitchOrientationForCategory } from '@/utils/pitchGeometry';
 import { ArrowLeft, UserMinus, UserPlus, ArrowRight, AlertTriangle, CheckCircle2, Info, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { describeError } from '@/lib/apiErrors';
 
 export default function GhostMode() {
   const [, params] = useRoute('/teams/:teamId/ghost/:setPieceId');
   const teamId = params?.teamId || '';
   const setPieceId = params?.setPieceId || '';
   const { data: team } = useGetTeam(teamId);
-  const { data: setPiece, isLoading } = useGetSetPiece(teamId, setPieceId);
+  const { data: setPiece, isLoading, refetch } = useGetSetPiece(teamId, setPieceId);
   const { data: players } = useListPlayers(teamId);
   const ghostSub = usePreviewGhostSubstitution();
   const upsertAssignment = useUpsertAssignment();
@@ -36,10 +37,41 @@ export default function GhostMode() {
   const assignedPlayers = players?.filter(p => assignedPlayerIds.includes(p.id)) || [];
   const availableSubs = players?.filter(p => !assignedPlayerIds.includes(p.id) && p.status === 'active') || [];
 
+  /** Jede neue Auswahl ist eine eigene Auswechslung und braucht eine eigene Bestätigung. */
+  const resetPreview = () => {
+    setResult(null);
+    setApplied(false);
+    setApplyError(null);
+  };
+
   const handleGhost = async () => {
     if (!playerOut || !playerIn) return;
-    const res = await ghostSub.mutateAsync({ teamId, setPieceId, data: { playerOutId: playerOut, playerInId: playerIn } });
-    setResult(res);
+    resetPreview();
+    try {
+      setResult(await ghostSub.mutateAsync({ teamId, setPieceId, data: { playerOutId: playerOut, playerInId: playerIn } }));
+    } catch (err) {
+      setApplyError(describeError(err, 'Die Vorschau konnte nicht geladen werden. Bitte versuche es nochmals.'));
+    }
+  };
+
+  const handleApply = async () => {
+    if (!result) return;
+    setApplying(true);
+    setApplyError(null);
+    try {
+      // Ersatzspieler und Notizen bleiben auf dem Server erhalten, wenn sie hier fehlen.
+      for (const { roleId, newPlayerId } of result.updatedRoleMapping) {
+        if (roleId && newPlayerId) await upsertAssignment.mutateAsync({ teamId, setPieceId, data: { roleId, playerId: newPlayerId } });
+      }
+      setApplied(true);
+      setPlayerOut('');
+      setPlayerIn('');
+    } catch (err) {
+      setApplyError(describeError(err, 'Die Auswechslung konnte nicht vollständig gespeichert werden. Bitte versuche es nochmals.'));
+    }
+    // Neue Aufstellung laden, damit die nächste Auswechslung darauf aufbaut.
+    await refetch();
+    setApplying(false);
   };
 
   const afterRoles = result?.afterPositions?.map((ap: GhostSubstitutionResponseAfterPositionsItem) => ({
@@ -60,8 +92,8 @@ export default function GhostMode() {
           <Button variant="ghost" size="icon" className="rounded-full"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div>
-          <h1 className="text-2xl font-display font-bold text-white">Ghost Mode</h1>
-          <p className="text-muted-foreground text-sm">{setPiece?.title} - Substitution Preview</p>
+          <h1 className="text-2xl font-display font-bold text-white">Ghost-Ansicht</h1>
+          <p className="text-muted-foreground text-sm">{setPiece?.title} · Vorschau der Auswechslung</p>
         </div>
       </div>
 
@@ -70,35 +102,41 @@ export default function GhostMode() {
           <Card className="bg-card border-border mb-4">
             <CardContent className="p-5 space-y-4">
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-2">
-                  <UserMinus className="h-3.5 w-3.5 text-red-400" /> Player Out
+                <label htmlFor="ghost-out" className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-2">
+                  <UserMinus className="h-3.5 w-3.5 text-red-400" /> Spieler raus
                 </label>
-                <select value={playerOut} onChange={e => { setPlayerOut(e.target.value); setResult(null); }} className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:border-primary outline-none">
-                  <option value="">Select player to remove...</option>
+                <select id="ghost-out" disabled={applying || ghostSub.isPending} value={playerOut} onChange={e => { setPlayerOut(e.target.value); resetPreview(); }} className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:border-primary outline-none">
+                  <option value="">Spieler wählen …</option>
                   {assignedPlayers.map(p => <option key={p.id} value={p.id}>{p.firstName} {p.lastName} {p.shirtNumber ? `(#${p.shirtNumber})` : ''}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-2">
-                  <UserPlus className="h-3.5 w-3.5 text-blue-400" /> Player In
+                <label htmlFor="ghost-in" className="text-xs text-muted-foreground uppercase font-bold tracking-wider flex items-center gap-2">
+                  <UserPlus className="h-3.5 w-3.5 text-blue-400" /> Spieler rein
                 </label>
-                <select value={playerIn} onChange={e => { setPlayerIn(e.target.value); setResult(null); }} className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:border-primary outline-none">
-                  <option value="">Select replacement...</option>
+                <select id="ghost-in" disabled={applying || ghostSub.isPending} value={playerIn} onChange={e => { setPlayerIn(e.target.value); resetPreview(); }} className="w-full bg-background border border-border rounded-lg px-3 py-2.5 text-sm focus:border-primary outline-none">
+                  <option value="">Einwechselspieler wählen …</option>
                   {availableSubs.map(p => <option key={p.id} value={p.id}>{p.firstName} {p.lastName} {p.shirtNumber ? `(#${p.shirtNumber})` : ''}</option>)}
                 </select>
               </div>
-              <Button onClick={handleGhost} disabled={!playerOut || !playerIn || ghostSub.isPending} className="w-full">
-                Preview Substitution <ArrowRight className="h-4 w-4 ml-2" />
+              <Button onClick={handleGhost} disabled={!playerOut || !playerIn || ghostSub.isPending || applying} className="w-full">
+                Auswechslung ansehen <ArrowRight className="h-4 w-4 ml-2" />
               </Button>
             </CardContent>
           </Card>
+
+          {applyError && (
+            <div role="alert" className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
+              {applyError}
+            </div>
+          )}
 
           <AnimatePresence>
             {result && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
                 <Card className="bg-card border-border">
                   <CardContent className="p-5">
-                    <h3 className="font-display font-bold text-base text-white mb-3">Substitution Result</h3>
+                    <h3 className="font-display font-bold text-base text-white mb-3">Geänderte Aufgaben</h3>
 
                     {result.warnings.length > 0 && (
                       <div className="mb-3 space-y-2">
@@ -135,53 +173,30 @@ export default function GhostMode() {
 
                     {result.warnings.length === 0 && result.suitabilityHints.length === 0 && (
                       <div className="flex items-center gap-2 text-emerald-400 text-sm mt-2">
-                        <CheckCircle2 className="h-4 w-4" /> Clean substitution - no issues detected
-                      </div>
-                    )}
-
-                    {applyError && (
-                      <div className="mt-3 p-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
-                        {applyError}
+                        <CheckCircle2 className="h-4 w-4" /> Keine Hinweise zu dieser Auswechslung
                       </div>
                     )}
 
                     {applied ? (
-                      <div className="flex items-center gap-2 text-emerald-400 text-sm mt-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                        <CheckCircle2 className="h-4 w-4" /> Substitution applied successfully
+                      <div role="status" className="flex items-center gap-2 text-emerald-400 text-sm mt-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+                        <CheckCircle2 className="h-4 w-4" /> Auswechslung gespeichert
                       </div>
                     ) : (
                       <div className="flex gap-3 mt-4 pt-3 border-t border-border">
                         <Button
                           className="flex-1"
                           disabled={applying}
-                          onClick={async () => {
-                            setApplying(true);
-                            setApplyError(null);
-                            try {
-                              for (const mapping of result.updatedRoleMapping) {
-                                if (mapping.roleId && mapping.newPlayerId) {
-                                  await upsertAssignment.mutateAsync({
-                                    teamId, setPieceId,
-                                    data: { roleId: mapping.roleId, playerId: mapping.newPlayerId }
-                                  });
-                                }
-                              }
-                              setApplied(true);
-                            } catch (err) {
-                              setApplyError(err instanceof Error ? err.message : 'Failed to apply substitution. Some assignments may have been partially applied.');
-                            } finally {
-                              setApplying(false);
-                            }
-                          }}
+                          onClick={handleApply}
                         >
-                          <Check className="h-4 w-4 mr-2" /> {applying ? 'Applying...' : 'Confirm Substitution'}
+                          <Check className="h-4 w-4 mr-2" /> {applying ? 'Wird gespeichert …' : 'Auswechslung speichern'}
                         </Button>
                         <Button
                           variant="outline"
                           className="border-border"
-                          onClick={() => { setResult(null); setPlayerOut(''); setPlayerIn(''); }}
+                          disabled={applying}
+                          onClick={() => { resetPreview(); setPlayerOut(''); setPlayerIn(''); }}
                         >
-                          <X className="h-4 w-4 mr-2" /> Cancel
+                          <X className="h-4 w-4 mr-2" /> Abbrechen
                         </Button>
                       </div>
                     )}
@@ -195,7 +210,7 @@ export default function GhostMode() {
         <div className="space-y-4">
           {result && (
             <div>
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Before</h3>
+              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Vorher</h3>
               <Card className="bg-card border-border overflow-hidden opacity-60">
                 <CardContent className="p-0">
                   <Pitch
@@ -212,7 +227,7 @@ export default function GhostMode() {
             </div>
           )}
           <div>
-            {result && <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">After</h3>}
+            {result && <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">Nachher</h3>}
             <Card className={`bg-card border-border overflow-hidden ${result ? 'ring-1 ring-primary/40' : ''}`}>
               <CardContent className="p-0">
                 <Pitch

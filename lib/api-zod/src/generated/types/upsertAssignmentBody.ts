@@ -9,6 +9,14 @@
 export interface UpsertAssignmentBody {
   roleId: string;
   playerId: string;
-  backupPlayerId?: string;
-  notes?: string;
+  /**
+   * Omit to keep the stored backup player, send null to remove it.
+   * @nullable
+   */
+  backupPlayerId?: string | null;
+  /**
+   * Omit to keep the stored notes, send null to remove them.
+   * @nullable
+   */
+  notes?: string | null;
 }

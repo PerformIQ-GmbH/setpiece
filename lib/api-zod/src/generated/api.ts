@@ -1225,8 +1225,14 @@ export const UpsertAssignmentParams = zod.object({
 export const UpsertAssignmentBody = zod.object({
   roleId: zod.string(),
   playerId: zod.string(),
-  backupPlayerId: zod.string().optional(),
-  notes: zod.string().optional(),
+  backupPlayerId: zod
+    .string()
+    .nullish()
+    .describe("Omit to keep the stored backup player, send null to remove it."),
+  notes: zod
+    .string()
+    .nullish()
+    .describe("Omit to keep the stored notes, send null to remove them."),
 });
 
 export const UpsertAssignmentResponse = zod.object({

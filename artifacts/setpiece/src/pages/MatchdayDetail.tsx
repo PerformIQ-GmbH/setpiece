@@ -23,6 +23,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { SheetFormat } from '@/utils/lockerSheetPdf';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { describeShareError, isLinkValid, isReleased, resolvePrintLink } from '@/lib/matchdayPack';
 
 export default function MatchdayDetail() {
   const [, params] = useRoute('/teams/:teamId/matchdays/:matchdayId');
@@ -32,10 +34,11 @@ export default function MatchdayDetail() {
   const { data: matchday, refetch } = useGetMatchday(teamId, matchdayId);
   const { data: allSetPieces } = useListSetPieces(teamId);
   const { data: players } = useListPlayers(teamId);
-  const { data: shareLinks } = useListShareLinks(teamId);
+  const { data: shareLinks, refetch: refetchShareLinks } = useListShareLinks(teamId);
   const addToMatchday = useAddSetPieceToMatchday();
   const removeFromMatchday = useRemoveSetPieceFromMatchday();
   const createShareLink = useCreateShareLink();
+  const { toast } = useToast();
 
   const [addOpen, setAddOpen] = useState(false);
   const [collectionId, setCollectionId] = useState('');
@@ -97,25 +100,32 @@ export default function MatchdayDetail() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamId, pieceIdsKey]);
 
-  // Echter Freigabelink für den QR-Code, sonst die App-Startseite.
+  // QR-Code zum gültigen Spielerlink. Ohne Link entsteht das PDF ohne QR-Code,
+  // und die Meldung sagt weshalb. Ein QR-Code zur Startseite hilft keinem Spieler.
   const makeMatchdayQr = async (QRCode: { toDataURL: (text: string, opts: object) => Promise<string> }) => {
-    let shareUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
+    let link;
     try {
-      const link = await createShareLink.mutateAsync({
-        teamId,
-        data: { matchdayScope: matchdayId },
+      // Frisch laden: ein zwischengespeicherter Link kann inzwischen widerrufen sein.
+      const { data: links } = await refetchShareLinks({ throwOnError: true });
+      link = await resolvePrintLink(links ?? [], matchdayId, async () => {
+        const created = await createShareLink.mutateAsync({ teamId, data: { matchdayScope: matchdayId } });
+        refetchShareLinks();
+        return created;
       });
-      shareUrl = `${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`;
     } catch (err) {
-      console.warn('Could not create share link for QR, falling back to base URL.', err);
+      return { shareUrl: null, qrDataUrl: null, notice: { title: 'PDF ohne QR-Code erstellt', description: describeShareError(err), variant: 'destructive' as const } };
     }
+    const shareUrl = `${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`;
+    const notice = link.expiresAt
+      ? { title: 'QR-Code ist befristet', description: `Der gedruckte QR-Code funktioniert bis ${new Date(link.expiresAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}.` }
+      : null;
     const qrDataUrl = await QRCode.toDataURL(shareUrl, {
       width: 600,
       margin: 1,
       errorCorrectionLevel: 'M',
       color: { dark: '#0b1f12', light: '#ffffff' },
     });
-    return { shareUrl, qrDataUrl };
+    return { shareUrl, qrDataUrl, notice };
   };
 
   const handleExportLockerSheet = async (format: SheetFormat) => {
@@ -131,7 +141,7 @@ export default function MatchdayDetail() {
       ]);
       const jsPDF = jsPDFMod.default;
       const QRCode = QRCodeMod.default ?? QRCodeMod;
-      const { qrDataUrl } = await makeMatchdayQr(QRCode);
+      const { qrDataUrl, notice } = await makeMatchdayQr(QRCode);
       const pieces = matchday.setPieces || [];
       const details = await Promise.allSettled(pieces.map(sp => getSetPiece(teamId, sp.id)));
       const playerList = (players || []).map((p: Player) => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, shirtNumber: p.shirtNumber }));
@@ -145,7 +155,7 @@ export default function MatchdayDetail() {
         // nur der freigegebene Stand; Varianten-Bretter ohne Freigabe fehlen dort.
         const status = detail?.status ?? sp.status;
         const publication = rawBoard.publishedContent as { boardData?: Record<string, unknown>; roles?: typeof currentRoles } | undefined;
-        const released = (status === 'ready' || status === 'active_matchday') && (!!publication?.boardData || !Array.isArray(rawBoard.variants));
+        const released = isReleased(status) && (!!publication?.boardData || !Array.isArray(rawBoard.variants));
         if (!released) {
           return { title: sp.title, category: sp.category, variants: [{ name: '', note: 'Noch nicht für Spieler freigegeben', phases: [] }] };
         }
@@ -194,6 +204,7 @@ export default function MatchdayDetail() {
         generatedLabel: `Stand ${new Date().toLocaleDateString('de-CH')}`,
       });
       pdf.save(`${team?.name || 'team'}_${matchday.title}_garderobe_${format.toUpperCase()}.pdf`);
+      if (notice) toast(notice);
     } catch (err) {
       console.error('PDF export error:', err);
     } finally {
@@ -260,7 +271,7 @@ export default function MatchdayDetail() {
 
       fillPageBackground('p');
 
-      const { shareUrl, qrDataUrl } = await makeMatchdayQr(QRCode);
+      const { shareUrl, qrDataUrl, notice } = await makeMatchdayQr(QRCode);
 
       // ─── COVER PAGE ────────────────────────────────────────────────────
       pdf.setFont('helvetica', 'bold');
@@ -303,20 +314,22 @@ export default function MatchdayDetail() {
       const qrSize = 70;
       const qrX = PW_P - MARGIN - qrSize;
       const qrY = 120;
-      pdf.setDrawColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-      pdf.setLineWidth(0.6);
-      pdf.setFillColor(247, 250, 247);
-      pdf.roundedRect(qrX - 6, qrY - 6, qrSize + 12, qrSize + 26, 3, 3, 'FD');
-      pdf.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(10);
-      pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-      pdf.text('Scan for player view', qrX + qrSize / 2, qrY + qrSize + 8, { align: 'center' });
-      pdf.setFont('helvetica', 'normal');
-      pdf.setFontSize(7);
-      pdf.setTextColor(120, 120, 120);
-      const urlLine = shareUrl.length > 36 ? shareUrl.slice(0, 36) + '…' : shareUrl;
-      pdf.text(urlLine, qrX + qrSize / 2, qrY + qrSize + 13, { align: 'center' });
+      if (qrDataUrl) {
+        pdf.setDrawColor(brandGreen[0], brandGreen[1], brandGreen[2]);
+        pdf.setLineWidth(0.6);
+        pdf.setFillColor(247, 250, 247);
+        pdf.roundedRect(qrX - 6, qrY - 6, qrSize + 12, qrSize + 26, 3, 3, 'FD');
+        pdf.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10);
+        pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
+        pdf.text('Scan for player view', qrX + qrSize / 2, qrY + qrSize + 8, { align: 'center' });
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(7);
+        pdf.setTextColor(120, 120, 120);
+        const urlLine = shareUrl.length > 36 ? shareUrl.slice(0, 36) + '…' : shareUrl;
+        pdf.text(urlLine, qrX + qrSize / 2, qrY + qrSize + 13, { align: 'center' });
+      }
 
       // Cover-page coaching notes block.
       let coverNotesY = 140;
@@ -574,6 +587,7 @@ export default function MatchdayDetail() {
       }
 
       pdf.save(`${team?.name || 'team'}_${matchday.title}_matchpack.pdf`);
+      if (notice) toast(notice);
     } catch (err) {
       console.error('PDF export error:', err);
     } finally {
@@ -699,8 +713,9 @@ export default function MatchdayDetail() {
       const link = await createShareLink.mutateAsync({ teamId, data: body });
       const url = `${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`;
       setShareLink(url);
+      refetchShareLinks();
     } catch (err) {
-      setShareError(err instanceof Error ? err.message : 'Failed to create share link.');
+      setShareError(describeShareError(err));
     }
   };
 
@@ -732,12 +747,12 @@ export default function MatchdayDetail() {
   const totalRolesAll = pieceStats.reduce((sum, p) => sum + p.totalRoles, 0);
   const assignedRolesAll = pieceStats.reduce((sum, p) => sum + p.assignedRoles, 0);
   const openRoles = totalRolesAll - assignedRolesAll;
-  const notReadyCount = packPieces.filter(sp => sp.status !== 'ready').length;
+  const notReadyCount = packPieces.filter(sp => !isReleased(sp.status)).length;
 
   const hasSquad = (matchday?.squad?.starters?.length ?? 0) > 0;
   const hasPieces = packPieces.length > 0;
   const rolesComplete = totalRolesAll > 0 && openRoles === 0;
-  const isShared = (shareLinks ?? []).some(l => l.matchdayScope === matchdayId && !l.revokedAt);
+  const isShared = (shareLinks ?? []).some(l => l.matchdayScope === matchdayId && isLinkValid(l));
   const readinessComplete = hasPieces && notReadyCount === 0;
 
   const packSteps = [
@@ -884,7 +899,7 @@ export default function MatchdayDetail() {
       ) : (
         <div className="space-y-2">
           {pieceStats.map(({ sp, detail, totalRoles, assignedRoles, missing, isOffensive, loaded }, idx) => {
-            const ready = loaded && totalRoles > 0 && missing === 0 && sp.status === 'ready';
+            const ready = loaded && totalRoles > 0 && missing === 0 && isReleased(sp.status);
             return (
               <motion.div key={sp.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.04 }}>
                 <Card className="overflow-hidden group hover:border-white/[0.12] transition-all">
@@ -1040,7 +1055,7 @@ export default function MatchdayDetail() {
               </div>
 
               {shareError && (
-                <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
+                <div role="alert" className="p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
                   {shareError}
                 </div>
               )}

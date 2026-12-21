@@ -16,6 +16,7 @@ import BrandLogo from '@/components/BrandLogo';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { TemplateDetail } from '@/components/templates/TemplateDetail';
 import { TemplateMedia } from '@/components/templates/TemplateMedia';
+import { describeError } from '@/lib/apiErrors';
 import { STANDARD_PROFILE_TAG_OPTIONS } from '@/lib/roleSuitability';
 import { KIND_LABELS, NO_FILTERS, categoryLabel, filterTemplates, recommendTemplates, sortTemplates, type Experience, type Kind } from '@/lib/templateFilters';
 import {
@@ -69,19 +70,6 @@ async function copyText(text: string): Promise<boolean> {
       return false;
     }
   }
-}
-
-/** Server messages are English; coaches get what to do next. */
-const LIMIT_NOUN: Record<string, string> = { players: 'Spieler', set_pieces: 'Standards (archivierte zählen mit)', share_links: 'Spielerlinks', matchdays: 'Spieltage' };
-
-function describeError(err: unknown, fallback: string): string {
-  const e = err as { status?: number; data?: { error?: string; limit?: number; entityType?: string } | null };
-  if (e?.status === 403 && e.data?.error === 'Plan limit reached') {
-    const noun = LIMIT_NOUN[e.data.entityType ?? ''];
-    return `${noun && e.data.limit != null ? `Dein Plan erlaubt höchstens ${e.data.limit} ${noun}.` : 'Das Limit deines Plans ist erreicht.'} Du kannst später aufräumen oder auf einen grösseren Plan wechseln.`;
-  }
-  if (e?.status === 401) return 'Du bist abgemeldet. Bitte melde dich neu an.';
-  return fallback;
 }
 
 function Rating({ label, hint, value, onChange }: { label: string; hint: string; value: number; onChange: (v: number) => void }) {
