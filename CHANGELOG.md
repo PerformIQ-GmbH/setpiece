@@ -1,5 +1,10 @@
 # Änderungen
 
+## Gratistarif: Limits wie auf der Preisseite · unveröffentlicht
+
+- Der Gratistarif erlaubt 15 Spieler, 3 Standards, 2 Spieltage und 3 aktive Links (vorher 25, 5, 3 und 5). Bestehende Inhalte bleiben erhalten; wer darüber liegt, kann nur nichts Neues anlegen.
+- Preisseite und App beziehen die Limits aus derselben Quelle.
+
 ## Admin: Trichter und Team-Übersicht · unveröffentlicht
 
 - «Weg neuer Trainer» zeigt, bei welchem Schritt zwischen Registrierung und erstem Quiz Trainer abspringen.

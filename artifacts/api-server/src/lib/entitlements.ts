@@ -10,12 +10,14 @@ export interface TierLimits {
   maxShareLinks: number;
 }
 
+// Einzige Quelle für die Limits: Die Preisseite bezieht ihre Zahlen von hier (routes/pricing).
+// Geprüft wird nur beim Anlegen. Teams über dem Limit behalten alles, was sie schon haben.
 const TIER_LIMITS: Record<string, TierLimits> = {
   free: {
-    maxPlayers: 25,
-    maxSetPieces: 5,
-    maxMatchdays: 3,
-    maxShareLinks: 5,
+    maxPlayers: 15,
+    maxSetPieces: 3,
+    maxMatchdays: 2,
+    maxShareLinks: 3,
   },
   solo_coach: {
     maxPlayers: 30,

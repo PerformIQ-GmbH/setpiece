@@ -42,11 +42,11 @@ test('if no link can be created, the longest valid temporary link is used with i
 });
 
 test('messages separate plan limit, missing head coach rights, sign-out and connection errors', () => {
-  assert.match(describeShareError(limitError('share_links', 5)), /höchstens 5 Spielerlinks.*Preise/);
+  assert.match(describeShareError(limitError('share_links', 3)), /höchstens 3 Spielerlinks.*Preise/);
   assert.match(describeShareError(headCoachError), /nur der Cheftrainer/);
   assert.match(describeShareError(new TypeError('Failed to fetch')), /Verbindung/);
-  assert.match(describeError(limitError('matchdays', 3), 'Fallback'), /höchstens 3 Spieltage/);
-  assert.match(describeError(limitError('players', 25), 'Fallback'), /höchstens 25 Spieler\./);
+  assert.match(describeError(limitError('matchdays', 2), 'Fallback'), /höchstens 2 Spieltage/);
+  assert.match(describeError(limitError('players', 15), 'Fallback'), /höchstens 15 Spieler\./);
   assert.match(describeError({ status: 401 }, 'Fallback'), /abgemeldet/);
   assert.equal(describeError(headCoachError, 'Fallback'), 'Fallback');
 });
