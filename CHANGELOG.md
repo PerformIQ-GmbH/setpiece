@@ -4,6 +4,7 @@
 
 - Das Quiz ist durchgehend auf Deutsch und enthält eine Auswahlfrage zum eigenen Laufweg oder zur eigenen Rolle, abgeleitet aus den Eingaben des Trainers.
 - Eine falsche Antwort oder ein «Nein» erscheint beim Trainer immer als «noch nicht bestanden». Frühere Ergebnisse bleiben erhalten.
+- Nach «Nächste Frage» und nach dem Abschicken beginnt die Seite wieder oben. Am Handy lag die neue Frage vorher ausserhalb des Bilds.
 
 ## Einwurf und Zeichenwerkzeuge · 14.12.2026
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useRoute } from 'wouter';
 import { getGetPlayerSpecificViewQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -30,6 +30,11 @@ export default function PlayerQuiz() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [result, setResult] = useState<{ passed: boolean; score: number; correct?: number; total: number } | null>(null);
+
+  // Neue Frage und Ergebnis beginnen oben, auch wenn der Knopf unten angetippt wurde.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [currentIdx, result]);
 
   const setPiece = sharedData?.setPieces.find(piece => piece.id === setPieceId);
 
