@@ -1,5 +1,12 @@
 # Status · SETPIECE
 
+## Abnahme von Quiz und Spieltag in der Testumgebung · 22.12.2026
+
+- **Geprüft** mit Hauptstand `1b1f86d`, erfundenem Team und echter Testdatenbank: Quiz falsch und richtig mit Traineransicht, zwei Auswechslungen mit Ersatzspieler und Notiz, Drucken mit und ohne QR-Code, Limits für Spieler, Spieltage und Links. Keine Warnungen im Serverprotokoll.
+- **Behoben** auf `fix/quiz-scroll`: Nach «Nächste Frage» blieb die Seite unten stehen, am Handy lag die neue Frage ausserhalb des Bilds. Regression in `artifacts/setpiece/tests/quiz-scroll.test.mjs` (Edge, 360 und 390 Pixel).
+- **Nicht geprüft:** echte Handys, Safari und das Scannen des QR-Codes.
+- **Offen:** Deployment und Kontrolle in der Produktion.
+
 ## Spieltag, Auswechslung und Planlimits · 22.12.2026
 
 - **Umgesetzt:** Die Spieltag-Checkliste zählt Standards mit Status `active_matchday` als bereit. Drucken verwendet den gültigen Spielerlink des Spieltags wieder. Ist kein Link möglich, entsteht das PDF ohne QR-Code und mit Meldung. Abgelaufene und widerrufene Links zählen nicht mehr zum Planlimit; die Limits selbst sind unverändert. In der Ghost-Ansicht wird jede Auswechslung einzeln gespeichert, Ersatzspieler und Notizen bleiben erhalten. Beim Anlegen von Spieltagen und Spielern erscheint das Planlimit im Formular. Keine Änderung am Datenbankschema.
