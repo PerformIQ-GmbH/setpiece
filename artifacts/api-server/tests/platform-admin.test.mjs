@@ -234,8 +234,8 @@ test('Team-Übersicht: Inaktivität, Limitnähe nach wirksamem Tarif, Filter, Su
   const day = 86_400_000;
   assert.equal(describeTeam(row('a', { last_activity_at: new Date(now - 14 * day) }), undefined, now).inactive, true);
   assert.equal(describeTeam(row('a', { last_activity_at: new Date(now - 14 * day + 1) }), undefined, now).inactive, false);
-  assert.equal(describeTeam(row('a', { set_pieces: 3 }), undefined, now).nearLimit, false);
-  assert.equal(describeTeam(row('a', { set_pieces: 4 }), undefined, now).nearLimit, true);
+  assert.equal(describeTeam(row('a', { set_pieces: 2 }), undefined, now).nearLimit, false);
+  assert.equal(describeTeam(row('a', { set_pieces: 3 }), undefined, now).nearLimit, true);
   const granted = describeTeam(row('a', { set_pieces: 4 }), { tier: 'team', expiresAt: null }, now);
   assert.deepEqual([granted.effectiveTier, granted.billingTier, granted.nearLimit], ['team', 'free', false]);
   assert.equal(matchesFilter(describeTeam(row('a', { internal: true, set_pieces: 0 }), undefined, now), 'no_set_piece'), false);

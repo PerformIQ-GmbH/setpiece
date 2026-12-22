@@ -902,12 +902,12 @@ test("a backup player who comes on is no longer their own backup", async () => {
   assert.equal(f.db.data.roleAssignmentsTable[0].notes, "Kurzer Anlauf");
 });
 
-test("only valid share links use up the plan limit; the limits and other counts stay unchanged", async () => {
+test("only valid share links use up the plan limit", async () => {
   const past = new Date(Date.now() - 60_000), future = new Date(Date.now() + 3_600_000);
   const link = (id, extra = {}) => ({ id, teamId: "team", expiresAt: null, revokedAt: null, ...extra });
   const data = {
-    teamsTable: [{ id: "team", tier: "free" }], matchdaysTable: [1, 2, 3].map(id => ({ id, teamId: "team" })), playersTable: [], setPiecesTable: [],
-    shareLinksTable: [link("a"), link("b", { expiresAt: future }), link("c"), link("d"),
+    teamsTable: [{ id: "team", tier: "free" }], matchdaysTable: [1, 2].map(id => ({ id, teamId: "team" })), playersTable: [], setPiecesTable: [],
+    shareLinksTable: [link("a"), link("b", { expiresAt: future }),
       link("revoked", { revokedAt: past }), link("expired", { expiresAt: past }), link("foreign", { teamId: "other-team" })],
   };
   const db = { select: shape => ({ from: table => ({ async where(condition) {
@@ -919,13 +919,34 @@ test("only valid share links use up the plan limit; the limits and other counts 
     "./teamAccess": { teamAccess: async (_team, tier) => ({ effectiveTier: tier }) },
   });
   assert.equal(await checkEntitlement("team", "share_links", response()), true);
-  data.shareLinksTable.push(link("e"));
+  data.shareLinksTable.push(link("c"));
   const full = response();
   assert.equal(await checkEntitlement("team", "share_links", full), false);
   assert.equal(full.statusCode, 403);
-  assert.equal(full.body.current, 5);
-  assert.equal(full.body.limit, 5);
+  assert.equal(full.body.current, 3);
+  assert.equal(full.body.limit, 3);
   assert.equal(await checkEntitlement("team", "matchdays", response()), false);
+});
+
+test("pricing page advertises exactly the enforced limits, and every number is translated", async () => {
+  const entitlements = load("artifacts/api-server/src/lib/entitlements.ts", { "@workspace/db": { db: {}, ...schema }, "drizzle-orm": orm, "./teamAccess": {} });
+  const h = harness();
+  load("artifacts/api-server/src/routes/pricing.ts", {
+    express: h.express, "drizzle-orm": { sql: () => "" }, "@workspace/db": { db: { execute: async () => ({ rows: [] }) } }, "../lib/entitlements": entitlements,
+  }, Date, { process: { env: {} } });
+  const { body } = await invoke(h.routes, "GET /pricing", request());
+  assert.deepEqual({ ...body.tiers[0].limits }, { maxPlayers: 15, maxSetPieces: 3, maxMatchdays: 2, maxShareLinks: 3 });
+  const page = fs.readFileSync("artifacts/setpiece/src/pages/Pricing.tsx", "utf8");
+  for (const tier of body.tiers) {
+    const limits = entitlements.getTierLimits(tier.id);
+    assert.deepEqual({ ...tier.limits }, { ...limits });
+    for (const feature of [`Up to ${limits.maxPlayers} players`, `${limits.maxSetPieces} set pieces`, `${limits.maxMatchdays} matchdays`, `QR sharing (${limits.maxShareLinks} links)`]) {
+      assert.ok(tier.features.includes(feature), `${tier.id}: ${feature}`);
+      assert.ok(page.includes(`'${feature}':`), `Übersetzung fehlt: ${feature}`);
+    }
+  }
+  const { maxPlayers, maxSetPieces } = entitlements.getTierLimits("free");
+  for (const file of ["Landing", "DemoReadiness"]) assert.ok(fs.readFileSync(`artifacts/setpiece/src/pages/${file}.tsx`, "utf8").includes(`bis zu ${maxPlayers} Spielern und ${maxSetPieces} Standards`), file);
 });
 
 const syntheticJoinProfile = {

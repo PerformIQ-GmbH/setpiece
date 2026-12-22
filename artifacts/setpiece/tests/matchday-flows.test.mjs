@@ -115,10 +115,10 @@ test('Mehrfaches Drucken braucht nur einen Spielerlink', async () => {
 });
 
 test('Ohne möglichen Link erscheint eine Meldung statt eines falschen QR-Codes', async () => {
-  const limited = await open(matchPath, { shareFailure: planLimit('share_links', 5) });
+  const limited = await open(matchPath, { shareFailure: planLimit('share_links', 3) });
   await print(limited.page, /A4/, 'garderobe-limit');
   await toast(limited.page, 'PDF ohne QR-Code erstellt').waitFor();
-  await limited.page.getByText(/höchstens 5 Spielerlinks/).first().waitFor();
+  await limited.page.getByText(/höchstens 3 Spielerlinks/).first().waitFor();
   await shot(limited.page, 'druck-limit');
   await print(limited.page, /Detailmappe/, 'mappe-limit');
   await limited.context.close();
@@ -164,23 +164,23 @@ test('Zwei Auswechslungen nacheinander werden beide gespeichert', async () => {
 });
 
 test('Planlimit bei Spieltagen und Spielern erscheint im Formular', async () => {
-  const matchdays = await open(`${team}/matchdays`, { createFailure: planLimit('matchdays', 3), width: 390 });
+  const matchdays = await open(`${team}/matchdays`, { createFailure: planLimit('matchdays', 2), width: 390 });
   await matchdays.page.getByRole('button', { name: 'New Matchday' }).click();
   await matchdays.page.getByPlaceholder('e.g. Round 12 vs City').fill('Runde 4');
   await matchdays.page.getByRole('dialog').getByRole('button', { name: 'Create Matchday' }).click();
-  await matchdays.page.getByRole('alert').getByText(/höchstens 3 Spieltage/).waitFor();
+  await matchdays.page.getByRole('alert').getByText(/höchstens 2 Spieltage/).waitFor();
   assert.equal(await matchdays.page.getByPlaceholder('e.g. Round 12 vs City').inputValue(), 'Runde 4', 'Eingaben bleiben erhalten');
   assert.deepEqual(matchdays.state.pageErrors, []);
   await shot(matchdays.page, 'limit-spieltage');
   await matchdays.context.close();
 
-  const players = await open(`${team}/players`, { createFailure: planLimit('players', 25), width: 390 });
+  const players = await open(`${team}/players`, { createFailure: planLimit('players', 15), width: 390 });
   await players.page.getByRole('button', { name: 'Add Player' }).click();
   const dialog = players.page.getByRole('dialog');
   const required = dialog.locator('input[required]');
   for (let i = 0; i < await required.count(); i++) await required.nth(i).fill('Fiktiv');
   await dialog.locator('button[type="submit"]').click();
-  await dialog.getByRole('alert').getByText(/höchstens 25 Spieler/).waitFor();
+  await dialog.getByRole('alert').getByText(/höchstens 15 Spieler/).waitFor();
   assert.deepEqual(players.state.pageErrors, []);
   await shot(players.page, 'limit-spieler');
   await players.context.close();

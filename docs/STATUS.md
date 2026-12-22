@@ -1,10 +1,16 @@
 # Status · SETPIECE
 
+## Gratistarif auf 15 / 3 / 2 / 3 · 22.12.2026
+
+- **Entscheid (Vince):** Die App gilt mit den tieferen Zahlen der Preisseite, damit Trainer auf Solo Coach wechseln.
+- **Umgesetzt** auf `fix/gratis-limits`: 15 Spieler, 3 Standards, 2 Spieltage, 3 aktive Links. Einzige Quelle ist `artifacts/api-server/src/lib/entitlements.ts`. Geprüft wird nur beim Anlegen, bestehende Inhalte bleiben.
+- **Offen:** Merge und Deployment. Die Preisseite nennt Quiz, Rückmeldungen, Wechselvorschau und PDF als Solo-Funktionen; der Gratistarif sperrt sie in der App nicht.
+
 ## Admin: Trichter und Team-Übersicht · 22.12.2026
 
 - **Umgesetzt** auf `feature/admin-trichter-teams`: Weg neuer Trainer, Tab «Teams», Tab «Protokoll», Benutzerliste nach Anmeldedatum, Kennzahlen ohne eigene Konten und Testkonten. Details in [ADMIN](ADMIN.md). Keine Änderung am Datenbankschema.
 - **Geprüft** mit erfundenen Daten: Abfragen gegen PostgreSQL im Arbeitsspeicher (PGlite) mit dem Schema aus dem Repository, Ansicht in Edge bei 390 und 1280 Pixeln, Regressionen in `artifacts/api-server/tests/platform-admin.test.mjs`.
-- **Offen:** Merge, Deployment und Ansicht mit den echten Zahlen. Optional `PLATFORM_INTERNAL_EMAILS` setzen.
+- **Live seit 22.12.2026:** PR #45 (`13d4781`), Revision `setpiece-production-main-13d4781`, Ansicht mit echten Zahlen von Vince bestätigt. Rückweg: `setpiece-production-main-16f950b`. Optional `PLATFORM_INTERNAL_EMAILS` setzen.
 
 ## Abnahme von Quiz und Spieltag in der Testumgebung · 22.12.2026
 

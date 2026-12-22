@@ -1,8 +1,12 @@
 import { Router, type IRouter } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { getTierLimits } from "../lib/entitlements";
 
 const router: IRouter = Router();
+const free = getTierLimits("free");
+const solo = getTierLimits("solo_coach");
+const team = getTierLimits("team");
 
 router.get("/pricing", async (_req, res): Promise<void> => {
   let soloPriceId: string | null = null;
@@ -41,13 +45,13 @@ router.get("/pricing", async (_req, res): Promise<void> => {
         stripePriceId: null,
         features: [
           "1 team",
-          "Up to 15 players",
-          "3 set pieces",
-          "2 matchdays",
+          `Up to ${free.maxPlayers} players`,
+          `${free.maxSetPieces} set pieces`,
+          `${free.maxMatchdays} matchdays`,
           "Basic templates",
-          "QR sharing (3 links)",
+          `QR sharing (${free.maxShareLinks} links)`,
         ],
-        limits: { maxPlayers: 15, maxSetPieces: 3, maxMatchdays: 2, maxShareLinks: 3 },
+        limits: free,
         highlighted: false,
         cta: "Get Started",
       },
@@ -60,11 +64,11 @@ router.get("/pricing", async (_req, res): Promise<void> => {
         stripePriceId: soloPriceId,
         features: [
           "1 team",
-          "Up to 30 players",
-          "20 set pieces",
-          "20 matchdays",
+          `Up to ${solo.maxPlayers} players`,
+          `${solo.maxSetPieces} set pieces`,
+          `${solo.maxMatchdays} matchdays`,
           "All templates",
-          "QR sharing (20 links)",
+          `QR sharing (${solo.maxShareLinks} links)`,
           "Player quiz",
           "Readiness dashboard",
           "Ghost mode",
@@ -72,7 +76,7 @@ router.get("/pricing", async (_req, res): Promise<void> => {
           "Matchday management",
           "Priority support",
         ],
-        limits: { maxPlayers: 30, maxSetPieces: 20, maxMatchdays: 20, maxShareLinks: 20 },
+        limits: solo,
         highlighted: true,
         cta: "Upgrade",
       },
@@ -85,11 +89,11 @@ router.get("/pricing", async (_req, res): Promise<void> => {
         stripePriceId: teamPriceId,
         features: [
           "Multiple teams",
-          "Up to 100 players",
-          "100 set pieces",
-          "100 matchdays",
+          `Up to ${team.maxPlayers} players`,
+          `${team.maxSetPieces} set pieces`,
+          `${team.maxMatchdays} matchdays`,
           "All templates",
-          "QR sharing (100 links)",
+          `QR sharing (${team.maxShareLinks} links)`,
           "Player quiz",
           "Readiness dashboard",
           "Ghost mode",
@@ -100,7 +104,7 @@ router.get("/pricing", async (_req, res): Promise<void> => {
           "Priority support",
           "Audit trail",
         ],
-        limits: { maxPlayers: 100, maxSetPieces: 100, maxMatchdays: 100, maxShareLinks: 100 },
+        limits: team,
         highlighted: false,
         cta: "Upgrade",
       },
