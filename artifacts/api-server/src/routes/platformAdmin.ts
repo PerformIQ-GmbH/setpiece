@@ -1,5 +1,5 @@
 import { Router, type ErrorRequestHandler, type IRouter } from "express";
-import { asc, eq, inArray, or, sql } from "drizzle-orm";
+import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import {
   db, usersTable, teamsTable, membershipsTable, complimentaryTiers,
@@ -9,6 +9,7 @@ import { isAdminUser } from "../lib/platformAdmin";
 import { resolveComplimentaryAccess } from "../lib/teamAccess";
 import { effectivePilotTier, pilotEnabled } from "../lib/pilot";
 import { loadAdminStats } from "../lib/adminStats";
+import { loadAdminTeams, teamFilters } from "../lib/adminTeams";
 
 const router: IRouter = Router();
 
@@ -56,7 +57,7 @@ router.get("/platform-admin/users", async (req, res) => {
   }).from(usersTable).where(q ? or(
     sql`${usersTable.email} ILIKE ${pattern}`,
     sql`concat_ws(' ', ${usersTable.firstName}, ${usersTable.lastName}) ILIKE ${pattern}`,
-  ) : undefined).orderBy(asc(usersTable.email), asc(usersTable.id)).limit(pageSize + 1).offset(offset);
+  ) : undefined).orderBy(desc(usersTable.createdAt), asc(usersTable.id)).limit(pageSize + 1).offset(offset);
   const page = users.slice(0, pageSize);
   const memberships = page.length ? await db.select({
     userId: membershipsTable.userId, role: membershipsTable.role,
@@ -83,6 +84,37 @@ router.get("/platform-admin/users", async (req, res) => {
     })),
     hasMore: users.length > pageSize,
   });
+});
+
+const teamsQuery = listQuery.extend({ filter: z.enum(teamFilters).default("all") });
+
+router.get("/platform-admin/teams", async (req, res) => {
+  const query = teamsQuery.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "Invalid search" });
+    return;
+  }
+  res.json(await loadAdminTeams({ ...query.data, pageSize }));
+});
+
+router.get("/platform-admin/access-events", async (req, res) => {
+  const query = listQuery.pick({ offset: true }).safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: "Invalid page" });
+    return;
+  }
+  // Team oder Admin können inzwischen gelöscht sein; der Eintrag bleibt trotzdem sichtbar.
+  const events = await db.select({
+    id: complimentaryAccessEventsTable.id, action: complimentaryAccessEventsTable.action,
+    tier: complimentaryAccessEventsTable.tier, expiresAt: complimentaryAccessEventsTable.expiresAt,
+    reason: complimentaryAccessEventsTable.reason, createdAt: complimentaryAccessEventsTable.createdAt,
+    teamName: teamsTable.name, adminEmail: usersTable.email,
+  }).from(complimentaryAccessEventsTable)
+    .leftJoin(teamsTable, eq(teamsTable.id, complimentaryAccessEventsTable.teamId))
+    .leftJoin(usersTable, eq(usersTable.id, complimentaryAccessEventsTable.adminId))
+    .orderBy(desc(complimentaryAccessEventsTable.createdAt), asc(complimentaryAccessEventsTable.id))
+    .limit(pageSize + 1).offset(query.data.offset);
+  res.json({ events: events.slice(0, pageSize), hasMore: events.length > pageSize });
 });
 
 const reason = z.string().trim().min(3).max(500);

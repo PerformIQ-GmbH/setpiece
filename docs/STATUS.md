@@ -1,11 +1,17 @@
 # Status · SETPIECE
 
+## Admin: Trichter und Team-Übersicht · 22.12.2026
+
+- **Umgesetzt** auf `feature/admin-trichter-teams`: Weg neuer Trainer, Tab «Teams», Tab «Protokoll», Benutzerliste nach Anmeldedatum, Kennzahlen ohne eigene Konten und Testkonten. Details in [ADMIN](ADMIN.md). Keine Änderung am Datenbankschema.
+- **Geprüft** mit erfundenen Daten: Abfragen gegen PostgreSQL im Arbeitsspeicher (PGlite) mit dem Schema aus dem Repository, Ansicht in Edge bei 390 und 1280 Pixeln, Regressionen in `artifacts/api-server/tests/platform-admin.test.mjs`.
+- **Offen:** Merge, Deployment und Ansicht mit den echten Zahlen. Optional `PLATFORM_INTERNAL_EMAILS` setzen.
+
 ## Abnahme von Quiz und Spieltag in der Testumgebung · 22.12.2026
 
 - **Geprüft** mit Hauptstand `1b1f86d`, erfundenem Team und echter Testdatenbank: Quiz falsch und richtig mit Traineransicht, zwei Auswechslungen mit Ersatzspieler und Notiz, Drucken mit und ohne QR-Code, Limits für Spieler, Spieltage und Links. Keine Warnungen im Serverprotokoll.
 - **Behoben** auf `fix/quiz-scroll`: Nach «Nächste Frage» blieb die Seite unten stehen, am Handy lag die neue Frage ausserhalb des Bilds. Regression in `artifacts/setpiece/tests/quiz-scroll.test.mjs` (Edge, 360 und 390 Pixel).
 - **Nicht geprüft:** echte Handys, Safari und das Scannen des QR-Codes.
-- **Offen:** Deployment und Kontrolle in der Produktion.
+- **Live seit 22.12.2026:** PR #42, #43 und #44, Hauptstand `16f950b`, Cloud-Run-Revision `setpiece-production-main-16f950b` mit 100 Prozent des Traffics. Öffentliche Seiten geprüft, Quizseite mit simulierter API. Rückweg: `setpiece-production-demo-968ac4e`.
 
 ## Spieltag, Auswechslung und Planlimits · 22.12.2026
 

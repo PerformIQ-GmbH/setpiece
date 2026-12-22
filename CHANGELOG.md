@@ -1,5 +1,12 @@
 # Änderungen
 
+## Admin: Trichter und Team-Übersicht · unveröffentlicht
+
+- «Weg neuer Trainer» zeigt, bei welchem Schritt zwischen Registrierung und erstem Quiz Trainer abspringen.
+- Neuer Tab «Teams» mit letzter Bearbeitung, Tarif und belegten Plätzen. Filter für inaktive Teams, Teams ohne Standard und Teams nahe am Tariflimit.
+- Neuer Tab «Protokoll» für Gratiszugänge. Neue Anmeldungen stehen in der Benutzerliste zuoberst.
+- Eigene Konten und Testkonten zählen nicht mehr mit. Weitere Adressen oder Domains lassen sich mit `PLATFORM_INTERNAL_EMAILS` ausnehmen.
+
 ## Spielerquiz · unveröffentlicht
 
 - Das Quiz ist durchgehend auf Deutsch und enthält eine Auswahlfrage zum eigenen Laufweg oder zur eigenen Rolle, abgeleitet aus den Eingaben des Trainers.

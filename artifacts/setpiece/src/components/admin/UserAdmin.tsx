@@ -153,6 +153,7 @@ export function UserAdmin() {
           </div>
         </form>
         {notice && <p role="status" className="rounded-lg bg-primary/10 p-3">{notice}</p>}
+        <p className="text-sm text-muted-foreground">Neueste Anmeldungen zuerst.</p>
         {users.isPending && <p role="status">Benutzer werden geladen …</p>}
         {users.isError && <p role="alert">{users.error.message} <Button variant="link" onClick={() => void users.refetch()}>Erneut laden</Button></p>}
         {users.data?.users.length === 0 && <p>Keine Benutzer gefunden.</p>}
@@ -188,7 +189,7 @@ export function UserAdmin() {
               {selectedTeam === key && <AccessForm team={team} onCancel={() => setSelectedTeam(undefined)} onSaved={message => {
                 setSelectedTeam(undefined);
                 setNotice(message);
-                void queryClient.invalidateQueries({ queryKey: ['platform-admin', 'users'] });
+                void queryClient.invalidateQueries({ queryKey: ['platform-admin'] });
                 void queryClient.invalidateQueries({ queryKey: getListTeamsQueryKey() });
               }} />}
             </div>;

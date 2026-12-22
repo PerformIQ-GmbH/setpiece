@@ -16,12 +16,17 @@ const testUrl = process.env.SETPIECE_PLATFORM_ADMIN_TEST_DATABASE_URL;
 const pool = testUrl ? new pg.Pool({ connectionString: testUrl }) : null;
 
 // Der Stub kennt die Konten der aktuellen Anfrage (Header) und beantwortet db.execute nach Abfragetext.
-const state = { accounts: {}, current: undefined, executed: [], failing: new Set(), grantRows: [], grantSelectError: null };
-const queryText = (query) => query.queryChunks.map((chunk) => (chunk?.value ? chunk.value.join('') : '?')).join('').replace(/\s+/g, ' ').trim();
+const state = { accounts: {}, current: undefined, executed: [], failing: new Set(), grantRows: [], grantSelectError: null, teamRows: [] };
+const queryText = (query) => query.queryChunks.map((chunk) => (chunk?.queryChunks ? queryText(chunk) : Array.isArray(chunk?.value) ? chunk.value.join('') : '?')).join('').replace(/\s+/g, ' ').trim();
 const monday = (date) => new Date(date).toISOString().slice(0, 10);
 const answers = [
+  [/FROM \(VALUES/, () => [
+    { period: 'all', registered: 30, verified: 25, team: 20, set_piece: 12, link: 6, quiz: 4 },
+    { period: 'days90', registered: 10, verified: 9, team: 7, set_piece: 5, link: 2, quiz: 1 },
+  ]],
+  [/last_activity_at/, () => state.teamRows],
   [/GROUP BY 1/, () => [{ week: '2026-11-16', count: 4 }, { week: '2026-09-07', count: 2 }]],
-  [/email_verified/, () => [{ total: 40, verified: 31, new7: 5, new30: 14 }]],
+  [/email_verified/, () => [{ total: 40, internal: 3, verified: 31, new7: 5, new30: 14 }]],
   [/FROM teams t LEFT JOIN pilot_access/, () => [
     { id: 't1', tier: 'free', stripe_status: null, pilot_expires_at: null },
     { id: 't2', tier: 'free', stripe_status: null, pilot_expires_at: '2099-01-01T00:00:00Z' },
@@ -34,10 +39,10 @@ const answers = [
     return [{ team_id: 't1', tier: 'team', expires_at: null }, { team_id: 't5', tier: 'solo_coach', expires_at: '2000-01-01T00:00:00Z' }];
   }],
   [/count\(DISTINCT team_id\)/, () => [{ total: 3 }]],
-  [/FROM players$/, () => [{ total: 120 }]],
-  [/FROM set_pieces$/, () => [{ total: 50, published: 31, draft: 15, archived: 4 }]],
-  [/FROM matchdays$/, () => [{ total: 22, new30: 6 }]],
-  [/FROM quiz_attempts$/, () => [{ completed_total: 300, completed30: 90, passed30: 70, players30: 41 }]],
+  [/FROM players WHERE team_id IN/, () => [{ total: 120 }]],
+  [/FROM set_pieces WHERE team_id IN/, () => [{ total: 50, published: 31, draft: 15, archived: 4 }]],
+  [/FROM matchdays WHERE team_id IN/, () => [{ total: 22, new30: 6 }]],
+  [/FROM quiz_attempts q JOIN players p/, () => [{ completed_total: 300, completed30: 90, passed30: 70, players30: 41 }]],
   [/FROM pilot_access$/, () => [{ total: 5, redeemed: 2 }]],
   [/FROM team_invites/, () => [{ total: 7 }]],
 ];
@@ -74,6 +79,8 @@ const bundled = await build({
       export { resolveComplimentaryAccess, teamAccess } from './lib/teamAccess';
       export { fillWeeks, weekStart, summarizeTeams, loadAdminStats } from './lib/adminStats';
       export { isAdminUser } from './lib/platformAdmin';
+      export { describeTeam, loadAdminTeams, matchesFilter } from './lib/adminTeams';
+      export { internalUser } from './lib/internalAccounts';
     `,
     resolveDir: sourceDir,
     loader: 'ts',
@@ -92,7 +99,7 @@ const compiled = { exports: {} };
 new Function('require', 'module', 'exports', bundled.outputFiles[0].text)(
   id => id === 'drizzle-zod' ? requireDb(id) : require(id), compiled, compiled.exports,
 );
-const { adminRouter, resolveComplimentaryAccess, teamAccess, fillWeeks, weekStart, summarizeTeams, loadAdminStats, isAdminUser } = compiled.exports;
+const { adminRouter, resolveComplimentaryAccess, teamAccess, fillWeeks, weekStart, summarizeTeams, loadAdminStats, isAdminUser, describeTeam, loadAdminTeams, matchesFilter, internalUser } = compiled.exports;
 
 // Fiktive Konten. Die Anmeldung wird über Header simuliert; Rechte prüft der Router selbst.
 state.accounts = {
@@ -132,7 +139,7 @@ const withAdmins = async (value, run) => {
     if (old === undefined) delete process.env.PLATFORM_ADMIN_EMAILS; else process.env.PLATFORM_ADMIN_EMAILS = old;
   }
 };
-const endpoints = ['/stats', '/users'];
+const endpoints = ['/stats', '/users', '/teams', '/access-events'];
 
 test('nicht angemeldet: alle Adminrouten antworten 401', async () => {
   await withAdmins('admin@example.test', async () => {
@@ -193,7 +200,59 @@ test('Kennzahlen aggregieren Benutzer, Teams, Tarife, Standards und Antworten; k
   assert.deepEqual(stats.quiz, { completedTotal: 300, completed30: 90, passed30: 70, players30: 41 });
   assert.deepEqual(stats.pilot, { total: 5, redeemed: 2, open: 3 });
   assert.equal(stats.openInvites, 7);
+  assert.equal(stats.internalUsers, 3);
+  assert.deepEqual(stats.funnel.days90, { registered: 10, verified: 9, team: 7, setPiece: 5, link: 2, quiz: 1 });
+  assert.deepEqual(stats.funnel.days30, { registered: 0, verified: 0, team: 0, setPiece: 0, link: 0, quiz: 0 });
   assert.doesNotMatch(JSON.stringify(stats), /mail|name|token|hash|"id"/i);
+});
+
+test('eigene Konten und Testkonten samt Teams sind aus jeder Benutzer- und Nutzungszahl ausgenommen', async () => {
+  state.executed.length = 0;
+  await loadAdminStats(new Date('2026-11-27T10:00:00Z'));
+  const counted = state.executed.filter((text) => !/FROM (complimentary_access|pilot_access)$/.test(text));
+  assert.equal(counted.length, 10);
+  for (const text of counted) assert.match(text, /split_part\(lower\(\w+\.email\)/, text);
+  const old = process.env.PLATFORM_INTERNAL_EMAILS;
+  process.env.PLATFORM_INTERNAL_EMAILS = ' @Firma.test , kollege@example.test';
+  try {
+    await withAdmins('admin@example.test', async () => {
+      const params = [];
+      const collect = (query) => query.queryChunks.forEach((chunk) => (chunk?.queryChunks ? collect(chunk) : typeof chunk === 'string' && params.push(chunk)));
+      collect(internalUser('u'));
+      assert.deepEqual(params.slice(1), ['admin@example.test', 'firma.test', 'kollege@example.test']);
+      const domains = new RegExp(params[0]);
+      for (const domain of ['verein.test', 'example.invalid', 'example.com', 'resend.dev']) assert.match(domain, domains);
+      for (const domain of ['contest.ch', 'myexample.com', 'test.ch', 'resend.dev.ch']) assert.doesNotMatch(domain, domains);
+    });
+  } finally { if (old === undefined) delete process.env.PLATFORM_INTERNAL_EMAILS; else process.env.PLATFORM_INTERNAL_EMAILS = old; }
+});
+
+test('Team-Übersicht: Inaktivität, Limitnähe nach wirksamem Tarif, Filter, Suche und Seiten', async () => {
+  const now = new Date('2026-11-27T10:00:00Z');
+  const row = (id, extra = {}) => ({ id, name: `FC ${id}`, tier: 'free', created_at: '2026-01-01T00:00:00Z', last_activity_at: '2026-11-26T00:00:00Z',
+    owner_email: `${id}@verein.example`, owner_name: 'Robin Muster', internal: false, pilot_expires_at: null, players: 0, set_pieces: 1, matchdays: 0, share_links: 0, ...extra });
+  const day = 86_400_000;
+  assert.equal(describeTeam(row('a', { last_activity_at: new Date(now - 14 * day) }), undefined, now).inactive, true);
+  assert.equal(describeTeam(row('a', { last_activity_at: new Date(now - 14 * day + 1) }), undefined, now).inactive, false);
+  assert.equal(describeTeam(row('a', { set_pieces: 3 }), undefined, now).nearLimit, false);
+  assert.equal(describeTeam(row('a', { set_pieces: 4 }), undefined, now).nearLimit, true);
+  const granted = describeTeam(row('a', { set_pieces: 4 }), { tier: 'team', expiresAt: null }, now);
+  assert.deepEqual([granted.effectiveTier, granted.billingTier, granted.nearLimit], ['team', 'free', false]);
+  assert.equal(matchesFilter(describeTeam(row('a', { internal: true, set_pieces: 0 }), undefined, now), 'no_set_piece'), false);
+
+  state.teamRows = [row('t9'), row('leer', { set_pieces: 0 }), row('voll', { players: 25 }), row('alt', { last_activity_at: '2026-01-02T00:00:00Z' }), row('eigen', { internal: true })];
+  try {
+    const all = await loadAdminTeams({ q: '', filter: 'all', offset: 1, pageSize: 2 }, now);
+    assert.deepEqual(all.teams.map((team) => team.id), ['leer', 'voll']);
+    assert.equal(all.total, 4);
+    assert.deepEqual(all.counts, { all: 4, inactive: 1, limit: 1, no_set_piece: 1, internal: 1 });
+    assert.deepEqual((await loadAdminTeams({ q: 'VOLL@', filter: 'all', offset: 0, pageSize: 20 }, now)).teams.map((team) => team.id), ['voll']);
+    await withAdmins('admin@example.test', async () => {
+      assert.equal((await request('/teams?filter=internal', 'admin')).status, 200);
+      assert.equal((await request('/teams?filter=unbekannt', 'admin')).status, 400);
+      assert.equal((await request('/access-events?offset=-1', 'admin')).status, 400);
+    });
+  } finally { state.teamRows = []; }
 });
 
 test('der Statistikendpunkt liefert dieselbe Struktur über HTTP', async () => {

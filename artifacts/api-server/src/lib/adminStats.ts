@@ -1,6 +1,8 @@
 // Kennzahlen für das Admin-Dashboard. Nur Zahlen, keine personenbezogenen Daten.
+// Eigene Konten und Testkonten samt ihren Teams zählen nicht mit (siehe internalAccounts).
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { externalTeam, internalUser } from "./internalAccounts";
 import { effectivePilotTier, pilotEnabled } from "./pilot";
 import { isMissingTable, resolveComplimentaryAccess } from "./teamAccess";
 
@@ -72,32 +74,74 @@ async function section<T>(name: string, unavailable: string[], load: () => Promi
   }
 }
 
+export const funnelPeriods = ["days30", "days90", "all"] as const;
+
+/**
+ * Weg neuer Trainer nach Registrierungszeitraum. Gezählt wird der weiteste erreichte Schritt: Wer einen
+ * Link geteilt hat, zählt auch bei Team und Standard, selbst wenn der Standard inzwischen gelöscht ist.
+ * Die E-Mail-Bestätigung steht daneben, weil die App auch ohne sie nutzbar ist. Wer nur über eine
+ * Einladung in einem Team ist, hat diesen Weg nicht vor sich und fehlt hier.
+ */
+async function loadFunnel(now: Date) {
+  const { rows } = await db.execute(sql`
+    WITH owned AS (
+      SELECT t.owner_id,
+        bool_or(EXISTS (SELECT 1 FROM set_pieces s WHERE s.team_id = t.id)) AS set_piece,
+        bool_or(EXISTS (SELECT 1 FROM share_links l WHERE l.team_id = t.id)) AS link,
+        bool_or(EXISTS (SELECT 1 FROM quiz_attempts q JOIN players p ON p.id = q.player_id WHERE p.team_id = t.id AND q.completed_at IS NOT NULL)) AS quiz
+      FROM teams t GROUP BY t.owner_id
+    ), coaches AS (
+      SELECT u.created_at, u.email_verified,
+        CASE WHEN o.quiz THEN 4 WHEN o.link THEN 3 WHEN o.set_piece THEN 2 WHEN o.owner_id IS NOT NULL THEN 1 ELSE 0 END AS step
+      FROM users u LEFT JOIN owned o ON o.owner_id = u.id
+      WHERE NOT ${internalUser("u")}
+        AND (o.owner_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM memberships m WHERE m.user_id = u.id))
+    )
+    SELECT f.period, count(c.step)::int AS registered,
+      count(*) FILTER (WHERE c.email_verified)::int AS verified,
+      count(*) FILTER (WHERE c.step >= 1)::int AS team,
+      count(*) FILTER (WHERE c.step >= 2)::int AS set_piece,
+      count(*) FILTER (WHERE c.step >= 3)::int AS link,
+      count(*) FILTER (WHERE c.step >= 4)::int AS quiz
+    FROM (VALUES ('days30', ${new Date(now.getTime() - 30 * DAY)}::timestamptz), ('days90', ${new Date(now.getTime() - 90 * DAY)}::timestamptz), ('all', '-infinity'::timestamptz)) AS f(period, since)
+      LEFT JOIN coaches c ON c.created_at >= f.since
+    GROUP BY f.period`);
+  return Object.fromEntries(funnelPeriods.map((period) => {
+    const row = rows.find((r) => r.period === period);
+    return [period, {
+      registered: num(row?.registered), verified: num(row?.verified), team: num(row?.team),
+      setPiece: num(row?.set_piece), link: num(row?.link), quiz: num(row?.quiz),
+    }];
+  }));
+}
+
 export async function loadAdminStats(now = new Date()) {
   const unavailable: string[] = [];
   const since7 = new Date(now.getTime() - 7 * DAY);
   const since30 = new Date(now.getTime() - 30 * DAY);
   const sinceWeeks = new Date(weekStart(now).getTime() - (WEEKS - 1) * 7 * DAY);
 
-  const [users, signups, teamRows, grants, activeTeams, players, setPieces, matchdays, quiz, pilot, invites] = await Promise.all([
+  const [users, signups, teamRows, grants, activeTeams, players, setPieces, matchdays, quiz, pilot, invites, funnel] = await Promise.all([
     section("users", unavailable, async () => {
       const { rows } = await db.execute(sql`
-        SELECT count(*)::int AS total,
-          count(*) FILTER (WHERE email_verified)::int AS verified,
-          count(*) FILTER (WHERE created_at >= ${since7})::int AS new7,
-          count(*) FILTER (WHERE created_at >= ${since30})::int AS new30
-        FROM users`);
+        SELECT count(*) FILTER (WHERE NOT internal)::int AS total,
+          count(*) FILTER (WHERE internal)::int AS internal,
+          count(*) FILTER (WHERE NOT internal AND email_verified)::int AS verified,
+          count(*) FILTER (WHERE NOT internal AND created_at >= ${since7})::int AS new7,
+          count(*) FILTER (WHERE NOT internal AND created_at >= ${since30})::int AS new30
+        FROM (SELECT email_verified, created_at, ${internalUser("users")} AS internal FROM users) counted`);
       return rows[0];
     }),
     section("signups", unavailable, async () => {
       const { rows } = await db.execute(sql`
         SELECT date_trunc('week', created_at AT TIME ZONE 'UTC')::date::text AS week, count(*)::int AS count
-        FROM users WHERE created_at >= ${sinceWeeks} GROUP BY 1`);
+        FROM users WHERE created_at >= ${sinceWeeks} AND NOT ${internalUser("users")} GROUP BY 1`);
       return rows as unknown as { week: string; count: number }[];
     }),
     section("teams", unavailable, async () => {
       const { rows } = await db.execute(sql`
         SELECT t.id AS id, t.tier AS tier, t.stripe_subscription_status AS stripe_status, p.expires_at AS pilot_expires_at
-        FROM teams t LEFT JOIN pilot_access p ON p.team_id = t.id`);
+        FROM teams t LEFT JOIN pilot_access p ON p.team_id = t.id WHERE ${externalTeam("t.id")}`);
       return rows;
     }),
     // Gratiszugang kann fehlen, solange die Migration nicht angewandt ist; das ist kein Fehler.
@@ -112,11 +156,11 @@ export async function loadAdminStats(now = new Date()) {
           UNION ALL SELECT team_id FROM matchdays WHERE updated_at >= ${since30}
           UNION ALL SELECT team_id FROM audit_events WHERE created_at >= ${since30}
           UNION ALL SELECT p.team_id FROM quiz_attempts q JOIN players p ON p.id = q.player_id WHERE q.created_at >= ${since30}
-        ) a`);
+        ) a WHERE ${externalTeam("a.team_id")}`);
       return num(rows[0]?.total);
     }),
     section("players", unavailable, async () => {
-      const { rows } = await db.execute(sql`SELECT count(*)::int AS total FROM players`);
+      const { rows } = await db.execute(sql`SELECT count(*)::int AS total FROM players WHERE ${externalTeam("team_id")}`);
       return num(rows[0]?.total);
     }),
     section("setPieces", unavailable, async () => {
@@ -125,21 +169,21 @@ export async function loadAdminStats(now = new Date()) {
           count(*) FILTER (WHERE status IN ('ready', 'active_matchday'))::int AS published,
           count(*) FILTER (WHERE status = 'draft')::int AS draft,
           count(*) FILTER (WHERE status = 'archived')::int AS archived
-        FROM set_pieces`);
+        FROM set_pieces WHERE ${externalTeam("team_id")}`);
       return rows[0];
     }),
     section("matchdays", unavailable, async () => {
       const { rows } = await db.execute(sql`
-        SELECT count(*)::int AS total, count(*) FILTER (WHERE created_at >= ${since30})::int AS new30 FROM matchdays`);
+        SELECT count(*)::int AS total, count(*) FILTER (WHERE created_at >= ${since30})::int AS new30 FROM matchdays WHERE ${externalTeam("team_id")}`);
       return rows[0];
     }),
     section("quiz", unavailable, async () => {
       const { rows } = await db.execute(sql`
-        SELECT count(*) FILTER (WHERE completed_at IS NOT NULL)::int AS completed_total,
-          count(*) FILTER (WHERE completed_at >= ${since30})::int AS completed30,
-          count(*) FILTER (WHERE completed_at >= ${since30} AND passed)::int AS passed30,
-          count(DISTINCT player_id) FILTER (WHERE completed_at >= ${since30})::int AS players30
-        FROM quiz_attempts`);
+        SELECT count(*) FILTER (WHERE q.completed_at IS NOT NULL)::int AS completed_total,
+          count(*) FILTER (WHERE q.completed_at >= ${since30})::int AS completed30,
+          count(*) FILTER (WHERE q.completed_at >= ${since30} AND q.passed)::int AS passed30,
+          count(DISTINCT q.player_id) FILTER (WHERE q.completed_at >= ${since30})::int AS players30
+        FROM quiz_attempts q JOIN players p ON p.id = q.player_id WHERE ${externalTeam("p.team_id")}`);
       return rows[0];
     }),
     section("pilot", unavailable, async () => {
@@ -151,9 +195,10 @@ export async function loadAdminStats(now = new Date()) {
       const { rows } = await db.execute(sql`
         SELECT count(*)::int AS total FROM team_invites
         WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ${now})
-          AND (max_uses IS NULL OR use_count < max_uses)`);
+          AND (max_uses IS NULL OR use_count < max_uses) AND ${externalTeam("team_id")}`);
       return num(rows[0]?.total);
     }),
+    section("funnel", unavailable, () => loadFunnel(now)),
   ]);
 
   const grantByTeam = new Map(grants.map((g) => [String(g.team_id), {
@@ -170,6 +215,8 @@ export async function loadAdminStats(now = new Date()) {
     generatedAt: now.toISOString(),
     unavailable,
     users: users && { total: num(users.total), verified: num(users.verified), new7: num(users.new7), new30: num(users.new30) },
+    internalUsers: users && num(users.internal),
+    funnel,
     signupsPerWeek: signups && fillWeeks(signups, now),
     teams: teams && { ...teams, active30: activeTeams },
     players,

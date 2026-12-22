@@ -4,6 +4,9 @@ import { getGetAdminStatusQueryKey, useGetAdminStatus } from '@workspace/api-cli
 import { CoachLayout } from '@/components/Layout';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AccessLog } from '@/components/admin/AccessLog';
+import { Funnel } from '@/components/admin/Funnel';
+import { TeamAdmin } from '@/components/admin/TeamAdmin';
 import { UserAdmin } from '@/components/admin/UserAdmin';
 import { fetchAdminStats, type AdminStats } from '@/lib/platform-admin';
 
@@ -63,7 +66,11 @@ const tierRows = [['free', 'Kostenlos'], ['solo_coach', 'Solo Coach'], ['team', 
 function Overview({ stats }: { stats: AdminStats }) {
   const { users, teams, setPieces, matchdays, quiz, pilot } = stats;
   return <div className="space-y-8">
-    <Section title="Benutzer">
+    <Section title="Weg neuer Trainer" note="Wie weit kommen Trainer nach der Registrierung? Wer nur über eine Einladung beigetreten ist, zählt hier nicht.">
+      {stats.funnel ? <Funnel funnel={stats.funnel} /> : <Unavailable />}
+    </Section>
+
+    <Section title="Benutzer" note={stats.internalUsers ? `Ohne ${number(stats.internalUsers)} eigene Konten und Testkonten. Auch deren Teams zählen auf dieser Seite nicht mit.` : undefined}>
       {users ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Benutzer gesamt" value={number(users.total)} />
         <Stat label="E-Mail bestätigt" value={number(users.verified)} hint={`${percent(users.verified, users.total)} aller Benutzer`} />
@@ -138,8 +145,10 @@ export default function Admin() {
       {status.data && !isAdmin && <p role="alert">Dieser Bereich ist Plattform-Admins vorbehalten.</p>}
       {isAdmin && <Tabs defaultValue="stats">
         <TabsList>
-          <TabsTrigger value="stats">Kennzahlen</TabsTrigger>
-          <TabsTrigger value="users">Benutzer</TabsTrigger>
+          <TabsTrigger value="stats" className="px-2.5 sm:px-4">Kennzahlen</TabsTrigger>
+          <TabsTrigger value="teams" className="px-2.5 sm:px-4">Teams</TabsTrigger>
+          <TabsTrigger value="users" className="px-2.5 sm:px-4">Benutzer</TabsTrigger>
+          <TabsTrigger value="log" className="px-2.5 sm:px-4">Protokoll</TabsTrigger>
         </TabsList>
         <TabsContent value="stats" className="mt-5 space-y-4">
           {stats.isPending && <p role="status">Kennzahlen werden geladen …</p>}
@@ -153,7 +162,9 @@ export default function Admin() {
             <Overview stats={stats.data} />
           </>}
         </TabsContent>
+        <TabsContent value="teams" className="mt-5"><TeamAdmin /></TabsContent>
         <TabsContent value="users" className="mt-5"><UserAdmin /></TabsContent>
+        <TabsContent value="log" className="mt-5"><AccessLog /></TabsContent>
       </Tabs>}
     </div>
   </CoachLayout>;

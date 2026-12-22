@@ -1,6 +1,6 @@
 # Admin-Bereich
 
-Kennzahlen-Dashboard und Benutzerverwaltung für Plattform-Admins. Stand: implementiert und mit gemockter API im Browser geprüft; nicht gemergt, nicht deployed, nicht gegen eine echte Datenbank geprüft.
+Kennzahlen-Dashboard und Benutzerverwaltung für Plattform-Admins. Den Stand von Merge und Deployment hält [STATUS](STATUS.md) fest.
 
 ## Wo finde ich den Admin-Bereich?
 
@@ -17,6 +17,20 @@ Der Bereich erscheint nur, wenn **alle** Bedingungen erfüllt sind:
 Antwort bei fehlender Berechtigung: nicht angemeldet 401, sonst 403.
 
 ## Kennzahlen (Tab «Kennzahlen»)
+
+### Weg neuer Trainer
+
+Registriert → Team erstellt → ersten Standard erstellt → Link geteilt → erstes Quiz gelöst, für Registrierungen der letzten 30 oder 90 Tage oder insgesamt.
+
+- Gezählt wird der weiteste erreichte Schritt. Wer einen Link geteilt hat, zählt auch bei Team und Standard, selbst wenn der Standard inzwischen gelöscht ist.
+- Die bestätigte E-Mail steht daneben und nicht als Schritt, weil die App auch ohne sie nutzbar ist.
+- Wer nur über eine Einladung in einem Team ist, fehlt hier.
+
+### Eigene Konten und Testkonten
+
+Nicht mitgezählt werden Plattform-Admins, reservierte Testdomains (`.test`, `.invalid`, `.example`, `example.com`, `resend.dev`) und Einträge aus der optionalen Variable `PLATFORM_INTERNAL_EMAILS` (mit Komma getrennt, ganze Adressen oder Domains wie `@firma.ch`). Massgebend für ein Team ist sein Besitzer. Pilotcodes zählen weiterhin alle. In der Benutzersuche bleiben diese Konten sichtbar, in der Team-Übersicht stehen sie unter «Eigene und Test».
+
+### Alle Kennzahlen
 
 Alle Werte sind reine Zahlen aus der Datenbank, ohne Namen, E-Mail-Adressen oder Codes. Bereiche, die nicht berechnet werden können, zeigen einen Hinweis; der Rest bleibt sichtbar.
 
@@ -44,9 +58,20 @@ Bewusst weggelassen:
 - **Teams mit Gratis-Solo über `SETPIECE_COMPLIMENTARY_SOLO_EMAILS`:** zählen im wirksamen Tarif nicht mit, da dafür die Besitzer-E-Mails verknüpft werden müssten.
 - **Aktive Benutzer:** es gibt keinen Zeitstempel der letzten Anmeldung.
 
+## Team-Übersicht (Tab «Teams»)
+
+- Je Team: Besitzer mit E-Mail, wirksamer Tarif, letzte Bearbeitung und belegte Plätze im Tarif. Suche nach Team, Trainer oder E-Mail.
+- Filter: seit 14 Tagen inaktiv, ohne Standard, nahe am Tariflimit (ab 80 Prozent), eigene und Test.
+- Als Bearbeitung zählen Änderungen an Spielern, Standards und Spieltagen, neue Links, Einträge im Audit-Protokoll und Quizantworten. Anmeldungen werden nicht gespeichert.
+- Tarif und Limits entstehen im Code. Die Übersicht lädt deshalb alle Teams und filtert danach; bei mehreren tausend Teams sollte das in die Datenbank wandern.
+
+## Protokoll (Tab «Protokoll»)
+
+Vergebene, geänderte und widerrufene Gratiszugänge mit Team, Grund, Admin und Zeit.
+
 ## Benutzerverwaltung (Tab «Benutzer»)
 
-- Suche nach Name oder E-Mail (20 Treffer pro Seite). Die Benutzerliste ist nur hier und nur nach Suche sichtbar.
+- Suche nach Name oder E-Mail (20 Treffer pro Seite, neueste Anmeldungen zuerst). Die Benutzerliste ist nur hier und nur nach Suche sichtbar.
 - Je Benutzer: Teams, Rolle, regulärer und wirksamer Tarif, Pilot, Gratiszugang.
 - Gratiszugang vergeben, ändern oder widerrufen (Solo Coach oder Team; 30, 90, 365 Tage oder unbefristet; Grund Pflicht, 3 bis 500 Zeichen). Ein Gratiszugang hebt nur über den regulären Tarif, senkt nie einen bezahlten.
-- Jede Änderung wird mit Admin, Team, Tarif, Ablauf, Grund und Zeit in `complimentary_access_events` protokolliert, in derselben Transaktion wie die Änderung. In der Oberfläche wird das Protokoll noch nicht angezeigt (Abfrage per SQL).
+- Jede Änderung wird mit Admin, Team, Tarif, Ablauf, Grund und Zeit in `complimentary_access_events` protokolliert, in derselben Transaktion wie die Änderung. Anzeige im Tab «Protokoll».
