@@ -9,7 +9,7 @@ export function effectivePilotTier(tier: string, expiresAt: Date | null, now = n
 }
 
 // Comma-separated owner emails that get Solo Coach for free, without a code or expiry.
-function complimentarySoloEmails(): Set<string> {
+export function complimentarySoloEmails(): Set<string> {
   return new Set((process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS ?? "")
     .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
 }
