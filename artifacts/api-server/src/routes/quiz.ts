@@ -11,6 +11,7 @@ import {
   auditEventsTable,
 } from "@workspace/db";
 import { requireShareToken, isSetPieceInShareScope } from "../lib/authorization";
+import { getPlanFeatures, quizIncluded } from "../lib/planFeatures";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskScopeAnswer, type ContentRole } from "../lib/variantContent";
 import { generateQuizQuestions, publicQuestion, scoreAnswers } from "../lib/quiz";
@@ -65,6 +66,11 @@ router.get("/p/:shareToken/quiz", async (req, res): Promise<void> => {
 
   if (!(await isSetPieceInShareScope(link, setPieceId))) {
     res.status(403).json({ error: "Set piece not in scope for this link" });
+    return;
+  }
+
+  if (!quizIncluded(await getPlanFeatures(link.teamId), setPieceId)) {
+    res.status(403).json({ error: "Quiz not included in plan" });
     return;
   }
 
@@ -135,6 +141,11 @@ router.post("/p/:shareToken/quiz", async (req, res): Promise<void> => {
 
   if (!(await isSetPieceInShareScope(link, setPieceId))) {
     res.status(403).json({ error: "Set piece not in scope for this link" });
+    return;
+  }
+
+  if (!quizIncluded(await getPlanFeatures(link.teamId), setPieceId)) {
+    res.status(403).json({ error: "Quiz not included in plan" });
     return;
   }
 

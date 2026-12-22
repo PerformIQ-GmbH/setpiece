@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { TutorialOverlay, resetTutorial } from '@/components/editor/TutorialOverlay';
-import { PLAYER_LIST_TOUR, PLAYER_TASK_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
+import { PLAYER_LIST_TOUR, PLAYER_TASK_TOUR, PLAYER_TASK_TOUR_NO_QUIZ, useGuidedTour } from '@/components/editor/guidedTours';
 import { categoryLabel } from '@/lib/templateFilters';
 
 type Screen = 'identify' | 'overview' | 'detail';
@@ -264,6 +264,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
     const readinessStatus = activeTask?.status ?? activeSetPiece.readiness?.status;
     const isReady = readinessStatus === 'opened' || readinessStatus === 'passed';
     const isUnsure = readinessStatus === 'needs_review';
+    const hasQuiz = activeSetPiece.quizAvailable !== false;
     const quizWasSubmitted = Boolean(activeTask ? activeTask.quizCompletedAt : activeSetPiece.readiness?.quizCompletedAt);
     const myAssignment = activeSetPiece.assignments?.find(
       assignment => assignment.roleId === activeRole?.id && assignment.playerId === selectedPlayerId,
@@ -279,7 +280,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
     return (
       <div className="min-h-dvh bg-[var(--surface-0)] text-white">
         <div className="mx-auto flex min-h-dvh max-w-lg flex-col bg-[var(--surface-1)]">
-          <TutorialOverlay open={taskTour.open} onClose={taskTour.close} tour={PLAYER_TASK_TOUR} mobile />
+          <TutorialOverlay open={taskTour.open} onClose={taskTour.close} tour={hasQuiz ? PLAYER_TASK_TOUR : PLAYER_TASK_TOUR_NO_QUIZ} mobile />
           <header className="border-b border-white/10 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
             <Button variant="ghost" className="min-h-12 px-2 text-muted-foreground" onClick={showOverview}>
               <ArrowLeft aria-hidden="true" /> Deine Aufgaben
@@ -384,15 +385,24 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                 {statusLabel(readinessStatus, quizWasSubmitted)}
               </p>
             ) : null}
-            <div data-tutorial="player-quiz">
+            {hasQuiz ? <div data-tutorial="player-quiz">
               <Button asChild size="lg" className="w-full justify-between shadow-none">
                 <Link href={`/p/${shareToken}/quiz?${quizParams}`}>
                   {readinessStatus === 'passed' || quizWasSubmitted ? 'Quiz wiederholen' : 'Quiz starten'}
                   <ChevronRight aria-hidden="true" />
                 </Link>
               </Button>
-            </div>
-            {!isReady && activeRole && (
+            </div> : !isReady && activeRole && (
+              <div data-tutorial="player-quiz">
+                <Button size="lg" className="w-full shadow-none" onClick={() => handleMarkReady(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
+                  <Eye aria-hidden="true" /> Angesehen
+                </Button>
+                {!isUnsure && <Button variant="ghost" className="mt-1 min-h-11 w-full text-muted-foreground" onClick={() => handleMarkUnsure(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
+                  <HelpCircle aria-hidden="true" /> Ich bin unsicher
+                </Button>}
+              </div>
+            )}
+            {hasQuiz && !isReady && activeRole && (
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <Button variant="ghost" className="min-h-11 px-1 text-muted-foreground" onClick={() => handleMarkReady(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
                   <Eye aria-hidden="true" /> Angesehen

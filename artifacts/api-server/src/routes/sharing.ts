@@ -16,6 +16,7 @@ import {
 } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireShareToken, isSetPieceInShareScope, parseParam } from "../lib/authorization";
 import { checkEntitlement } from "../lib/entitlements";
+import { getPlanFeatures, quizIncluded } from "../lib/planFeatures";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskScopeAnswer, taskReadiness, aggregateTaskStatus, isVariantBoard } from "../lib/variantContent";
 
@@ -229,6 +230,7 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
     res.status(404).json({ error: "Player not found in this team" });
     return;
   }
+  const features = await getPlanFeatures(link.teamId);
 
   let setPieceIds: string[] = [];
   if (link.allowedSetPieceIds && link.allowedSetPieceIds.length > 0) {
@@ -320,6 +322,7 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
       roles: content.roles,
       assignments: allAssignments,
       playerRole: defaultTask.role,
+      quizAvailable: quizIncluded(features, sp.id),
       tasks,
       readiness: currentReadiness || null,
     });

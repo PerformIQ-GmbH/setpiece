@@ -17,6 +17,7 @@ export function describeError(err: unknown, fallback: string, nextStep = 'Du kan
     const noun = LIMIT_NOUN[limit.entityType ?? ''];
     return `${noun && limit.limit != null ? `Dein Plan erlaubt höchstens ${limit.limit} ${noun}.` : 'Das Limit deines Plans ist erreicht.'} ${nextStep}`;
   }
+  if ((err as ApiFailure)?.status === 403 && (err as ApiFailure)?.data?.error === 'Plan feature required') return 'Diese Funktion gehört zu Solo Coach. Unter «Preise» kannst du wechseln.';
   if ((err as ApiFailure)?.status === 401) return 'Du bist abgemeldet. Bitte melde dich neu an.';
   return fallback;
 }

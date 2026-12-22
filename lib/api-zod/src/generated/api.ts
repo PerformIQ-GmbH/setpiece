@@ -113,6 +113,16 @@ export const ListTeamsResponseItem = zod.object({
     .nullish(),
   pilotExpiresAt: zod.coerce.date().nullish(),
   pilotAvailable: zod.boolean().optional(),
+  planFeatures: zod
+    .object({
+      allFeatures: zod.boolean(),
+      transitionEndsAt: zod.coerce.date().nullable(),
+      freeQuizSetPieceId: zod.string().nullable(),
+    })
+    .optional()
+    .describe(
+      "Features of the effective plan. During the transition a free team still has all features.",
+    ),
   stripeCustomerId: zod.string().nullish(),
   stripeSubscriptionId: zod.string().nullish(),
   stripeSubscriptionStatus: zod.string().nullish(),
@@ -174,6 +184,16 @@ export const GetTeamResponse = zod.object({
     .nullish(),
   pilotExpiresAt: zod.coerce.date().nullish(),
   pilotAvailable: zod.boolean().optional(),
+  planFeatures: zod
+    .object({
+      allFeatures: zod.boolean(),
+      transitionEndsAt: zod.coerce.date().nullable(),
+      freeQuizSetPieceId: zod.string().nullable(),
+    })
+    .optional()
+    .describe(
+      "Features of the effective plan. During the transition a free team still has all features.",
+    ),
   stripeCustomerId: zod.string().nullish(),
   stripeSubscriptionId: zod.string().nullish(),
   stripeSubscriptionStatus: zod.string().nullish(),
@@ -230,6 +250,16 @@ export const UpdateTeamResponse = zod.object({
     .nullish(),
   pilotExpiresAt: zod.coerce.date().nullish(),
   pilotAvailable: zod.boolean().optional(),
+  planFeatures: zod
+    .object({
+      allFeatures: zod.boolean(),
+      transitionEndsAt: zod.coerce.date().nullable(),
+      freeQuizSetPieceId: zod.string().nullable(),
+    })
+    .optional()
+    .describe(
+      "Features of the effective plan. During the transition a free team still has all features.",
+    ),
   stripeCustomerId: zod.string().nullish(),
   stripeSubscriptionId: zod.string().nullish(),
   stripeSubscriptionStatus: zod.string().nullish(),
@@ -1883,6 +1913,7 @@ export const GetPlayerSpecificViewResponse = zod.object({
           zod.null(),
         ])
         .optional(),
+      quizAvailable: zod.boolean().optional(),
       publishedVersion: zod.string().optional(),
       requiredVariantIds: zod.array(zod.string()).optional(),
       tasks: zod
@@ -2200,6 +2231,16 @@ export const GetMatchPackDataResponse = zod.object({
       .nullish(),
     pilotExpiresAt: zod.coerce.date().nullish(),
     pilotAvailable: zod.boolean().optional(),
+    planFeatures: zod
+      .object({
+        allFeatures: zod.boolean(),
+        transitionEndsAt: zod.coerce.date().nullable(),
+        freeQuizSetPieceId: zod.string().nullable(),
+      })
+      .optional()
+      .describe(
+        "Features of the effective plan. During the transition a free team still has all features.",
+      ),
     stripeCustomerId: zod.string().nullish(),
     stripeSubscriptionId: zod.string().nullish(),
     stripeSubscriptionStatus: zod.string().nullish(),

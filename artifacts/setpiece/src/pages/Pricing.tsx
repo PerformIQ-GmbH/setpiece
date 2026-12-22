@@ -15,8 +15,8 @@ const features: Record<string, string> = {
   '2 matchdays': '2 Spieltage', '20 matchdays': '20 Spieltage', '100 matchdays': '100 Spieltage',
   'Basic templates': 'Basisvorlagen', 'All templates': 'Alle Vorlagen',
   'QR sharing (3 links)': '3 QR-Links', 'QR sharing (20 links)': '20 QR-Links', 'QR sharing (100 links)': '100 QR-Links',
-  'Player quiz': 'Spielerquiz', 'Readiness dashboard': 'Rückmeldung zum Aufgabenverständnis', 'Ghost mode': 'Wechselvorschau',
-  'Match pack PDF export': 'Spieltagspaket als PDF', 'Matchday management': 'Spieltagverwaltung',
+  'Quiz for 1 set piece': 'Spielerquiz für 1 Standard', 'Quiz for all set pieces': 'Spielerquiz für alle Standards', 'Readiness dashboard': 'Rückmeldung zum Aufgabenverständnis', 'Ghost mode': 'Wechselvorschau',
+  'PDF export': 'PDF-Export', 'Matchday management': 'Spieltagverwaltung',
   'Assistant coach access': 'Zugang für Co-Trainer', 'Team branding': 'Teamgestaltung', 'Priority support': 'Priorisierter Support', 'Audit trail': 'Änderungsprotokoll',
 };
 
@@ -80,7 +80,7 @@ export default function Pricing() {
   if (auth?.user) return <MemberPricing />;
   return <PublicLayout><section className="mx-auto max-w-6xl px-5 py-12 sm:px-8 sm:py-16">
     <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">Der passende Plan für dein Team.</h1>
-    <p className="mb-10 mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">Starte kostenlos mit 3 Standards. Für Spielerquiz, Rückmeldungen und mehr Varianten wählst du nach der Registrierung den passenden Tarif.</p>
+    <p className="mb-10 mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">Starte kostenlos mit 3 Standards und dem Spielerquiz für einen davon. Für weitere Quiz, Wechselvorschau und PDF-Export wählst du nach der Registrierung den passenden Tarif.</p>
     <PlanGrid />
     <p className="mt-6 text-sm leading-relaxed text-muted-foreground">Kostenpflichtige Tarife werden monatlich abgerechnet. Die Registrierung selbst löst keine Zahlung aus. Die endgültigen Zahlungsangaben siehst du vor dem Abschluss im Checkout.</p>
     <p className="mt-4 text-sm"><Link href="/demo" className="text-primary underline underline-offset-4">Zuerst das fiktive Demoteam ansehen</Link></p>

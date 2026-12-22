@@ -28,6 +28,7 @@ export type PlayerSpecificViewDataSetPiecesItem = {
   assignments?: RoleAssignment[];
   playerRole?: SetPieceRole | null;
   readiness?: PlayerReadinessStatus | null;
+  quizAvailable?: boolean;
   publishedVersion?: string;
   requiredVariantIds?: string[];
   tasks?: PlayerVariantTask[];

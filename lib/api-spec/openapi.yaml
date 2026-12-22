@@ -1712,6 +1712,18 @@ components:
           format: date-time
         pilotAvailable:
           type: boolean
+        planFeatures:
+          type: object
+          description: Features of the effective plan. During the transition a free team still has all features.
+          required: [allFeatures, transitionEndsAt, freeQuizSetPieceId]
+          properties:
+            allFeatures:
+              type: boolean
+            transitionEndsAt:
+              type: [string, 'null']
+              format: date-time
+            freeQuizSetPieceId:
+              type: [string, 'null']
         stripeCustomerId:
           type: [string, 'null']
         stripeSubscriptionId:
@@ -2817,6 +2829,8 @@ components:
                 oneOf:
                   - $ref: "#/components/schemas/PlayerReadinessStatus"
                   - type: 'null'
+              quizAvailable:
+                type: boolean
 
               publishedVersion:
                 type: string

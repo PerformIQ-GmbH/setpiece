@@ -22,7 +22,7 @@ const schema = Object.fromEntries(Object.entries({
   playerJoinKeysTable: ["playerId", "keyHash"],
   teamInvitesTable: ["id", "teamId", "token", "useCount", "maxUses", "expiresAt", "revokedAt"],
   teamsTable: ["id", "name", "clubName", "logoUrl", "tier"],
-  setPiecesTable: ["id", "teamId", "status"],
+  setPiecesTable: ["id", "teamId", "status", "createdAt"],
   membershipsTable: ["userId", "teamId", "role"], setPieceCollectionsTable: ["id", "teamId"],
   setPieceRolesTable: ["id", "setPieceId", "createdAt", "updatedAt"],
   roleAssignmentsTable: ["roleId", "playerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
@@ -445,11 +445,13 @@ test("Google edge throttling requires one valid proxy address and separates clie
   assert.equal(f.auth.limitAuthAttempts(request({}, { headers: { "x-setpiece-client-ip": "2001:db8::1" } }), response(), "register"), true);
 });
 
-function quizFixture(initial, link = { teamId: "team", playerScope: ["player"] }) {
+const planStub = features => ({ getPlanFeatures: async () => features, quizIncluded: (f, id) => f.allFeatures || f.freeQuizSetPieceId === id });
+const allFeatures = { allFeatures: true, transitionEndsAt: null, freeQuizSetPieceId: null };
+function quizFixture(initial, link = { teamId: "team", playerScope: ["player"] }, features = allFeatures) {
   const db = database(initial); const h = harness();
   load("artifacts/api-server/src/routes/quiz.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
-    "../lib/variantContent": variantContent, "../lib/quiz": quizLib, "../lib/videoClip": videoClip,
+    "../lib/planFeatures": planStub(features), "../lib/variantContent": variantContent, "../lib/quiz": quizLib, "../lib/videoClip": videoClip,
     "../lib/authorization": { async requireShareToken(_req, res) { if (!link) res.status(403).json({ error: "revoked" }); return link; }, async isSetPieceInShareScope() { return true; } },
   });
   return { db, ...h };
@@ -627,11 +629,11 @@ test("trainer readiness requires each published mandatory role/variant, ignores 
   assert.ok(f.db.calls.every(call => call.action === "select"));
 });
 
-function sharingFixture(initial) {
+function sharingFixture(initial, features = allFeatures) {
   const db = database(initial), h = harness();
   load("artifacts/api-server/src/routes/sharing.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, crypto, "zod/v4": require("zod/v4"),
-    "../lib/variantContent": variantContent, "../lib/videoClip": videoClip, "../lib/entitlements": {},
+    "../lib/variantContent": variantContent, "../lib/videoClip": videoClip, "../lib/entitlements": {}, "../lib/planFeatures": planStub(features),
     "../lib/authorization": { async requireShareToken() { return { teamId: "team", playerScope: ["player"] }; }, async isSetPieceInShareScope() { return true; } },
   });
   return { db, ...h };
@@ -940,6 +942,7 @@ test("pricing page advertises exactly the enforced limits, and every number is t
   for (const tier of body.tiers) {
     const limits = entitlements.getTierLimits(tier.id);
     assert.deepEqual({ ...tier.limits }, { ...limits });
+    for (const feature of tier.features) assert.ok(page.includes(`'${feature}':`), `Übersetzung fehlt: ${feature}`);
     for (const feature of [`Up to ${limits.maxPlayers} players`, `${limits.maxSetPieces} set pieces`, `${limits.maxMatchdays} matchdays`, `QR sharing (${limits.maxShareLinks} links)`]) {
       assert.ok(tier.features.includes(feature), `${tier.id}: ${feature}`);
       assert.ok(page.includes(`'${feature}':`), `Übersetzung fehlt: ${feature}`);
@@ -947,6 +950,69 @@ test("pricing page advertises exactly the enforced limits, and every number is t
   }
   const { maxPlayers, maxSetPieces } = entitlements.getTierLimits("free");
   for (const file of ["Landing", "DemoReadiness"]) assert.ok(fs.readFileSync(`artifacts/setpiece/src/pages/${file}.tsx`, "utf8").includes(`bis zu ${maxPlayers} Spielern und ${maxSetPieces} Standards`), file);
+});
+
+function planLib(db = {}, tier = team => team) {
+  return load("artifacts/api-server/src/lib/planFeatures.ts", {
+    "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "./teamAccess": { teamAccess: async (_id, billing) => ({ effectiveTier: tier(billing) }) },
+  });
+}
+
+test("free teams from before the cutoff keep all features until the end of January 2027, paid teams always", () => {
+  const { planFeatures } = planLib();
+  const old = new Date("2026-12-31T22:59:59Z"), fresh = new Date("2026-12-31T23:00:00Z");
+  const lastMoment = new Date("2027-01-31T22:59:59Z"), ended = new Date("2027-01-31T23:00:00Z");
+  const at = (...args) => ({ ...planFeatures(...args) });
+  assert.equal(at("free", old, lastMoment).allFeatures, true);
+  assert.equal(at("free", old, lastMoment).transitionEndsAt.toISOString(), ended.toISOString());
+  assert.deepEqual(at("free", old, ended), { allFeatures: false, transitionEndsAt: null });
+  assert.deepEqual(at("free", fresh, lastMoment), { allFeatures: false, transitionEndsAt: null });
+  for (const tier of ["solo_coach", "team"]) assert.deepEqual(at(tier, old, ended), { allFeatures: true, transitionEndsAt: null });
+  assert.equal(at("unknown", old, ended).allFeatures, false);
+});
+
+test("the free quiz belongs to the oldest released set piece of the own team; complimentary access unlocks everything", async () => {
+  const piece = (id, day, status, teamId = "team") => ({ id, teamId, status, createdAt: new Date(`2027-02-${day}T00:00:00Z`) });
+  const db = database({
+    teamsTable: [{ id: "team", tier: "free", createdAt: new Date("2027-02-01T12:00:00Z") }],
+    setPiecesTable: [piece("draft", "02", "draft"), piece("archived", "02", "archived"), piece("later", "05", "ready"), piece("first", "03", "active_matchday"), piece("foreign", "02", "ready", "other")],
+  });
+  const lib = planLib(db), features = await lib.getPlanFeatures("team");
+  assert.equal(features.freeQuizSetPieceId, "first");
+  assert.deepEqual(["first", "later", "draft"].map(id => lib.quizIncluded(features, id)), [true, false, false]);
+  db.data.setPiecesTable = [];
+  assert.equal(lib.quizIncluded(await lib.getPlanFeatures("team"), "first"), false);
+  assert.equal((await planLib(db, () => "solo_coach").getPlanFeatures("team")).allFeatures, true);
+  assert.equal((await lib.getPlanFeatures("missing")).allFeatures, false);
+});
+
+test("server blocks quiz reads and submissions outside the plan without writing, and tells the player page", async () => {
+  const locked = { allFeatures: false, transitionEndsAt: null, freeQuizSetPieceId: "another" };
+  const f = quizFixture(quizData(), undefined, locked);
+  const submit = () => invoke(f.routes, "POST /p/:shareToken/quiz", request({ playerId: "player", setPieceId: "piece", roleId: "own-role", answers: [] }));
+  assert.equal((await invoke(f.routes, "GET /p/:shareToken/quiz", request({}, { query: { setPieceId: "piece", playerId: "player" } }))).statusCode, 403);
+  assert.equal((await submit()).body.error, "Quiz not included in plan");
+  assert.equal(f.db.data.quizAttemptsTable.length, 0);
+  locked.freeQuizSetPieceId = "piece";
+  assert.equal((await submit()).statusCode, 200);
+  for (const [id, expected] of [["piece", true], ["another", false]]) {
+    const view = await invoke(sharingFixture(publishedQuizData(), { ...locked, freeQuizSetPieceId: id }).routes, "GET /p/:shareToken/player/:playerId", request({}, { params: { playerId: "player" } }));
+    assert.equal(view.body.setPieces[0].quizAvailable, expected);
+  }
+});
+
+test("server blocks the substitution preview outside the plan before reading team data", async () => {
+  for (const [features, status] of [[{ ...allFeatures, allFeatures: false }, 403], [allFeatures, 404]]) {
+    const db = database(), h = harness();
+    load("artifacts/api-server/src/routes/ghost.ts", {
+      express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
+      "../lib/authorization": { async requireCoachAccess() { return "team"; }, parseParam: value => value },
+      "../lib/roleSuitability": {}, "../lib/planFeatures": planStub(features),
+    });
+    const res = await invoke(h.routes, "POST /teams/:teamId/set-pieces/:setPieceId/ghost", request({ playerOutId: "a", playerInId: "b" }, { params: { setPieceId: "piece" } }));
+    assert.equal(res.statusCode, status);
+    if (status === 403) assert.deepEqual(db.calls, []);
+  }
 });
 
 const syntheticJoinProfile = {

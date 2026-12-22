@@ -1,6 +1,12 @@
 # Änderungen
 
-## Gratistarif: Limits wie auf der Preisseite · unveröffentlicht
+## Gratistarif: Quiz für einen Standard · unveröffentlicht
+
+- Im Gratistarif gibt es das Quiz für den ältesten freigegebenen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach.
+- Teams, die vor dem 1. Januar 2027 angelegt wurden, behalten alle Funktionen bis 31. Januar 2027 und sehen die Änderung vorher in der App.
+- Spieler ohne Quiz bestätigen ihre Aufgabe mit «Angesehen».
+
+## Gratistarif: Limits wie auf der Preisseite · 22.12.2026
 
 - Der Gratistarif erlaubt 15 Spieler, 3 Standards, 2 Spieltage und 3 aktive Links (vorher 25, 5, 3 und 5). Bestehende Inhalte bleiben erhalten; wer darüber liegt, kann nur nichts Neues anlegen.
 - Preisseite und App beziehen die Limits aus derselben Quelle.

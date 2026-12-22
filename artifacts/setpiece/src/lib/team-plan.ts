@@ -13,3 +13,8 @@ export function teamPlanLabel(team: Team): string {
   if (team.complimentaryAccess?.active && team.complimentaryAccess.tier === effectiveTier) return `${label} · Gratiszugang`;
   return team.pilotExpiresAt ? `${label} · Pilot` : label;
 }
+
+/** Letzter Tag vor einem Fristende um Mitternacht, in Schweizer Zeit. */
+export function lastFullDay(endsAt: string): string {
+  return new Date(new Date(endsAt).getTime() - 1).toLocaleDateString('de-CH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Zurich' });
+}

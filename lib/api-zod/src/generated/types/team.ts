@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { TeamComplimentaryAccess } from "./teamComplimentaryAccess";
+import type { TeamPlanFeatures } from "./teamPlanFeatures";
 import type { TeamTeamColors } from "./teamTeamColors";
 
 export interface Team {
@@ -28,6 +29,8 @@ export interface Team {
   /** @nullable */
   pilotExpiresAt?: Date | null;
   pilotAvailable?: boolean;
+  /** Features of the effective plan. During the transition a free team still has all features. */
+  planFeatures?: TeamPlanFeatures;
   /** @nullable */
   stripeCustomerId?: string | null;
   /** @nullable */
