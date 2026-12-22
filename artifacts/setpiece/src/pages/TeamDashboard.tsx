@@ -1,4 +1,5 @@
 import { CoachLayout } from '@/components/Layout';
+import { PlanNotice } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
 import { useGetTeam, useListSetPieces, useListPlayers, useListMatchdays, useGetReadinessDashboard } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -56,6 +57,8 @@ export default function TeamDashboard() {
           </div>
         </div>
       </div>
+
+      <PlanNotice team={team} setPieces={setPieces} />
 
       {needsSetup ? <section className="mb-8 rounded-xl border border-border bg-card p-6 sm:p-8">
         <h2 className="font-display text-2xl font-semibold">Nächster Schritt: {totalSetPieces === 0 ? 'eine Variante vorbereiten' : 'die ersten Spieler hinzufügen'}</h2>

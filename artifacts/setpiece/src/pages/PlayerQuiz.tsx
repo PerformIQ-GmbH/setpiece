@@ -56,7 +56,9 @@ export default function PlayerQuiz() {
           <XCircle className="w-10 h-10 text-destructive" />
         </div>
         <h1 className="text-2xl font-display font-bold mb-3">Quiz nicht verfügbar</h1>
-        <p className="text-muted-foreground mb-8 text-sm max-w-xs">Öffne die Aufgabe erneut. Falls das Quiz weiter fehlt, melde dich bei deinem Trainer.</p>
+        <p className="text-muted-foreground mb-8 text-sm max-w-xs">{(error as { data?: { error?: string } } | null)?.data?.error === 'Quiz not included in plan'
+          ? 'Zu diesem Standard gibt es kein Quiz. Öffne die Aufgabe und bestätige sie mit «Angesehen».'
+          : 'Öffne die Aufgabe erneut. Falls das Quiz weiter fehlt, melde dich bei deinem Trainer.'}</p>
         <Button asChild variant="outline">
           <Link href={`/p/${shareToken}`}><ArrowLeft aria-hidden="true" /> Zurück zu den Aufgaben</Link>
         </Button>

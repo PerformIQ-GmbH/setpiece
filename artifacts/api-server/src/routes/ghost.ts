@@ -3,6 +3,7 @@ import { eq, and } from "drizzle-orm";
 import { db, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
 import { requireCoachAccess, parseParam } from "../lib/authorization";
 import { scorePlayerForRole } from "../lib/roleSuitability";
+import { getPlanFeatures } from "../lib/planFeatures";
 import { z } from "zod/v4";
 
 const router: IRouter = Router();
@@ -19,6 +20,11 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/ghost", async (req, res): Pro
   const parsed = ghostSubSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
+    return;
+  }
+
+  if (!(await getPlanFeatures(teamId)).allFeatures) {
+    res.status(403).json({ error: "Plan feature required" });
     return;
   }
 

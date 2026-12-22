@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
+import { usePdfGate } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
 import { useGetTeam, useGetMatchday, useListSetPieces, useListPlayers, useAddSetPieceToMatchday, useRemoveSetPieceFromMatchday, useCreateShareLink, useListShareLinks, getSetPiece } from '@workspace/api-client-react';
 import type { Player, CreateShareLinkBody, SetPieceRole, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
@@ -128,8 +129,10 @@ export default function MatchdayDetail() {
     return { shareUrl, qrDataUrl, notice };
   };
 
+  const pdfLocked = usePdfGate(team);
+
   const handleExportLockerSheet = async (format: SheetFormat) => {
-    if (!matchday) return;
+    if (!matchday || pdfLocked()) return;
     setExportingPDF(true);
     try {
       const [jsPDFMod, { renderSetPieceSteps }, QRCodeMod, { buildLockerSheet, phaseCanvasSize }, { loadBoardData }] = await Promise.all([
@@ -213,7 +216,7 @@ export default function MatchdayDetail() {
   };
 
   const handleExportMatchPack = async () => {
-    if (!matchday) return;
+    if (!matchday || pdfLocked()) return;
     setExportingPDF(true);
     try {
       const [jsPDFMod, { renderSetPieceSteps }, QRCodeMod, { addPrintPhase }] = await Promise.all([

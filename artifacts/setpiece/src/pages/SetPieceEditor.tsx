@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useRoute } from 'wouter';
+import { usePdfGate } from '@/components/PlanNotice';
 import { useGetTeam, useGetSetPiece, useCreateRole, useUpdateRole, useDeleteRole, useUpsertAssignment, useDeleteAssignment, useListPlayers, useUpdateSetPieceStatus, useUpdateSetPiece, useGetAdminStatus, getGetAdminStatusQueryKey, updateSetPiece as updateSetPieceRequest } from '@workspace/api-client-react';
 import type { SetPieceRole, RoleAssignment } from '@workspace/api-client-react';
 import { EditorCanvas, EditorToolbar, MobileToolDrawer, BottomBar, InspectorPanel, TutorialOverlay, ContextualTip, QuickLegend, PresentationMode, EditorContextMenu, ContextualMiniBar, useEditorStore } from '@/components/editor';
@@ -59,6 +60,7 @@ export default function SetPieceEditor() {
   const setPieceId = params?.setPieceId || '';
 
   const { data: team } = useGetTeam(teamId);
+  const pdfLocked = usePdfGate(team);
   const { data: setPiece, isLoading, refetch } = useGetSetPiece(teamId, setPieceId);
   const { data: players } = useListPlayers(teamId);
   const { data: aiDraftStatus } = useAiDraftStatus(teamId);
@@ -651,7 +653,7 @@ export default function SetPieceEditor() {
   };
 
   const handleExportPDF = async (mode: 'full' | 'roles') => {
-    if (!setPiece || exportingPDF) return;
+    if (!setPiece || exportingPDF || pdfLocked()) return;
     if (setPiece.assignments?.length && !players) {
       toast({ title: 'Spielerliste noch nicht verfügbar', description: 'Bitte versuche es erneut.', variant: 'destructive' });
       return;

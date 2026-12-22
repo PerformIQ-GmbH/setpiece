@@ -186,7 +186,7 @@ export const PLAYER_LIST_TOUR: Tour = {
     {
       title: 'Willkommen im Team', icon: Sparkles,
       benefit: 'Hier siehst du deine Aufgaben bei Standards. Das dauert pro Standard eine Minute.',
-      body: ['Lies deine Rolle.', 'Erkenne das Signal.', 'Mach das kurze Quiz.'],
+      body: ['Lies deine Rolle.', 'Erkenne das Signal.', 'Melde deinem Trainer, dass du bereit bist.'],
     },
     {
       title: 'Dein Fortschritt', icon: Trophy,
@@ -205,7 +205,7 @@ export const PLAYER_LIST_TOUR: Tour = {
       checklist: [
         { icon: ClipboardList, text: 'Aufgabe antippen und deine Rolle lesen' },
         { icon: Eye, text: 'Gegner erkennen und Teamsignal merken' },
-        { icon: Trophy, text: 'Quiz machen, damit dein Trainer es weiss' },
+        { icon: Trophy, text: 'Quiz machen oder bestätigen, damit dein Trainer es weiss' },
       ],
     },
   ],
@@ -233,6 +233,16 @@ export const PLAYER_TASK_TOUR: Tour = {
       desktop: ['[data-tutorial="player-quiz"]'], mobile: ['[data-tutorial="player-quiz"]'], side: 'top',
     },
   ],
+};
+
+/** Gleiche Tour für Aufgaben ohne Quiz. */
+export const PLAYER_TASK_TOUR_NO_QUIZ: Tour = {
+  ...PLAYER_TASK_TOUR,
+  steps: [...PLAYER_TASK_TOUR.steps.slice(0, -1), {
+    ...PLAYER_TASK_TOUR.steps[PLAYER_TASK_TOUR.steps.length - 1],
+    title: 'Verstanden? Bestätigen',
+    benefit: 'So weiss dein Trainer, dass du bereit bist.',
+  }],
 };
 
 /**

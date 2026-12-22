@@ -1,10 +1,17 @@
 # Status · SETPIECE
 
+## Gratistarif: Quiz für einen Standard · 22.12.2026
+
+- **Entscheid (Vince):** Quiz gratis für einen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach. Rückmeldungen bleiben im Gratistarif sichtbar.
+- **Umgesetzt** auf `feature/solo-funktionen`: Regel und Fristen in `artifacts/api-server/src/lib/planFeatures.ts`. Gratis ist das Quiz des ältesten freigegebenen Standards. Teams von vor dem 1.1.2027 behalten alles bis 31.1.2027.
+- **Grenze:** Quiz und Wechselvorschau sperrt der Server. PDFs entstehen im Browser, dort sperrt nur die Oberfläche.
+- **Offen:** Merge und Deployment. Bei einem Deployment nach dem 1.1.2027 die beiden Daten vorher anpassen.
+
 ## Gratistarif auf 15 / 3 / 2 / 3 · 22.12.2026
 
 - **Entscheid (Vince):** Die App gilt mit den tieferen Zahlen der Preisseite, damit Trainer auf Solo Coach wechseln.
 - **Umgesetzt** auf `fix/gratis-limits`: 15 Spieler, 3 Standards, 2 Spieltage, 3 aktive Links. Einzige Quelle ist `artifacts/api-server/src/lib/entitlements.ts`. Geprüft wird nur beim Anlegen, bestehende Inhalte bleiben.
-- **Offen:** Merge und Deployment. Die Preisseite nennt Quiz, Rückmeldungen, Wechselvorschau und PDF als Solo-Funktionen; der Gratistarif sperrt sie in der App nicht.
+- **Live seit 22.12.2026:** PR #46 (`87771c6`), Revision `setpiece-production-main-87771c6`, 100 %. Rückweg: `setpiece-production-main-13d4781`.
 
 ## Admin: Trichter und Team-Übersicht · 22.12.2026
 

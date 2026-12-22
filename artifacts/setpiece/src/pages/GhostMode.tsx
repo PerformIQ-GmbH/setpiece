@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
+import { PlanNotice } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
 import { useGetTeam, useGetSetPiece, useListPlayers, usePreviewGhostSubstitution, useUpsertAssignment } from '@workspace/api-client-react';
 import type {
@@ -87,6 +88,7 @@ export default function GhostMode() {
 
   return (
     <CoachLayout teamId={teamId} teamName={team?.name}>
+      {team?.planFeatures?.allFeatures && <PlanNotice team={team} setPieces={setPiece ? [setPiece] : undefined} />}
       <div className="flex items-center gap-3 mb-6">
         <Link href={`/teams/${teamId}/set-pieces/${setPieceId}/editor`}>
           <Button variant="ghost" size="icon" className="rounded-full"><ArrowLeft className="h-5 w-5" /></Button>
@@ -97,6 +99,11 @@ export default function GhostMode() {
         </div>
       </div>
 
+      {team?.planFeatures?.allFeatures === false ? <section className="rounded-2xl border border-border bg-card p-6">
+        <h2 className="font-display text-xl font-semibold">Wechselvorschau mit Solo Coach</h2>
+        <p className="mt-2 max-w-xl leading-relaxed text-muted-foreground">Sieh vor dem Wechsel, wer welche Aufgabe übernimmt, und speichere die Auswechslung direkt. Im Gratistarif änderst du die Zuteilung im Editor.</p>
+        <Button asChild className="mt-5"><Link href="/pricing">Tarife ansehen</Link></Button>
+      </section> :
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
           <Card className="bg-card border-border mb-4">
@@ -238,7 +245,7 @@ export default function GhostMode() {
             </Card>
           </div>
         </div>
-      </div>
+      </div>}
     </CoachLayout>
   );
 }

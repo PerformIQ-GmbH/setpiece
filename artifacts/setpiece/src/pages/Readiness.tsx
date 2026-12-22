@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
+import { PlanNotice, usePdfGate } from '@/components/PlanNotice';
 import { useRoute } from 'wouter';
 import { useGetTeam, useGetReadinessDashboard, useListMatchdays, useListSetPieces, useGetMatchday } from '@workspace/api-client-react';
 import type { ReadinessDashboardPlayersItem, PlayerReadinessStatus } from '@workspace/api-client-react';
@@ -68,7 +69,10 @@ export default function Readiness() {
 
   const [isExporting, setIsExporting] = useState(false);
 
+  const pdfLocked = usePdfGate(team);
+
   const handleExportPDF = async () => {
+    if (pdfLocked()) return;
     setIsExporting(true);
     try {
       const jsPDFMod = await import('jspdf');
@@ -200,6 +204,7 @@ export default function Readiness() {
 
   return (
     <CoachLayout teamId={teamId} teamName={team?.name}>
+      <PlanNotice team={team} setPieces={setPieces} />
       <div className="mb-6">
         <h1 className="text-2xl font-display font-bold text-white">Readiness Dashboard</h1>
         <p className="text-muted-foreground text-sm mt-1">Track player preparation across set pieces</p>

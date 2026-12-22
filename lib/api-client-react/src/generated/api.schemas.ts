@@ -88,6 +88,17 @@ export type TeamComplimentaryAccess = {
   active: boolean;
 } | null;
 
+/**
+ * Features of the effective plan. During the transition a free team still has all features.
+ */
+export type TeamPlanFeatures = {
+  allFeatures: boolean;
+  /** @nullable */
+  transitionEndsAt: string | null;
+  /** @nullable */
+  freeQuizSetPieceId: string | null;
+};
+
 export interface Team {
   id: string;
   name: string;
@@ -108,6 +119,8 @@ export interface Team {
   /** @nullable */
   pilotExpiresAt?: string | null;
   pilotAvailable?: boolean;
+  /** Features of the effective plan. During the transition a free team still has all features. */
+  planFeatures?: TeamPlanFeatures;
   /** @nullable */
   stripeCustomerId?: string | null;
   /** @nullable */
@@ -927,6 +940,7 @@ export type PlayerSpecificViewDataSetPiecesItem = {
   assignments?: RoleAssignment[];
   playerRole?: SetPieceRole | null;
   readiness?: PlayerReadinessStatus | null;
+  quizAvailable?: boolean;
   publishedVersion?: string;
   requiredVariantIds?: string[];
   tasks?: PlayerVariantTask[];
