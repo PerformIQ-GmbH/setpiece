@@ -106,6 +106,8 @@ app.post(
   }
 );
 
+// Player links work without a login; their requests hold a few quiz answers, never drawings.
+app.use("/api/p", express.json({ limit: "32kb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 const rejectInvalidAiBody: ErrorRequestHandler = (error, _req, res, next) => {

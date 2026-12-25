@@ -3,6 +3,7 @@ import {
   clearSession,
   getSessionId,
   getSession,
+  SESSION_COOKIE,
 } from "../lib/auth";
 
 export async function authMiddleware(
@@ -20,7 +21,7 @@ export async function authMiddleware(
     return;
   }
 
-  const session = await getSession(sid);
+  const session = await getSession(sid, req.cookies?.[SESSION_COOKIE] === sid ? res : undefined);
   if (!session?.user?.id) {
     await clearSession(res, sid);
     next();

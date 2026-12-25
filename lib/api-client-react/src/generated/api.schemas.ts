@@ -472,6 +472,11 @@ export interface CreateSetPieceBody {
 export type UpdateSetPieceBodyBoardData = { [key: string]: unknown };
 
 export interface UpdateSetPieceBody {
+  /**
+   * Refuses the update with 409 if the set piece has another versionNumber
+   * @minimum 1
+   */
+  expectedVersion?: number;
   title?: string;
   description?: string;
   boardData?: UpdateSetPieceBodyBoardData;

@@ -9,6 +9,11 @@ import type { UpdateSetPieceBodyBoardData } from "./updateSetPieceBodyBoardData"
 import type { VideoClipInput } from "./videoClipInput";
 
 export interface UpdateSetPieceBody {
+  /**
+   * Refuses the update with 409 if the set piece has another versionNumber
+   * @minimum 1
+   */
+  expectedVersion?: number;
   title?: string;
   description?: string;
   boardData?: UpdateSetPieceBodyBoardData;

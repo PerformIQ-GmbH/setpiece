@@ -19,6 +19,7 @@ await writeFile(path.join(publicDirectory, 'assets/app.js'), 'console.log("synth
 const state = { authCalls: 0, listenCalls: [], logs: [] };
 const apiRouter = express.Router();
 apiRouter.get('/private', (_req, res) => res.json({ private: true }));
+apiRouter.post(['/p/:shareToken/quiz', '/teams/:teamId/set-pieces'], (req, res) => res.json({ received: req.body.text.length }));
 globalThis.__setpieceRuntimeTest = {
   state, apiRouter,
   authMiddleware(_req, _res, next) { state.authCalls++; next(); },
@@ -112,6 +113,18 @@ test('API routes retain auth and unknown API routes return JSON 404', async () =
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: 'Not found' });
   assert.equal(missing.headers.get('cache-control'), 'no-store');
+});
+
+test('player links accept only small bodies; coaches can still save a large board', async () => {
+  const send = async (pathname, length) => {
+    const response = await fetch(url + pathname, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: 'x'.repeat(length) }),
+    });
+    return [response.status, response.ok ? (await response.json()).received : null];
+  };
+  assert.deepEqual(await send('/api/p/synthetic-token/quiz', 2_000), [200, 2_000]);
+  assert.deepEqual(await send('/api/p/synthetic-token/quiz', 40_000), [413, null]);
+  assert.deepEqual(await send('/api/teams/synthetic/set-pieces', 400_000), [200, 400_000]);
 });
 
 test('production fails explicitly when the frontend build is absent', async () => {

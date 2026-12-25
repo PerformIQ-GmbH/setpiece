@@ -1,6 +1,7 @@
 import { eq, and } from "drizzle-orm";
 import { db, membershipsTable, shareLinksTable, matchdaySetPiecesTable } from "@workspace/db";
 import type { Request, Response, NextFunction } from "express";
+import { createRateLimiter } from "./rateLimit";
 
 type MemberRole = "head_coach" | "assistant_coach" | "player";
 
@@ -90,6 +91,10 @@ export interface ValidatedShareLink {
   allowedSetPieceIds: string[] | null;
 }
 
+// Anyone with the link can write. 600 per 15 minutes covers 30 players with 20 tasks each.
+const SHARE_WRITE_LIMIT = 600;
+const limitShareWrites = createRateLimiter("Too many answers through this link. Please try again later.");
+
 export async function requireShareToken(
   req: Request,
   res: Response,
@@ -120,6 +125,8 @@ export async function requireShareToken(
     res.status(403).json({ error: "This share link has expired" });
     return null;
   }
+
+  if (req.method !== "GET" && req.method !== "HEAD" && !limitShareWrites(res, [{ key: link.id, limit: SHARE_WRITE_LIMIT }])) return null;
 
   await db
     .update(shareLinksTable)

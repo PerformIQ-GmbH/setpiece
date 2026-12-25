@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { type Request, type Response } from "express";
 import { db, sessionsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
+import { createRateLimiter } from "./rateLimit";
 
 export interface AuthUser {
   id: string;
@@ -14,6 +15,7 @@ export interface AuthUser {
 
 export const SESSION_COOKIE = "sid";
 export const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
+const SESSION_RENEW_AFTER = 24 * 60 * 60 * 1000;
 
 export interface SessionData {
   user: AuthUser;
@@ -35,7 +37,19 @@ export async function createSession(
   return sid;
 }
 
-export async function getSession(sid: string): Promise<SessionData | null> {
+export function setSessionCookie(res: Response, sid: string) {
+  res.cookie(SESSION_COOKIE, sid, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_TTL,
+  });
+}
+
+// Using the app keeps a login alive, with at most one write a day. `res` is only
+// passed for browser sessions, so a bearer token never becomes a cookie.
+export async function getSession(sid: string, res?: Response): Promise<SessionData | null> {
   const [row] = await db
     .select()
     .from(sessionsTable)
@@ -46,7 +60,12 @@ export async function getSession(sid: string): Promise<SessionData | null> {
     return null;
   }
 
-  return row.sess as unknown as SessionData;
+  const session = row.sess as unknown as SessionData;
+  if (row.expire.getTime() - Date.now() < SESSION_TTL - SESSION_RENEW_AFTER) {
+    await updateSession(sid, session);
+    if (res) setSessionCookie(res, sid);
+  }
+  return session;
 }
 
 export async function updateSession(
@@ -74,9 +93,7 @@ export async function revokeUserSessions(
 }
 
 type AuthAction = "login" | "register" | "forgot_password" | "reset_password" | "resend_verification";
-const AUTH_WINDOW_MS = 15 * 60 * 1000;
-const authAttempts = new Map<string, { count: number; expiresAt: number }>();
-let lastAttemptCleanup = 0;
+const limitAttempts = createRateLimiter("Too many attempts. Please try again later.");
 const AUTH_LIMITS: Record<AuthAction, { ip: number; identity: number }> = {
   login: { ip: 50, identity: 10 },
   register: { ip: 20, identity: 3 },
@@ -85,16 +102,7 @@ const AUTH_LIMITS: Record<AuthAction, { ip: number; identity: number }> = {
   resend_verification: { ip: 20, identity: 3 },
 };
 
-// shortcut: limits are per process; add a shared edge limiter before scaling to multiple instances.
 export function limitAuthAttempts(req: Request, res: Response, action: AuthAction): boolean {
-  const now = Date.now();
-  if (now - lastAttemptCleanup >= 60_000) {
-    for (const [key, bucket] of authAttempts) {
-      if (bucket.expiresAt <= now) authAttempts.delete(key);
-    }
-    lastAttemptCleanup = now;
-  }
-
   const limits = AUTH_LIMITS[action];
   const rawIdentity = action === "reset_password" ? req.body?.token : req.body?.email;
   const identity = typeof rawIdentity === "string" ? rawIdentity.trim().toLowerCase().slice(0, 1024) : "";
@@ -111,22 +119,7 @@ export function limitAuthAttempts(req: Request, res: Response, action: AuthActio
   if (identity) {
     keys.push({ key: `${action}:identity:${crypto.createHash("sha256").update(identity).digest("hex")}`, limit: limits.identity });
   }
-
-  for (const { key, limit } of keys) {
-    const bucket = authAttempts.get(key);
-    if ((bucket && bucket.expiresAt > now && bucket.count >= limit) || (!bucket && authAttempts.size >= 20_000)) {
-      res.setHeader("Retry-After", String(Math.max(1, Math.ceil(((bucket?.expiresAt ?? now + 60_000) - now) / 1000))));
-      res.status(429).json({ error: "Too many attempts. Please try again later." });
-      return false;
-    }
-  }
-  for (const { key } of keys) {
-    const bucket = authAttempts.get(key);
-    authAttempts.set(key, bucket && bucket.expiresAt > now
-      ? { ...bucket, count: bucket.count + 1 }
-      : { count: 1, expiresAt: now + AUTH_WINDOW_MS });
-  }
-  return true;
+  return limitAttempts(res, keys);
 }
 
 export async function clearSession(

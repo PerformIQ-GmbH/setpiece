@@ -991,6 +991,13 @@ export const UpdateSetPieceParams = zod.object({
 export const updateSetPieceBodyMediaMax = 5;
 
 export const UpdateSetPieceBody = zod.object({
+  expectedVersion: zod
+    .number()
+    .min(1)
+    .optional()
+    .describe(
+      "Refuses the update with 409 if the set piece has another versionNumber",
+    ),
   title: zod.string().optional(),
   description: zod.string().optional(),
   boardData: zod.object({}).passthrough().optional(),

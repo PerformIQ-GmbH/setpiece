@@ -25,9 +25,9 @@ const schema = Object.fromEntries(Object.entries({
   setPiecesTable: ["id", "teamId", "status", "createdAt"],
   membershipsTable: ["userId", "teamId", "role"], setPieceCollectionsTable: ["id", "teamId"],
   setPieceRolesTable: ["id", "setPieceId", "createdAt", "updatedAt"],
-  roleAssignmentsTable: ["roleId", "playerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
+  roleAssignmentsTable: ["roleId", "playerId", "backupPlayerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
   playerReadinessTable: ["id", "playerId", "setPieceId"], matchdaysTable: ["id", "teamId"], matchdaySetPiecesTable: ["matchdayId", "setPieceId"],
-  shareLinksTable: ["id", "teamId", "expiresAt", "revokedAt"],
+  shareLinksTable: ["id", "teamId", "token", "matchdayScope", "expiresAt", "revokedAt"],
 }).map(([name, columns]) => [name, { name, ...Object.fromEntries(columns.map((column) => [column, { table: name, column }])) }]));
 const orm = {
   eq: (a, b) => ({ op: "eq", a, b }), gt: (a, b) => ({ op: "gt", a, b }),
@@ -112,10 +112,15 @@ function database(initial = {}) {
         onConflictDoNothing: (conflict) => ({ returning: async () => run({ ...conflict, nothing: true }) }),
         then: (resolve, reject) => Promise.resolve().then(() => run()).then(resolve, reject) };
     } }; },
-    delete(table) { return { async where(condition) {
-      if (db.failDelete) throw new Error("synthetic delete failure");
-      db.calls.push({ action: "delete", table: tableName(table) });
-      data[tableName(table)] = data[tableName(table)].filter((record) => !matches({ [tableName(table)]: record }, condition));
+    delete(table) { return { where(condition) {
+      const run = async () => {
+        if (db.failDelete) throw new Error("synthetic delete failure");
+        db.calls.push({ action: "delete", table: tableName(table) });
+        const deleted = data[tableName(table)].filter((record) => matches({ [tableName(table)]: record }, condition));
+        data[tableName(table)] = data[tableName(table)].filter((record) => !deleted.includes(record));
+        return deleted;
+      };
+      return { returning: run, then: (resolve, reject) => run().then(resolve, reject) };
     } }; },
     async transaction(callback) {
       const previous = transactionTail;
@@ -144,6 +149,7 @@ function load(relative, mocks, clock = Date, globals = {}) {
   }, { filename });
   return module.exports;
 }
+const rateLimit = (clock = Date) => load("artifacts/api-server/src/lib/rateLimit.ts", {}, clock);
 function harness() {
   const routes = {};
   return { routes, express: { Router: () => Object.fromEntries(["get", "post", "patch", "put", "delete"].map(method => [method, (url, handler) => { routes[`${method.toUpperCase()} ${url}`] = handler; }])) } };
@@ -160,7 +166,7 @@ const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: 
 function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret" }) {
   const db = database(initial);
   const h = harness();
-  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "node:net": require("node:net"), "@workspace/db": { db, ...schema }, "drizzle-orm": orm }, clock, { process: { env: googleEnv } });
+  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "node:net": require("node:net"), "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "./rateLimit": rateLimit(clock) }, clock, { process: { env: googleEnv } });
   const hashes = [];
   const sentEmails = [];
   load("artifacts/api-server/src/routes/auth.ts", {
@@ -208,7 +214,7 @@ test("coaching collections keep membership and edits inside the team without tou
   });
   const h = harness();
   const mocks = { "@workspace/db": { db, ...schema }, "drizzle-orm": orm };
-  const auth = load("artifacts/api-server/src/lib/authorization.ts", mocks);
+  const auth = load("artifacts/api-server/src/lib/authorization.ts", { ...mocks, "./rateLimit": rateLimit() });
   load("artifacts/api-server/src/routes/setPieceCollections.ts", {
     ...mocks, express: h.express, "zod/v4": require("zod/v4"), "../lib/authorization": auth,
   });
@@ -411,6 +417,43 @@ test("a failed session revocation rolls back the password and token changes", as
   assert.equal(f.db.data.sessionsTable.length, 2);
 });
 
+test("using the app extends the login at most once a day; idle, expired and revoked sessions still end", async () => {
+  const day = 86_400_000, week = 7 * day;
+  let now = Date.UTC(2026, 11, 1);
+  class Clock extends Date {
+    constructor(...args) { super(...(args.length ? args : [now])); }
+    static now() { return now; }
+  }
+  const user = { id: "coach", email: "coach@example.invalid" };
+  const f = authFixture({ sessionsTable: [{ sid: "web", sess: { user }, expire: new Date(now + week) }, { sid: "app", sess: { user }, expire: new Date(now + week) }] }, Clock);
+  const { authMiddleware } = load("artifacts/api-server/src/middlewares/authMiddleware.ts", { "../lib/auth": f.auth }, Clock);
+  const visit = async (extra) => {
+    const req = request({}, extra), res = response();
+    await authMiddleware(req, res, () => {});
+    return { user: req.user?.id, cookies: res.cookies, writes: f.db.calls.splice(0).filter(call => call.action === "update").length };
+  };
+  const web = { cookies: { sid: "web" } };
+  assert.deepEqual(await visit(web), { user: "coach", cookies: [], writes: 0 }, "a fresh login needs no write");
+  now += 6 * day;
+  const renewed = await visit(web);
+  assert.equal(renewed.user, "coach"); assert.equal(renewed.writes, 1);
+  assert.deepEqual(renewed.cookies.map(([name, sid, options]) => [name, sid, options.maxAge, options.httpOnly, options.secure, options.sameSite]), [["sid", "web", week, true, true, "lax"]]);
+  assert.deepEqual(await visit(web), { user: "coach", cookies: [], writes: 0 }, "the same day needs no second write");
+  assert.deepEqual(await visit({ headers: { authorization: "Bearer app" }, ...web }), { user: "coach", cookies: [], writes: 1 }, "a bearer session never becomes a browser cookie");
+  now += 6 * day;
+  const { update } = f.db, before = f.db.data.sessionsTable;
+  f.db.update = table => { f.db.data.sessionsTable = []; return update(table); };
+  await visit(web);
+  assert.deepEqual(f.db.data.sessionsTable, [], "logged out between read and renewal");
+  f.db.update = update; f.db.data.sessionsTable = before; f.db.calls.length = 0;
+  assert.equal((await visit(web)).user, "coach", "still signed in 12 days after the login");
+  now += week + 1;
+  assert.equal((await visit(web)).user, undefined, "a week without use ends the session");
+  f.db.data.sessionsTable = [];
+  await visit(web);
+  assert.deepEqual(f.db.data.sessionsTable, [], "a revoked session is never written back");
+});
+
 test("web and mobile login share account throttling and return Retry-After; the window expires", async () => {
   let now = Date.now();
   class Clock extends Date { static now() { return now; } }
@@ -477,6 +520,48 @@ test("valid quiz derives and stores the player's actual role, including submissi
   assert.equal(res.body.passed, true);
   assert.equal(f.db.data.quizAttemptsTable[0].roleId, "own-role");
   assert.equal(f.db.data.playerReadinessTable[0].roleId, "own-role");
+});
+
+test("quiz answers from a player link are stored only in the shapes the quiz asks for", async () => {
+  const submit = async answers => {
+    const f = quizFixture(quizData());
+    const res = await invoke(f.routes, "POST /p/:shareToken/quiz", request({ playerId: "player", setPieceId: "piece", answers }));
+    return { status: res.statusCode, stored: f.db.data.quizAttemptsTable };
+  };
+  const unwanted = {
+    "long text": "x".repeat(256), "nested data": { x: 10, y: 20, extra: undefined, deep: { x: "y" } }, list: [1, 2, 3], number: 7,
+  };
+  for (const [name, answer] of Object.entries(unwanted)) {
+    const { status, stored } = await submit([{ questionId: "q2_role", answer }]);
+    if (name === "nested data") assert.deepEqual({ ...stored[0].answers.find(item => item.questionId === "q2_role").answer }, { x: 10, y: 20 }, "only the point is kept");
+    else assert.deepEqual([status, stored.length], [400, 0], name);
+  }
+  assert.equal((await submit(Array(21).fill({ questionId: "q3_understand", answer: true }))).status, 400);
+  // The longest role name a coach can save must stay a valid answer.
+  assert.equal((await submit([{ questionId: "q2_role", answer: "x".repeat(255) }])).status, 200);
+});
+
+test("a player link takes 600 writes in 15 minutes; reading and other links go on", async () => {
+  let now = Date.now();
+  class Clock extends Date { static now() { return now; } }
+  const db = database({ shareLinksTable: [{ id: "one", teamId: "team", token: "link-one" }, { id: "two", teamId: "team", token: "link-two" }] });
+  const { requireShareToken } = load("artifacts/api-server/src/lib/authorization.ts", {
+    "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "./rateLimit": rateLimit(Clock),
+  });
+  const use = async (method, shareToken) => {
+    const res = response();
+    const link = await requireShareToken(request({}, { method, params: { shareToken } }), res);
+    return { link: link?.id ?? null, res };
+  };
+  for (let n = 0; n < 600; n++) assert.equal((await use("POST", "link-one")).link, "one");
+  db.calls.length = 0;
+  const blocked = await use("POST", "link-one");
+  assert.deepEqual([blocked.link, blocked.res.statusCode, blocked.res.headers["Retry-After"]], [null, 429, "900"]);
+  assert.deepEqual(db.calls.map(call => call.action), ["select"], "a blocked request writes nothing");
+  assert.equal((await use("GET", "link-one")).link, "one");
+  assert.equal((await use("POST", "link-two")).link, "two");
+  now += 15 * 60_000;
+  assert.equal((await use("POST", "link-one")).link, "one");
 });
 
 test("choice question: the response hides the answer, the server grades it, and a second own role is no wrong option", async () => {
@@ -687,6 +772,22 @@ test("publication and autosave serialize under row lock and forged or stale clie
   assert.equal(invalid.statusCode, 400);
 });
 
+test("a board save based on an outdated version is refused, so two devices cannot overwrite each other", async () => {
+  const f = publishingFixture(publishedQuizData());
+  const stored = () => f.db.data.setPiecesTable[0];
+  stored().versionNumber = 3;
+  const save = (note, extra) => invoke(f.routes, "PATCH /teams/:teamId/set-pieces/:setPieceId", pieceRequest({ boardData: { ...structuredClone(stored().boardData), note }, ...extra }));
+  const [laptop, tablet] = await Promise.all([save("laptop", { expectedVersion: 3 }), save("tablet", { expectedVersion: 3 })]);
+  assert.deepEqual([laptop.statusCode, tablet.statusCode], [200, 409]);
+  assert.equal(laptop.body.versionNumber, 4);
+  assert.equal(tablet.body.code, "board_changed");
+  assert.equal(stored().boardData.note, "laptop"); assert.equal(stored().versionNumber, 4);
+  assert.equal((await save("tablet, after asking", { expectedVersion: 4 })).statusCode, 200);
+  assert.equal((await save("tab from before the release")).statusCode, 200);
+  assert.equal((await save("invalid", { expectedVersion: "6" })).statusCode, 400);
+  assert.equal(stored().boardData.note, "tab from before the release");
+});
+
 
 test("video clips are normalized on save, invalid links rejected, and served to the player link", async () => {
   const f = publishingFixture(publishedQuizData());
@@ -829,7 +930,7 @@ function matchdayFixture(initial) {
   load("artifacts/api-server/src/routes/matchdays.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
     "../lib/entitlements": {}, "../lib/roleSuitability": {}, "../lib/variantContent": variantContent,
-    "../lib/authorization": { async requireCoachAccess() { return "team"; }, parseParam: value => value },
+    "../lib/authorization": { async requireCoachAccess() { return "team"; }, async requireHeadCoachAccess() { return "team"; }, parseParam: value => value },
   });
   return { db, ...h };
 }
@@ -869,6 +970,25 @@ test("matchday removal requires same-team membership and retains activation in o
   }
 });
 
+test("deleting a matchday revokes its player links, so they stop opening and counting; other links stay", async () => {
+  const earlier = new Date(0);
+  const f = matchdayFixture({
+    matchdaysTable: [{ id: "match", teamId: "team" }, { id: "foreign-match", teamId: "other-team" }],
+    shareLinksTable: [
+      { id: "own", teamId: "team", matchdayScope: "match" }, { id: "earlier", teamId: "team", matchdayScope: "match", revokedAt: earlier },
+      { id: "whole-team", teamId: "team", matchdayScope: null }, { id: "foreign", teamId: "other-team", matchdayScope: "foreign-match" },
+    ],
+  });
+  const remove = matchdayId => invoke(f.routes, "DELETE /teams/:teamId/matchdays/:matchdayId", request({}, { params: { matchdayId } }));
+  const revoked = () => f.db.data.shareLinksTable.filter(link => link.revokedAt).map(link => link.id);
+
+  assert.equal((await remove("foreign-match")).statusCode, 404);
+  assert.deepEqual(revoked(), ["earlier"]);
+  assert.equal((await remove("match")).statusCode, 204);
+  assert.deepEqual(revoked(), ["own", "earlier"]);
+  assert.deepEqual(f.db.data.shareLinksTable[1].revokedAt, earlier);
+});
+
 function rolesFixture(assignment) {
   const db = database({
     playersTable: ["starter", "substitute", "backup"].map(id => ({ id, teamId: "team" })).concat({ id: "foreign", teamId: "other-team" }),
@@ -902,6 +1022,24 @@ test("a backup player who comes on is no longer their own backup", async () => {
   assert.equal(f.db.data.roleAssignmentsTable[0].playerId, "backup");
   assert.equal(f.db.data.roleAssignmentsTable[0].backupPlayerId, null);
   assert.equal(f.db.data.roleAssignmentsTable[0].notes, "Kurzer Anlauf");
+});
+
+test("deleting a player frees every role where they were only the backup; other teams' players stay", async () => {
+  const db = database({
+    playersTable: [{ id: "starter", teamId: "team" }, { id: "backup", teamId: "team" }, { id: "foreign", teamId: "other-team" }],
+    roleAssignmentsTable: [{ id: "one", roleId: "role", playerId: "starter", backupPlayerId: "backup" }, { id: "two", roleId: "other-role", playerId: "foreign", backupPlayerId: "foreign" }],
+  }), h = harness();
+  load("artifacts/api-server/src/routes/players.ts", {
+    express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"), "../lib/entitlements": {},
+    "../lib/authorization": { async requireHeadCoachAccess() { return "team"; }, parseParam: value => value },
+  });
+  const remove = playerId => invoke(h.routes, "DELETE /teams/:teamId/players/:playerId", request({}, { params: { playerId } }));
+
+  assert.equal((await remove("foreign")).statusCode, 404);
+  assert.equal(db.data.roleAssignmentsTable[1].backupPlayerId, "foreign");
+  assert.equal((await remove("backup")).statusCode, 204);
+  assert.deepEqual(db.data.playersTable.map(player => player.id), ["starter", "foreign"]);
+  assert.deepEqual(db.data.roleAssignmentsTable.map(role => [role.playerId, role.backupPlayerId]), [["starter", null], ["foreign", "foreign"]]);
 });
 
 test("only valid share links use up the plan limit", async () => {

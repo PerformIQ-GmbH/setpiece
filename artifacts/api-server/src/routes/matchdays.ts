@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, and, inArray } from "drizzle-orm";
-import { db, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
+import { eq, and, inArray, isNull } from "drizzle-orm";
+import { db, shareLinksTable, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, requireTeamMembership, parseParam } from "../lib/authorization";
 import { checkEntitlement } from "../lib/entitlements";
 import { suggestAssignments, type SuggestionMode } from "../lib/roleSuitability";
@@ -151,10 +151,18 @@ router.delete("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<
   if (!teamId) return;
 
   const matchdayId = parseParam(req.params.matchdayId);
-  const [deleted] = await db
-    .delete(matchdaysTable)
-    .where(and(eq(matchdaysTable.id, matchdayId), eq(matchdaysTable.teamId, teamId)))
-    .returning();
+  const deleted = await db.transaction(async (tx) => {
+    const [matchday] = await tx
+      .delete(matchdaysTable)
+      .where(and(eq(matchdaysTable.id, matchdayId), eq(matchdaysTable.teamId, teamId)))
+      .returning();
+    // Its player links would open an empty page and keep counting towards the plan limit.
+    if (matchday) await tx
+      .update(shareLinksTable)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(shareLinksTable.teamId, teamId), eq(shareLinksTable.matchdayScope, matchdayId), isNull(shareLinksTable.revokedAt)));
+    return matchday;
+  });
 
   if (!deleted) {
     res.status(404).json({ error: "Matchday not found" });

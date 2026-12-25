@@ -38,6 +38,7 @@ const updateSetPieceSchema = z.object({
   previewImageUrl: z.string().nullable().optional(),
   coachingNotes: z.string().nullable().optional(),
   media: z.array(z.unknown()).optional(),
+  expectedVersion: z.number().int().positive().optional(),
 });
 
 const updateStatusSchema = z.object({
@@ -232,6 +233,8 @@ router.patch("/teams/:teamId/set-pieces/:setPieceId", async (req, res): Promise<
     if (!existing) return undefined;
 
     const data = parsed.data;
+    // Optional, so tabs opened before this check existed can still save.
+    if (data.expectedVersion !== undefined && data.expectedVersion !== existing.versionNumber) return "changed" as const;
     const updates: Record<string, unknown> = {
       updatedBy: req.user!.id,
     };
@@ -260,6 +263,10 @@ router.patch("/teams/:teamId/set-pieces/:setPieceId", async (req, res): Promise<
     return piece;
   });
   if (!piece) { res.status(404).json({ error: "Set piece not found" }); return; }
+  if (piece === "changed") {
+    res.status(409).json({ code: "board_changed", error: "The set piece was changed elsewhere. Reload it before saving" });
+    return;
+  }
   res.json(piece);
 });
 

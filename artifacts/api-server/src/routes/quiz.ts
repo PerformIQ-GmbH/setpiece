@@ -25,9 +25,10 @@ const submitQuizSchema = z.object({
   variantId: z.string().min(1).optional(),
   contentVersion: z.string().min(1).optional(),
   answers: z.array(z.object({
-    questionId: z.string(),
-    answer: z.any(),
-  })),
+    questionId: z.string().max(64),
+    // Yes/no, the id of an option (up to a full role name), or a tapped point.
+    answer: z.union([z.boolean(), z.string().max(255), z.object({ x: z.number(), y: z.number() })]),
+  })).max(20),
 });
 const quizQuerySchema = z.object({
   roleId: z.string().optional(),
