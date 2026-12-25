@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
-import { useRoute } from 'wouter';
+import { useLocation, useRoute } from 'wouter';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePdfGate } from '@/components/PlanNotice';
-import { useGetTeam, useGetSetPiece, useCreateRole, useUpdateRole, useDeleteRole, useUpsertAssignment, useDeleteAssignment, useListPlayers, useUpdateSetPieceStatus, useUpdateSetPiece, useGetAdminStatus, getGetAdminStatusQueryKey, updateSetPiece as updateSetPieceRequest } from '@workspace/api-client-react';
-import type { SetPieceRole, RoleAssignment } from '@workspace/api-client-react';
+import { useGetTeam, useGetSetPiece, useCreateRole, useUpdateRole, useDeleteRole, useUpsertAssignment, useDeleteAssignment, useListPlayers, useUpdateSetPieceStatus, useUpdateSetPiece, useGetAdminStatus, getGetAdminStatusQueryKey, getGetSetPieceQueryKey, getListSetPiecesQueryKey, getSetPiece, getCurrentAuthUser, useGetCurrentAuthUser, getGetCurrentAuthUserQueryKey, updateSetPiece as updateSetPieceRequest } from '@workspace/api-client-react';
+import type { SetPiece, SetPieceDetail, SetPieceRole, RoleAssignment } from '@workspace/api-client-react';
 import { EditorCanvas, EditorToolbar, MobileToolDrawer, BottomBar, InspectorPanel, TutorialOverlay, ContextualTip, QuickLegend, PresentationMode, EditorContextMenu, ContextualMiniBar, useEditorStore } from '@/components/editor';
 import type { Point, Annotation, BoardData, EditorCanvasHandle, PitchTheme } from '@/components/editor';
 import { VariantPanel } from '@/components/editor/VariantPanel';
@@ -15,6 +16,7 @@ import { SaveAsTemplateDialog } from '@/components/SaveAsTemplateDialog';
 import { AiDraftImport } from '@/components/ai-drafts/AiDraftImport';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine, Presentation } from 'lucide-react';
@@ -28,6 +30,9 @@ import { Link } from 'wouter';
 import { useBreakpoint } from '@/hooks/use-mobile';
 import type { Breakpoint } from '@/hooks/use-mobile';
 import { useToast } from '@/hooks/use-toast';
+import { ToastAction } from '@/components/ui/toast';
+import { boardSync, isSameBoard, ownsBoards, setUnsavedBoard } from '@/lib/boardSync';
+import { UnsavedNotice } from '@/components/UnsavedNotice';
 import { useConfirm } from '@/hooks/use-confirm';
 import { t } from '@/lib/i18n';
 import { editorKeyboardBlocked } from '@/components/editor/keyboardScope';
@@ -54,14 +59,34 @@ const THEME_OPTIONS: { value: PitchTheme; label: string; icon: React.ElementType
   { value: 'light', label: 'Hell', icon: Sun },
 ];
 
+/** Bleibt eine Antwort 30 Sekunden aus, gilt sie als gescheitert. Sonst wartet jedes weitere Speichern darauf. */
+const timeLimit = (): RequestInit => {
+  const request = new AbortController();
+  setTimeout(() => request.abort(new Error('Keine Antwort vom Server')), 30_000);
+  return { signal: request.signal };
+};
+
 export default function SetPieceEditor() {
   const [, params] = useRoute('/teams/:teamId/set-pieces/:setPieceId/editor');
-  const teamId = params?.teamId || '';
+  // Ohne Antwort wüsste niemand, wem ungespeicherte Zeichnungen gehören. Darum versucht es diese Abfrage mehrmals.
+  const { data: auth } = useGetCurrentAuthUser({ query: { queryKey: getGetCurrentAuthUserQueryKey(), retry: 3 } });
   const setPieceId = params?.setPieceId || '';
+  if (auth?.user && !ownsBoards(auth.user.id)) return <UnsavedNotice auth={auth} />;
+  // Ein eigener Editor je Standard: Beim direkten Wechsel speichert der alte noch unter seiner eigenen ID.
+  return <Editor key={setPieceId} teamId={params?.teamId || ''} setPieceId={setPieceId} />;
+}
 
+function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) {
+  const queryClient = useQueryClient();
+  const [, navigate] = useLocation();
+  const [sync] = useState(() => boardSync(setPieceId));
   const { data: team } = useGetTeam(teamId);
   const pdfLocked = usePdfGate(team);
-  const { data: setPiece, isLoading, refetch } = useGetSetPiece(teamId, setPieceId);
+  const pieceKey = getGetSetPieceQueryKey(teamId, setPieceId);
+  const { data: setPiece, isLoading, isFetchedAfterMount, fetchStatus, refetch } = useGetSetPiece(teamId, setPieceId, { query: { queryKey: pieceKey, refetchOnMount: 'always' } });
+  // Mit Netz nie auf einer zwischengespeicherten Zeichnung aufbauen: Sie kann älter sein als der letzte Stand.
+  const [boardReady, setBoardReady] = useState(false);
+  if (!boardReady && setPiece && (isFetchedAfterMount || fetchStatus === 'paused')) setBoardReady(true);
   const { data: players } = useListPlayers(teamId);
   const { data: aiDraftStatus } = useAiDraftStatus(teamId);
   const aiDraftCategory = aiDraftCategories.find(item => item === setPiece?.category);
@@ -72,7 +97,16 @@ export default function SetPieceEditor() {
   const upsertAssignment = useUpsertAssignment();
   const deleteAssignment = useDeleteAssignment();
   const updateStatus = useUpdateSetPieceStatus();
-  const updateSetPiece = useUpdateSetPiece();
+  const updateSetPiece = useUpdateSetPiece({ mutation: {
+    mutationFn: async ({ teamId, setPieceId, data }) => {
+      // Nach einem Fehler hat sich vielleicht jemand anders angemeldet. Auf dieses Konto gehört die Zeichnung nicht.
+      if (sync.failed) {
+        const { user } = await getCurrentAuthUser(timeLimit());
+        if (user && !ownsBoards(user.id)) throw Object.assign(new Error('Anderes Konto angemeldet'), { status: 401 });
+      }
+      return updateSetPieceRequest(teamId, setPieceId, data, timeLimit());
+    },
+  } });
 
   const { toast } = useToast();
   const confirm = useConfirm();
@@ -95,6 +129,8 @@ export default function SetPieceEditor() {
   const publishingRef = useRef(false);
   const pendingMetadataWrites = useRef(new Set<Promise<unknown>>());
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const [conflict, setConflict] = useState(false);
+  const [resolvingConflict, setResolvingConflict] = useState(false);
   const [exportingPDF, setExportingPDF] = useState(false);
   const [exportingVideo, setExportingVideo] = useState(false);
   const [pendingPos, setPendingPos] = useState<{ x: number; y: number } | null>(null);
@@ -226,15 +262,17 @@ export default function SetPieceEditor() {
   });
 
   const dirtyRef = useRef(false);
-  const loadingImportedVariant = useRef(false);
+  const mounted = useRef(true);
+  const loadingServerBoard = useRef(false);
   const boardRevisionRef = useRef(0);
   const pendingSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pendingBoardWrite = useRef<Promise<boolean>>(Promise.resolve(true));
   const buildBoardDataPayload = useCallback(() => {
     const board = useEditorStore.getState().serializeBoardData();
     delete board.publishedContent;
+    // Resultate entstehen auf der Teamseite; der Editor gibt nur den letzten bekannten Stand weiter.
+    board.outcomes = sync.known[0]?.outcomes;
     return board;
-  }, []);
+  }, [sync]);
 
   const animationState = useEditorStore((s) => s.animation);
 
@@ -247,15 +285,28 @@ export default function SetPieceEditor() {
   }, [setPiece?.id, setShowTutorial]);
 
   useEffect(() => {
-    if (!setPiece?.id) return;
+    if (!boardReady || !setPiece) return;
+    const markChanged = () => {
+      boardRevisionRef.current++;
+      dirtyRef.current = true;
+      sync.changed = true;
+      setSaveState('unsaved');
+      if (pendingSaveTimerRef.current) clearTimeout(pendingSaveTimerRef.current);
+      pendingSaveTimerRef.current = setTimeout(() => {
+        pendingSaveTimerRef.current = null;
+        void saveBoardDataRef.current();
+      }, 2000);
+    };
     resetStore();
+    // Beim letzten Verlassen noch nicht gespeichert: mit dieser Zeichnung weiterarbeiten statt mit dem Serverstand.
+    const unsaved = sync.unsaved;
+    if (!unsaved) serverHas(setPiece);
     const store = useEditorStore.getState();
-    store.loadBoardData(setPiece.boardData as Partial<BoardData> | null, setPiece.roles);
+    store.loadBoardData((unsaved ?? setPiece.boardData) as Partial<BoardData> | null, setPiece.roles);
     setLoadedBoardId(setPiece.id);
-    dirtyRef.current = false;
-    setSaveState('saved');
+    if (unsaved) markChanged();
     return useEditorStore.subscribe((next, previous) => {
-      if (loadingImportedVariant.current) return;
+      if (loadingServerBoard.current) return;
       if (
         next.variants === previous.variants && next.activeVariantId === previous.activeVariantId &&
         next.defaultVariantId === previous.defaultVariantId && next.requiredVariantIds === previous.requiredVariantIds &&
@@ -263,36 +314,66 @@ export default function SetPieceEditor() {
         next.steps === previous.steps && next.stepPositions === previous.stepPositions &&
         next.entityStepPositions === previous.entityStepPositions
       ) return;
-      boardRevisionRef.current++;
-      dirtyRef.current = true;
-      setSaveState('unsaved');
-      if (pendingSaveTimerRef.current) clearTimeout(pendingSaveTimerRef.current);
-      pendingSaveTimerRef.current = setTimeout(() => {
-        pendingSaveTimerRef.current = null;
-        void saveBoardDataRef.current();
-      }, 2000);
+      markChanged();
     });
-  }, [setPiece?.id]);
+  }, [boardReady]);
 
   useEffect(() => {
     // On tab close a normal async mutation gets aborted; `keepalive` lets the
     // browser finish the PATCH after the page is gone.
-    const flushOnUnload = () => {
+    const flushOnUnload = (event: Event) => {
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
       }
       if (!dirtyRef.current) return;
+      const boardData = buildBoardDataPayload();
+      const expectedVersion = sync.version;
+      // Beim Schliessen verschickt der Browser höchstens 64 KiB. Und nach einem Fehler oder während eines Speicherns ist der Serverstand
+      // unbekannt, der Server könnte ablehnen. In diesen Fällen normal speichern und so lange nachfragen.
+      // Das iPhone fragt nicht nach und meldet nur «pagehide». Dort geht es nach einem Fehler trotzdem hinaus, ausser das richtige Konto fehlt.
+      const unsure = event.type === 'beforeunload' ? sync.failed : sync.failed === 401;
+      if (unsure || expectedVersion === undefined || JSON.stringify(boardData).length > 60_000) {
+        event.preventDefault();
+        void saveBoardDataRef.current(boardData);
+        return;
+      }
       dirtyRef.current = false;
-      updateSetPieceRequest(teamId, setPieceId, {
-        boardData: buildBoardDataPayload(),
-      }, { keepalive: true }).catch(() => { dirtyRef.current = true; });
+      sync.version = undefined;
+      const flush = updateSetPieceRequest(teamId, setPieceId, { boardData, expectedVersion }, { keepalive: true, ...timeLimit() });
+      setUnsavedBoard(sync, boardData);
+      // Bleibt die Seite doch offen, wartet das nächste Speichern auf dieses Ergebnis.
+      sync.pending = flush.then(piece => {
+        confirmSaved(boardData, piece);
+        if (!dirtyRef.current) setSaveState('saved');
+        return true;
+      }, err => {
+        sync.version = expectedVersion;
+        dirtyRef.current = true;
+        reportSaveError(err, boardData);
+        return false;
+      });
     };
+    const saveOnTabSwitch = () => {
+      if (document.visibilityState === 'hidden') {
+        // Am Handy ist der Wechsel in eine andere App oft das letzte Signal: nicht auf die Pause nach dem Strich warten.
+        if (!pendingSaveTimerRef.current) return;
+        clearTimeout(pendingSaveTimerRef.current);
+        pendingSaveTimerRef.current = null;
+        void saveBoardDataRef.current();
+      } else {
+        // Zum Beispiel nach dem Anmelden in einem anderen Tab, oder wenn das Handy die Verbindung im Hintergrund getrennt hat.
+        void sync.pending.then(() => { if (sync.failed && dirtyRef.current) void saveBoardDataRef.current(); });
+      }
+    };
+    mounted.current = true;
     window.addEventListener('beforeunload', flushOnUnload);
     window.addEventListener('pagehide', flushOnUnload);
+    document.addEventListener('visibilitychange', saveOnTabSwitch);
     return () => {
       window.removeEventListener('beforeunload', flushOnUnload);
       window.removeEventListener('pagehide', flushOnUnload);
+      document.removeEventListener('visibilitychange', saveOnTabSwitch);
       if (pendingSaveTimerRef.current) {
         clearTimeout(pendingSaveTimerRef.current);
         pendingSaveTimerRef.current = null;
@@ -300,6 +381,7 @@ export default function SetPieceEditor() {
       if (dirtyRef.current) {
         saveBoardDataRef.current();
       }
+      mounted.current = false;
       resetStore();
     };
   }, [teamId, setPieceId]);
@@ -369,27 +451,95 @@ export default function SetPieceEditor() {
     setEditorView(getThrowInView(width, height, focus));
   }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, mirrored, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
 
-  const saveBoardData = useCallback((boardData = buildBoardDataPayload()) => {
+  const serverHas = (piece: SetPiece) => {
+    sync.version = piece.versionNumber;
+    sync.known = [piece.boardData as Partial<BoardData> | null];
+  };
+
+  const confirmSaved = (boardData: BoardData, piece: SetPiece) => {
+    serverHas(piece);
+    if (sync.unsaved === boardData) setUnsavedBoard(sync, undefined);
+    if (!sync.failed) return;
+    sync.failed = false;
+    toast({ title: 'Änderungen gespeichert' });
+  };
+
+  const showSavedPieceEverywhere = async (piece: SetPiece) => {
+    // Ein Abruf von vor dem Speichern dürfte einen gerade wieder geöffneten Editor nicht mehr füllen.
+    if (!mounted.current) await queryClient.cancelQueries({ queryKey: pieceKey });
+    queryClient.setQueryData<SetPieceDetail>(pieceKey, old => old && { ...old, boardData: piece.boardData, versionNumber: piece.versionNumber });
+    void queryClient.invalidateQueries({ queryKey: getListSetPiecesQueryKey(teamId) });
+  };
+
+  const reportSaveError = (err: unknown, boardData: BoardData) => {
+    const status = (err as { status?: number } | null)?.status;
+    // Ohne klare Ablehnung kann der Server trotzdem gespeichert haben.
+    if (!status || status < 400 || status >= 500) sync.known.push(boardData);
+    sync.failed = status || true;
+    setSaveState('error');
+    if (!mounted.current) {
+      if (status === 404) { setUnsavedBoard(sync, undefined); return; }
+      toast({
+        title: 'Letzte Änderungen noch nicht gespeichert',
+        description: 'Öffne den Standard nochmals. Deine Zeichnung ist noch da, solange du die Seite nicht schliesst.',
+        variant: 'destructive', duration: Infinity,
+      });
+    } else if (status === 409) {
+      if (pendingSaveTimerRef.current) clearTimeout(pendingSaveTimerRef.current);
+      setConflict(true);
+    } else if (status === 401) {
+      toast({
+        title: 'Bitte neu anmelden',
+        description: 'Deine Änderungen sind noch nicht gespeichert. Melde dich in einem neuen Tab mit demselben Konto an und komm hierher zurück.',
+        variant: 'destructive', duration: Infinity,
+        action: (
+          <ToastAction altText="Anmeldung in neuem Tab öffnen" onClick={() => window.open(`${import.meta.env.BASE_URL}login`, '_blank', 'noopener')}>
+            Anmelden
+          </ToastAction>
+        ),
+      });
+    } else {
+      toast({
+        title: 'Noch nicht gespeichert',
+        description: 'Deine Zeichnung ist noch hier. Prüfe die Verbindung und zeichne weiter, dann versuchen wir es erneut.',
+        variant: 'destructive', duration: 10_000,
+      });
+    }
+  };
+
+  const saveBoardData = (boardData: BoardData = buildBoardDataPayload()) => {
+    // Nach dem Verlassen gehört der gemeinsame Store schon dem nächsten Standard.
+    if (!mounted.current) return Promise.resolve(false);
     const revision = boardRevisionRef.current;
-    const save = pendingBoardWrite.current.then(async () => {
+    setUnsavedBoard(sync, boardData);
+    const save = sync.pending.then(async () => {
+      const expectedVersion = sync.version;
+      sync.version = undefined;
       setSaveState('saving');
       try {
-        await updateSetPiece.mutateAsync({ teamId, setPieceId, data: { boardData } });
-        if (boardRevisionRef.current === revision) {
-          dirtyRef.current = false;
-          setSaveState('saved');
-        } else {
-          setSaveState('unsaved');
-        }
+        const write = (version?: number, outcomes = boardData.outcomes) => updateSetPiece.mutateAsync({ teamId, setPieceId, data: { boardData: { ...boardData, outcomes }, expectedVersion: version } });
+        const piece = await write(expectedVersion).catch(async err => {
+          if (err.status !== 409) throw err;
+          // Keine fremde Zeichnung: Unsere Antwort ging verloren, oder anderswo kam nur ein Resultat dazu oder eine andere Variante wurde geöffnet.
+          const latest = await getSetPiece(teamId, setPieceId, timeLimit());
+          const theirs = latest.boardData as Partial<BoardData> | null;
+          if (!sync.known.some(board => isSameBoard(board, theirs))) throw err;
+          return write(latest.versionNumber, theirs?.outcomes);
+        });
+        confirmSaved(boardData, piece);
+        await showSavedPieceEverywhere(piece);
+        if (boardRevisionRef.current === revision) dirtyRef.current = false;
+        setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
         return true;
       } catch (err) {
-        showActionError('save your changes', err);
+        sync.version = expectedVersion;
+        reportSaveError(err, boardData);
         return false;
       }
     });
-    pendingBoardWrite.current = save;
+    sync.pending = save;
     return save;
-  }, [teamId, setPieceId, updateSetPiece, buildBoardDataPayload, showActionError]);
+  };
 
   const saveBoardDataRef = useRef(saveBoardData);
   saveBoardDataRef.current = saveBoardData;
@@ -417,7 +567,7 @@ export default function SetPieceEditor() {
       clearTimeout(pendingSaveTimerRef.current);
       pendingSaveTimerRef.current = null;
     }
-    await pendingBoardWrite.current;
+    await sync.pending;
     if (dirtyRef.current && !await saveBoardData()) {
       throw new Error('Die Editor-Änderungen konnten nicht gespeichert werden. Versuche es erneut.');
     }
@@ -426,18 +576,65 @@ export default function SetPieceEditor() {
     return latest.versionNumber;
   };
 
+  const showServerBoard = (piece: SetPieceDetail, board: Partial<BoardData> | null) => {
+    if (!mounted.current) return;
+    if (pendingSaveTimerRef.current) {
+      clearTimeout(pendingSaveTimerRef.current);
+      pendingSaveTimerRef.current = null;
+    }
+    loadingServerBoard.current = true;
+    try {
+      useEditorStore.getState().loadBoardData(board, piece.roles);
+    } finally {
+      loadingServerBoard.current = false;
+    }
+    serverHas(piece);
+    sync.failed = false;
+    sync.changed = false;
+    setUnsavedBoard(sync, undefined);
+    dirtyRef.current = false;
+    setSaveState('saved');
+    setActiveRoleId(null);
+  };
+
+  const resolveConflict = async (keepMine: boolean) => {
+    setResolvingConflict(true);
+    try {
+      await sync.pending;
+      const latest = (await refetch({ throwOnError: true })).data;
+      if (!latest) throw new Error();
+      if (keepMine) serverHas(latest);
+      else showServerBoard(latest, latest.boardData as Partial<BoardData> | null);
+      setConflict(false);
+      if (keepMine) await saveBoardData();
+    } catch {
+      toast({ title: 'Die andere Version ist gerade nicht erreichbar', description: 'Prüfe die Verbindung und versuche es erneut.', variant: 'destructive' });
+    } finally {
+      setResolvingConflict(false);
+    }
+  };
+
+  // Browser-Zurück lässt sich nicht aufhalten; dort bleibt die Zeichnung in boardSync.
+  const askBeforeLeaving = (event: React.MouseEvent) => {
+    const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
+    if (!link || link.target === '_blank' || event.ctrlKey || event.metaKey || !sync.failed || !dirtyRef.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void confirm({
+      title: 'Ohne Speichern verlassen?',
+      description: 'Deine letzten Änderungen sind noch nicht gespeichert und können verloren gehen.',
+      confirmText: 'Verlassen',
+      cancelText: 'Im Editor bleiben',
+      destructive: true,
+    }).then(leave => { if (leave) navigate(`~${link.getAttribute('href')}`); });
+  };
+
   const showImportedVariant = async ({ variantId }: AiDraftResult) => {
     try {
       const latest = (await refetch({ throwOnError: true })).data;
       const board = latest?.boardData as Partial<BoardData> | null | undefined;
       if (!latest || !board || !variantId || !board.variants?.some(variant => variant.id === variantId)) throw new Error();
-      loadingImportedVariant.current = true;
-      try {
-        useEditorStore.getState().loadBoardData({ ...board, activeVariantId: variantId }, latest.roles);
-      } finally {
-        loadingImportedVariant.current = false;
-      }
-      setActiveRoleId(null);
+      showServerBoard(latest, { ...board, activeVariantId: variantId });
       toast({ title: 'Variante als Entwurf hinzugefügt', description: 'Die Variante ist im Editor ausgewählt.' });
       requestAnimationFrame(() => variantPanelRef.current?.querySelector<HTMLButtonElement>('button[data-variant-id][aria-pressed="true"]')?.focus());
     } catch {
@@ -841,7 +1038,7 @@ export default function SetPieceEditor() {
     setActiveRoleId(newId);
   }, [activeRoleId]);
 
-  if (isLoading) {
+  if (isLoading || (setPiece && !boardReady)) {
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
@@ -911,7 +1108,7 @@ export default function SetPieceEditor() {
   );
 
   return (
-    <div className="bg-background text-foreground flex h-dvh min-h-0 flex-col overflow-hidden">
+    <div className="bg-background text-foreground flex h-dvh min-h-0 flex-col overflow-hidden" onClickCapture={askBeforeLeaving}>
       {/* ─── HEADER ─── */}
       <header
         data-tutorial="header"
@@ -1517,6 +1714,22 @@ export default function SetPieceEditor() {
         <SaveAsTemplateDialog open={templateOpen} onOpenChange={setTemplateOpen} teamId={teamId} setPieceId={setPieceId}
           title={setPiece.title} beforeSave={flushBoardForTemplate} />
       )}
+
+      <AlertDialog open={conflict}>
+        <AlertDialogContent onEscapeKeyDown={event => event.preventDefault()}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>An anderer Stelle geändert</AlertDialogTitle>
+            <AlertDialogDescription>
+              Dieser Standard wurde inzwischen gespeichert, zum Beispiel auf einem anderen Gerät oder von deinem Co-Trainer.
+              Welche Version soll gelten? Die Änderungen der anderen gehen verloren.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:space-x-0">
+            <Button variant="outline" disabled={resolvingConflict} onClick={() => void resolveConflict(false)}>Andere Version laden</Button>
+            <Button disabled={resolvingConflict} onClick={() => void resolveConflict(true)}>Meine Version behalten</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={clipsOpen} onOpenChange={setClipsOpen}>
         <DialogContent className="bg-card border-border sm:max-w-lg max-h-[85vh] overflow-y-auto">

@@ -190,6 +190,7 @@ const de: Record<string, string> = {
   // Generic
   'Save': 'Speichern',
   'Cancel': 'Abbrechen',
+  'Close': 'Schliessen',
   'Saved': 'Gespeichert',
   'Saving…': 'Speichere…',
   'Unsaved': 'Ungespeichert',

@@ -3,7 +3,7 @@ import { CoachLayout } from '@/components/Layout';
 import { usePdfGate } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
 import { useGetTeam, useGetMatchday, useListSetPieces, useListPlayers, useAddSetPieceToMatchday, useRemoveSetPieceFromMatchday, useCreateShareLink, useListShareLinks, getSetPiece } from '@workspace/api-client-react';
-import type { Player, CreateShareLinkBody, SetPieceRole, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
+import type { Player, ShareLink, CreateShareLinkBody, SetPieceRole, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
 import { getListSetPieceCollectionsQueryKey, useListSetPieceCollections } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,8 @@ import type { SheetFormat } from '@/utils/lockerSheetPdf';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { describeShareError, isLinkValid, isReleased, resolvePrintLink } from '@/lib/matchdayPack';
+import { describeShareError, findSameLink, isLinkValid, isReleased, resolvePrintLink } from '@/lib/matchdayPack';
+import { ShareLinkList } from '@/components/ShareLinkList';
 
 export default function MatchdayDetail() {
   const [, params] = useRoute('/teams/:teamId/matchdays/:matchdayId');
@@ -695,6 +696,12 @@ export default function MatchdayDetail() {
   };
 
   const [shareError, setShareError] = useState('');
+  const [sharing, setSharing] = useState(false);
+
+  const showShareLink = (link: ShareLink) => {
+    setShareScope(link.playerScope?.length ? 'selected' : 'all');
+    setShareLink(`${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`);
+  };
 
   const handleShare = async () => {
     setShareError('');
@@ -712,13 +719,16 @@ export default function MatchdayDetail() {
       const expiry = new Date(Date.now() + parseInt(expiryHours) * 60 * 60 * 1000);
       body.expiresAt = expiry.toISOString();
     }
+    setSharing(true);
     try {
-      const link = await createShareLink.mutateAsync({ teamId, data: body });
-      const url = `${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`;
-      setShareLink(url);
-      refetchShareLinks();
+      const { data: links } = await refetchShareLinks({ throwOnError: true });
+      const same = expiryHours ? undefined : findSameLink(links ?? [], matchdayId, body.playerScope);
+      showShareLink(same ?? await createShareLink.mutateAsync({ teamId, data: body }));
+      if (!same) void refetchShareLinks();
     } catch (err) {
       setShareError(describeShareError(err));
+    } finally {
+      setSharing(false);
     }
   };
 
@@ -796,7 +806,7 @@ export default function MatchdayDetail() {
               <DropdownMenuItem onSelect={handleExportMatchPack}>Detailmappe (mehrseitig)</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button size="sm" variant="outline" data-tutorial="share" onClick={() => { setShareLink(''); setShareScope('all'); setSelectedPlayers([]); setExpiryHours(''); setShareOpen(true); }} className="border-primary/30 text-primary rounded-xl">
+          <Button size="sm" variant="outline" data-tutorial="share" onClick={() => { setShareLink(''); setShareScope('all'); setSelectedPlayers([]); setExpiryHours(''); setShareError(''); void refetchShareLinks(); setShareOpen(true); }} className="border-primary/30 text-primary rounded-xl">
             <QrCode className="h-4 w-4 mr-2" /> Share
           </Button>
           <Button size="sm" onClick={() => setAddOpen(true)} className="rounded-xl">
@@ -995,7 +1005,7 @@ export default function MatchdayDetail() {
       </Dialog>
 
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
-        <DialogContent className="bg-card border-white/[0.08] sm:max-w-lg rounded-2xl">
+        <DialogContent className="bg-card border-white/[0.08] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Share2 className="h-5 w-5 text-primary" /> Share Match Pack</DialogTitle></DialogHeader>
 
           {!shareLink ? (
@@ -1062,9 +1072,10 @@ export default function MatchdayDetail() {
                   {shareError}
                 </div>
               )}
-              <Button className="w-full rounded-xl py-3" onClick={handleShare} disabled={createShareLink.isPending}>
-                {createShareLink.isPending ? 'Generating...' : 'Generate Share Link'}
+              <Button className="w-full rounded-xl py-3" onClick={handleShare} disabled={sharing}>
+                {sharing ? 'Generating...' : 'Generate Share Link'}
               </Button>
+              <ShareLinkList teamId={teamId} onShow={showShareLink} />
             </div>
           ) : (
             <div className="flex flex-col items-center py-6">

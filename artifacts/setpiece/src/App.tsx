@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy as reactLazy, Suspense } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,10 +13,27 @@ import ResetPassword from "./pages/ResetPassword";
 import Pricing from "./pages/Pricing";
 import NotFound from "./pages/not-found";
 import { InstallPrompt } from "./components/InstallPrompt";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { hasUnsavedBoard } from "./lib/boardSync";
 
 import { Contact, Privacy, Terms } from "./pages/PublicInfo";
 import KiVerbinden from "./pages/KiVerbinden";
 import { PublicFooter } from "./components/PublicLayout";
+
+// Nach einem Release gibt es die Dateien der alten Version nicht mehr. Einmal neu laden holt die neue.
+// Sonst zeigt die ErrorBoundary eine Meldung: Ohne Netz hilft Neuladen nicht, und eine ungespeicherte
+// Zeichnung ginge dabei verloren.
+const lazy: typeof reactLazy = load => reactLazy(() => {
+  const page = window.location.href;
+  return load().catch(error => {
+    const key = "setpiece-reloaded-at";
+    if (!navigator.onLine || hasUnsavedBoard() || window.location.href !== page
+      || Date.now() - Number(sessionStorage.getItem(key)) < 60_000) throw error;
+    sessionStorage.setItem(key, String(Date.now()));
+    window.location.reload();
+    return new Promise<never>(() => {});
+  });
+});
 
 const Landing = lazy(() => import("./pages/Landing"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -108,15 +125,24 @@ function AppRouter() {
   );
 }
 
+function Pages() {
+  const [location] = useLocation();
+  return (
+    <ErrorBoundary resetKey={location}>
+      <Suspense fallback={<div role="status" aria-live="polite" aria-busy="true" className="flex min-h-[60vh] items-center justify-center bg-background px-5 text-center text-foreground"><p className="text-base">Seite wird geladen …</p></div>}>
+        <AppRouter />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <ConfirmProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Suspense fallback={<div role="status" aria-live="polite" aria-busy="true" className="flex min-h-[60vh] items-center justify-center bg-background px-5 text-center text-foreground"><p className="text-base">Seite wird geladen …</p></div>}>
-              <AppRouter />
-            </Suspense>
+            <Pages />
             <PlayerPublicLinks />
             <InstallPrompt />
           </WouterRouter>

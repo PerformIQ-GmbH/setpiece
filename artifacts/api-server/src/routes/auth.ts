@@ -22,8 +22,8 @@ import {
   deleteSession,
   revokeUserSessions,
   limitAuthAttempts,
+  setSessionCookie,
   SESSION_COOKIE,
-  SESSION_TTL,
   type SessionData,
 } from "../lib/auth";
 import {
@@ -74,16 +74,6 @@ function getOrigin(req: Request): string {
   // Trusted aliases retain their OAuth state cookie on the same host.
   const domain = domains.includes(requested) ? requested : domains[0] || "setpiece.performiq.ch";
   return `https://${domain}`;
-}
-
-function setSessionCookie(res: Response, sid: string) {
-  res.cookie(SESSION_COOKIE, sid, {
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_TTL,
-  });
 }
 
 function getSafeReturnTo(value: unknown): string {

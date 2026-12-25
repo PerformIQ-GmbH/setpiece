@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, playersTable } from "@workspace/db";
+import { db, playersTable, roleAssignmentsTable } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, parseParam } from "../lib/authorization";
 import { checkEntitlement } from "../lib/entitlements";
 import { z } from "zod/v4";
@@ -150,10 +150,15 @@ router.delete("/teams/:teamId/players/:playerId", async (req, res): Promise<void
   if (!teamId) return;
 
   const playerId = parseParam(req.params.playerId);
-  const [deleted] = await db
-    .delete(playersTable)
-    .where(and(eq(playersTable.id, playerId), eq(playersTable.teamId, teamId)))
-    .returning();
+  const ownPlayer = and(eq(playersTable.id, playerId), eq(playersTable.teamId, teamId));
+  const deleted = await db.transaction(async (tx) => {
+    const [player] = await tx.select({ id: playersTable.id }).from(playersTable).where(ownPlayer).for("update");
+    if (!player) return false;
+    // The backup reference has no ON DELETE rule, so it would block the delete.
+    await tx.update(roleAssignmentsTable).set({ backupPlayerId: null }).where(eq(roleAssignmentsTable.backupPlayerId, playerId));
+    await tx.delete(playersTable).where(ownPlayer);
+    return true;
+  });
 
   if (!deleted) {
     res.status(404).json({ error: "Player not found" });

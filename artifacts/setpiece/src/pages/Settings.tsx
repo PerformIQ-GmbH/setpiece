@@ -19,6 +19,7 @@ export default function Settings() {
   const updateTeam = useUpdateTeam();
   const team = teams?.[0];
   const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState(false);
   const { canInstall, isInstalled, triggerInstall, isSafari } = useInstallPrompt();
 
   const [form, setForm] = useState({
@@ -119,7 +120,7 @@ export default function Settings() {
                 <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
                   <CreditCard className="h-4 w-4 text-primary" /> Subscription
                 </h2>
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <p className="text-sm text-muted-foreground">Current Plan</p>
                     <p className="text-lg font-bold text-white">{teamPlanLabel(team)}</p>
@@ -129,35 +130,44 @@ export default function Settings() {
                         : 'unbefristet'}
                     </p>}
                   </div>
-                  {team.tier !== 'free' && team.stripeCustomerId ? (
-                    <Button
-                      variant="outline"
-                      disabled={portalLoading}
-                      onClick={async () => {
-                        setPortalLoading(true);
-                        try {
-                          const res = await fetch('/api/billing/portal', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            credentials: 'include',
-                            body: JSON.stringify({ teamId: team.id }),
-                          });
-                          const data = await res.json();
-                          if (data.url) window.location.href = data.url;
-                        } finally {
-                          setPortalLoading(false);
-                        }
-                      }}
-                    >
-                      {portalLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-1" />}
-                      Manage Subscription
-                    </Button>
-                  ) : (
-                    <Button variant="outline" onClick={() => { window.location.href = `${BASE}pricing`; }}>
-                      Upgrade Plan
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap gap-2">
+                    {/* Bei offener Zahlung gilt der Tarif «free», das Abo läuft in Stripe aber weiter. */}
+                    {team.stripeCustomerId && (
+                      <Button
+                        variant="outline"
+                        disabled={portalLoading}
+                        onClick={async () => {
+                          setPortalLoading(true);
+                          setPortalError(false);
+                          try {
+                            const res = await fetch('/api/billing/portal', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ teamId: team.id }),
+                            });
+                            const data = await res.json();
+                            if (!data.url) throw new Error('No portal URL');
+                            window.location.href = data.url;
+                          } catch {
+                            setPortalError(true);
+                          } finally {
+                            setPortalLoading(false);
+                          }
+                        }}
+                      >
+                        {portalLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-1" />}
+                        Manage Subscription
+                      </Button>
+                    )}
+                    {(team.tier === 'free' || !team.stripeCustomerId) && (
+                      <Button variant="outline" onClick={() => { window.location.href = `${BASE}pricing`; }}>
+                        Upgrade Plan
+                      </Button>
+                    )}
+                  </div>
                 </div>
+                {portalError && <p role="alert" className="mt-3 text-sm text-red-300">Die Abo-Verwaltung konnte nicht geöffnet werden. Versuche es erneut oder kontaktiere uns.</p>}
               </CardContent>
             </Card>
           </motion.div>

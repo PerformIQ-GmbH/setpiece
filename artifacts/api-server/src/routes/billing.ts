@@ -160,20 +160,22 @@ router.post("/billing/checkout", async (req: Request, res: Response): Promise<vo
         customerId = customer.id;
       }
 
+      // Close open checkouts for other plans before looking for subscriptions. Stripe refuses to
+      // expire a checkout that was just paid, and one paid earlier is found as a subscription, so
+      // a team never gets a second one.
+      const sessions = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
+      const open = sessions.data.filter(session => session.mode === "subscription");
+      const samePlan = open.find(session => session.metadata?.tierId === tierId && session.url);
+      for (const session of open) {
+        if (session !== samePlan) await stripe.checkout.sessions.expire(session.id);
+      }
       // A completed checkout may precede its webhook, so consult Stripe as well.
       for await (const subscription of stripe.subscriptions.list({ customer: customerId, status: "all", limit: 100 })) {
         if (subscription.status !== "canceled" && subscription.status !== "incomplete_expired") {
           return { conflict: "This team already has a subscription. Manage it in Settings." };
         }
       }
-      const sessions = await stripe.checkout.sessions.list({ customer: customerId, status: "open", limit: 100 });
-      const openSession = sessions.data.find(session => session.mode === "subscription");
-      if (openSession) {
-        return openSession.metadata?.tierId === tierId && openSession.url
-          ? { url: openSession.url }
-          : { conflict: "A checkout is already open for this team. Complete or close it before changing plans." };
-      }
-      const latestSession = await stripe.checkout.sessions.list({ customer: customerId, limit: 1 });
+      if (samePlan?.url) return { url: samePlan.url };
 
       const baseUrl = getBaseUrl();
       const session = await stripe.checkout.sessions.create({
@@ -187,7 +189,7 @@ router.post("/billing/checkout", async (req: Request, res: Response): Promise<vo
         cancel_url: `${baseUrl}${APP_BASE_PATH}/pricing?canceled=true`,
         metadata: { teamId: team.id, tierId },
         subscription_data: { metadata: { teamId: team.id, tierId } },
-      }, { idempotencyKey: `setpiece-checkout:${team.id}:${priceId}:${latestSession.data[0]?.id ?? "first"}` });
+      });
       if (!session.url) throw new Error("Stripe did not return a checkout URL");
       return { url: session.url };
     });

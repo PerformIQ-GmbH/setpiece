@@ -18,9 +18,9 @@ before(async () => {
 after(() => browser?.close());
 
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
-const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, ...extra });
+const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, createFailure, pieceStatus = 'active_matchday', width = 1280 } = {}) {
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', width = 1280 } = {}) {
   const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [] }));
   const piece = {
     id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', status: pieceStatus, boardData: {}, media: [],
@@ -54,10 +54,13 @@ async function open(url, { links = [], shareFailure, createFailure, pieceStatus 
       'GET /share-links': () => ({ json: state.links }),
       'POST /share-links': () => {
         if (shareFailure) return shareFailure;
+        const valid = l => !l.revokedAt && (!l.expiresAt || new Date(l.expiresAt) > new Date());
+        if (state.links.filter(valid).length >= limit) return planLimit('share_links', limit);
         const created = link(`created-${state.links.length + 1}`, { expiresAt: body.expiresAt ?? null, playerScope: body.playerScope ?? null });
         state.links.push(created);
         return { status: 201, json: created };
       },
+      ...Object.fromEntries(state.links.map(l => [`POST /share-links/${l.id}/revoke`, () => revokeFailure ?? { json: Object.assign(l, { revokedAt: new Date().toISOString() }) }])),
       'POST /matchdays': () => createFailure, 'POST /players': () => createFailure,
       'POST /set-pieces/piece/ghost': () => {
         const mapped = piece.assignments.filter(a => a.playerId === body.playerOutId);
@@ -139,6 +142,56 @@ test('Ohne möglichen Link erscheint eine Meldung statt eines falschen QR-Codes'
   await print(temporary.page, /A4/, 'garderobe-befristet');
   await toast(temporary.page, 'QR-Code ist befristet').waitFor();
   await temporary.context.close();
+});
+
+test('Volles Planlimit: Trainer widerruft einen alten Link und erstellt danach einen neuen', async () => {
+  const { context, page, state } = await open(matchPath, { limit: 3, links: [
+    link('onboarding', { matchdayScope: null }), link('alt', { matchdayScope: 'geloescht' }), link('robin', { playerScope: ['p1'] }),
+    link('abgelaufen', { expiresAt: '2020-01-01T00:00:00Z' }), link('widerrufen', { revokedAt: '2020-01-01T00:00:00Z' }),
+  ] });
+  await page.getByRole('button', { name: 'Share' }).click();
+  const active = page.getByRole('region', { name: 'Aktive Spielerlinks' });
+  await active.getByText('Alle freigegebenen Standards').waitFor();
+  assert.equal(await active.getByRole('listitem').count(), 3);
+  await active.getByRole('listitem').filter({ hasText: 'Runde 1' }).getByText('Robin Muster').waitFor();
+  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.getByText(/höchstens 3 Spielerlinks.*Widerrufe/).waitFor();
+  await shot(page, 'spielerlinks-limit');
+
+  await active.getByRole('listitem').filter({ hasText: 'Gelöschter Spieltag' }).getByRole('button', { name: 'Widerrufen' }).click();
+  const question = page.getByRole('alertdialog', { name: 'Spielerlink widerrufen?' });
+  await question.getByRole('button', { name: 'Abbrechen' }).click();
+  assert.equal(state.links[1].revokedAt, null);
+  await active.getByRole('listitem').filter({ hasText: 'Gelöschter Spieltag' }).getByRole('button', { name: 'Widerrufen' }).click();
+  await question.getByRole('button', { name: 'Widerrufen' }).click();
+  await active.getByText('Gelöschter Spieltag').waitFor({ state: 'detached' });
+  assert.ok(state.links[1].revokedAt);
+
+  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.locator('input[readonly][value$="/p/created-6"]').waitFor();
+  await context.close();
+});
+
+test('Ein passender Spielerlink wird wieder angezeigt statt neu erstellt', async () => {
+  const { context, page, state } = await open(matchPath, { links: [link('permanent'), link('robin', { playerScope: ['p1'] })] });
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.locator('input[readonly][value$="/p/permanent"]').waitFor();
+  await page.getByRole('button', { name: 'Generate New Link' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Robin Muster' }).getByRole('button', { name: 'Anzeigen' }).click();
+  await page.locator('input[readonly][value$="/p/robin"]').waitFor();
+  assert.equal(shareWrites(state).length, 0);
+  await context.close();
+});
+
+test('Assistenztrainer erfährt, wer Links widerrufen darf', async () => {
+  const { context, page, state } = await open(matchPath, { links: [link('permanent')], revokeFailure: { status: 403, json: { error: 'Head coach access required' } } });
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Widerrufen' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Widerrufen' }).click();
+  await page.getByText(/widerrufen darf nur der Cheftrainer/).waitFor();
+  assert.equal(state.links[0].revokedAt, null);
+  await context.close();
 });
 
 test('Zwei Auswechslungen nacheinander werden beide gespeichert', async () => {

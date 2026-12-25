@@ -10,6 +10,7 @@ import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw,
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import { useConfirm } from '@/hooks/use-confirm';
+import { useToast } from '@/hooks/use-toast';
 import { describeError } from '@/lib/apiErrors';
 import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { ROSTER_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
@@ -47,6 +48,7 @@ export default function Players() {
   const updatePlayer = useUpdatePlayer();
   const deletePlayer = useDeletePlayer();
   const confirm = useConfirm();
+  const { toast } = useToast();
 
   const { data: invites, refetch: refetchInvites } = useListInvites(teamId);
   const createInvite = useCreateInvite();
@@ -299,7 +301,13 @@ export default function Players() {
                           confirmText: 'Remove',
                           destructive: true,
                         });
-                        if (ok) { await deletePlayer.mutateAsync({ teamId, playerId: p.id }); refetch(); }
+                        if (!ok) return;
+                        try {
+                          await deletePlayer.mutateAsync({ teamId, playerId: p.id });
+                          refetch();
+                        } catch (err) {
+                          toast({ title: `${p.firstName} ${p.lastName} wurde nicht gelöscht`, description: describeError(err, 'Prüfe die Verbindung und versuche es nochmals.'), variant: 'destructive' });
+                        }
                       }}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

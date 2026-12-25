@@ -3214,7 +3214,7 @@ export const updateSetPiece = async (
 };
 
 export const getUpdateSetPieceMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -3255,13 +3255,13 @@ export type UpdateSetPieceMutationResult = NonNullable<
   Awaited<ReturnType<typeof updateSetPiece>>
 >;
 export type UpdateSetPieceMutationBody = BodyType<UpdateSetPieceBody>;
-export type UpdateSetPieceMutationError = ErrorType<unknown>;
+export type UpdateSetPieceMutationError = ErrorType<void>;
 
 /**
  * @summary Update set piece
  */
 export const useUpdateSetPiece = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<void>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<

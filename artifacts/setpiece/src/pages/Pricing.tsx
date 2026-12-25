@@ -52,7 +52,7 @@ function MemberPricing() {
       const response = await fetch(`${import.meta.env.BASE_URL}api/billing/checkout`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ priceId: tier.stripePriceId, tierId: tier.id, teamId: team.id }) });
       const result = await response.json();
       if (!response.ok) {
-        throw new Error(response.status === 409 ? 'Es gibt bereits ein Abo oder einen offenen Checkout für dieses Team. Verwalte es in den Einstellungen.' : 'Der Checkout konnte nicht geöffnet werden. Versuche es erneut oder kontaktiere uns.');
+        throw new Error(response.status === 409 ? 'Es gibt bereits ein Abo für dieses Team. Verwalte es in den Einstellungen.' : 'Der Checkout konnte nicht geöffnet werden. Versuche es erneut oder kontaktiere uns.');
       }
       if (typeof result.url !== 'string' || !result.url.startsWith('https://checkout.stripe.com/')) throw new Error('Der Zahlungslink ist nicht verfügbar. Bitte versuche es erneut.');
       window.location.assign(result.url);

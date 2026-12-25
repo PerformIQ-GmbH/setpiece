@@ -1,5 +1,14 @@
 # Status · SETPIECE
 
+## Zehn schwere Fehler aus dem App-Review · 25.12.2026
+
+- **Auftrag:** Review der ganzen App auf Stand `ed1645d` mit 42 Befunden. Freigegeben ist die Korrektur der zehn schweren mit Tests, ohne Merge und Deployment.
+- **Umgesetzt** auf `claude/cool-wozniak-hy4383`, ohne Änderung am Datenbankschema: Zeichnungen gehen beim Speichern, beim Verlassen, bei abgelaufener Anmeldung und auf zwei Geräten nicht mehr verloren (`artifacts/setpiece/src/lib/boardSync.ts`, `expectedVersion` in der API). Sitzungen verlängern sich bei Nutzung. Rollenliste auf Touch bedienbar. Nach einem Release lädt die App einmal neu. Ersatzspieler löschbar. Spielerlinks sichtbar und widerrufbar. Tarifwechsel bei offenem Checkout. Höchstens 600 Schreibzugriffe je Spielerlink in 15 Minuten.
+- **Mitbehoben:** Ein Resultat auf der Teamseite konnte die Zeichnung mit einem bis zu fünf Minuten alten Stand überschreiben.
+- **Geprüft** mit erfundenen Daten: CI-Tests, Datenbanktests und Pilotdurchlauf gegen lokales PostgreSQL, Browsertests bei 390, 820 und 1280 Pixeln. Am gebauten Server: Links, Schreiblimit, zwei Geräte, verlorene Antwort, abgelaufene Anmeldung, zweite Person im selben Browser, Neuladen, Schliessen des Tabs und Wechsel in eine andere App. Dazu unabhängige Prüfungen von Server und Editor. Der Test zum Fotoimport ist unter hoher Last manchmal rot, allein grün: In `AiDraftImport.tsx` läuft der Fokus auf «Entwurf prüfen» manchmal vor dem Bildaufbau. Dieser Code ist unverändert.
+- **Nicht geprüft:** Stripe-Testmodus, echte Handys, Bildschirmtastatur und Safari.
+- **Offen:** Merge und Deployment. Vorher im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert. 32 weitere Befunde warten auf einen Entscheid. Zuerst: Neuladen im Onboarding legt ein zweites Team an, Spieler sehen nach erneuter Freigabe die alte Version, ein kurzer Ausfall sieht aus wie ein ungültiger Link, eine abgebrochene Datenbankverbindung beendet den Server.
+
 ## Gratistarif: Quiz für einen Standard · 22.12.2026
 
 - **Entscheid (Vince):** Quiz gratis für einen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach. Rückmeldungen bleiben im Gratistarif sichtbar.

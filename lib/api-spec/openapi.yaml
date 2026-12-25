@@ -726,6 +726,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SetPiece"
+        "409":
+          description: Board changed since expectedVersion
     delete:
       operationId: deleteSetPiece
       tags: [setPieces]
@@ -2130,6 +2132,10 @@ components:
     UpdateSetPieceBody:
       type: object
       properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+          description: Refuses the update with 409 if the set piece has another versionNumber
         title:
           type: string
         description:

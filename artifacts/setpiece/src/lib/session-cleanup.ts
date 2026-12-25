@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { clearBoardSync } from './boardSync.ts';
 
 export async function clearClientSession(queryClient: QueryClient): Promise<void> {
   try {
@@ -7,6 +8,7 @@ export async function clearClientSession(queryClient: QueryClient): Promise<void
     // Continue clearing even if an in-flight request cannot be cancelled.
   }
   queryClient.clear();
+  clearBoardSync();
   // Earlier releases persisted authenticated API responses in Cache Storage.
   if ('caches' in globalThis) {
     try {
