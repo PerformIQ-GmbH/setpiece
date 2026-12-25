@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
+import { Redirect, useLocation } from 'wouter';
 import {
   useCreateTeam, useUpdateTeam, useCreatePlayer, useUpdatePlayer, useListTemplates, useCreateSetPiece, useDeleteSetPiece,
   useCreateShareLink, useCreateInvite, useUpsertAssignment, getSetPiece, getSetPieceRoleSuggestions,
@@ -208,6 +208,8 @@ function InviteCard({ url, loading, failed, onRetry, teamName }: { url: string; 
 
 export default function Onboarding() {
   const [, navigate] = useLocation();
+  // Nur beim Öffnen lesen: Nach Neuladen oder «Zurück» geht es im angelegten Team weiter statt mit einem zweiten.
+  const [startedTeam] = useState(() => new URLSearchParams(window.location.search).get('team'));
   const createTeam = useCreateTeam();
   const updateTeam = useUpdateTeam();
   const createPlayer = useCreatePlayer();
@@ -288,6 +290,7 @@ export default function Onboarding() {
   };
 
   const submitTeam = async () => {
+    if (busy) return;
     const name = teamName.trim();
     if (name.length < 2) { setError('Gib deinem Team einen Namen mit mindestens zwei Zeichen.'); return; }
     setBusy(true);
@@ -299,6 +302,7 @@ export default function Onboarding() {
         id = team.id;
         setTeamId(id);
         setSavedTeamName(name);
+        navigate(`/onboarding?team=${id}`, { replace: true });
         void ensureInvite(id);
       } else if (name !== savedTeamName) {
         await updateTeam.mutateAsync({ teamId: id, data: { name } });
@@ -359,10 +363,11 @@ export default function Onboarding() {
       if (setPieceId) { await deleteSetPiece.mutateAsync({ teamId, setPieceId }); setSetPieceId(''); setAssignments({}); }
       const created = await createSetPiece.mutateAsync({ teamId, data: { title: template.title, category: template.category, templateId: template.id } });
       setSetPieceId(created.id);
-      setSetPieceTemplateId(template.id);
       // The server already created the template's roles and wired the drawing to them; use those, never create them twice.
       const detailed = await getSetPiece(teamId, created.id);
       setRoles((detailed.roles ?? []).map(r => ({ id: r.id, name: r.name, description: r.description })));
+      // Erst jetzt gilt der Standard als fertig angelegt, sonst überspringt ein zweiter Versuch die Rollen.
+      setSetPieceTemplateId(template.id);
       goTo(hasPlayers ? 'roles' : 'done');
     } catch (err) {
       setError(describeError(err, 'Der Standard konnte nicht angelegt werden. Bitte versuche es nochmals.'));
@@ -419,6 +424,8 @@ export default function Onboarding() {
       setError(describeError(err, 'Der Spielerlink konnte nicht erstellt werden. Du findest ihn später beim Standard im Editor.'));
     }
   };
+
+  if (startedTeam) return <Redirect to={`/teams/${encodeURIComponent(startedTeam)}`} replace />;
 
   const wide = step === 'template';
   return (

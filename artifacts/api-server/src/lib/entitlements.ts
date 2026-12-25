@@ -1,6 +1,6 @@
 import { and, count, eq, gt, isNull, or } from "drizzle-orm";
 import { db, teamsTable, playersTable, setPiecesTable, matchdaysTable, shareLinksTable } from "@workspace/db";
-import type { Request, Response } from "express";
+import type { Response } from "express";
 import { teamAccess } from "./teamAccess";
 
 export interface TierLimits {
@@ -38,8 +38,9 @@ export function getTierLimits(tier: string): TierLimits {
 }
 
 type EntityType = "players" | "set_pieces" | "matchdays" | "share_links";
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function getEntityCount(entityType: EntityType, teamId: string): Promise<number> {
+async function getEntityCount(tx: Transaction, entityType: EntityType, teamId: string): Promise<number> {
   const table = {
     players: playersTable,
     set_pieces: setPiecesTable,
@@ -49,7 +50,7 @@ async function getEntityCount(entityType: EntityType, teamId: string): Promise<n
 
   const inTeam = eq((table as typeof playersTable).teamId, teamId);
   // Widerrufene und abgelaufene Links öffnen nichts mehr und belegen keinen Platz.
-  const [result] = await db
+  const [result] = await tx
     .select({ value: count() })
     .from(table)
     .where(entityType === "share_links"
@@ -69,11 +70,18 @@ function getLimitForEntity(limits: TierLimits, entityType: EntityType): number {
   return limits[map[entityType]];
 }
 
-export async function checkEntitlement(
+/**
+ * Creates an entry while the plan has room, otherwise answers the request itself and returns null.
+ * The team row stays locked from counting to saving, so simultaneous requests cannot pass the limit together.
+ * `create` may only use `tx`, never the shared pool.
+ */
+export async function createWithinPlan<T>(
   teamId: string,
   entityType: EntityType,
   res: Response,
-): Promise<boolean> {
+  create: (tx: Transaction) => Promise<T>,
+): Promise<T | null> {
+  // The plan is read through the shared pool, so resolve it before reserving a transaction connection.
   const [team] = await db
     .select({ tier: teamsTable.tier })
     .from(teamsTable)
@@ -81,24 +89,19 @@ export async function checkEntitlement(
 
   if (!team) {
     res.status(404).json({ error: "Team not found" });
-    return false;
+    return null;
   }
 
   const { effectiveTier } = await teamAccess(teamId, team.tier);
-  const limits = getTierLimits(effectiveTier);
-  const currentCount = await getEntityCount(entityType, teamId);
-  const maxAllowed = getLimitForEntity(limits, entityType);
-
-  if (currentCount >= maxAllowed) {
-    res.status(403).json({
-      error: "Plan limit reached",
-      limit: maxAllowed,
-      current: currentCount,
-      tier: effectiveTier,
-      entityType,
-    });
-    return false;
+  const limit = getLimitForEntity(getTierLimits(effectiveTier), entityType);
+  const result = await db.transaction(async (tx) => {
+    await tx.select({ id: teamsTable.id }).from(teamsTable).where(eq(teamsTable.id, teamId)).for("no key update");
+    const current = await getEntityCount(tx, entityType, teamId);
+    return current >= limit ? { current } : { entry: await create(tx) };
+  });
+  if (result.current !== undefined) {
+    res.status(403).json({ error: "Plan limit reached", limit, current: result.current, tier: effectiveTier, entityType });
+    return null;
   }
-
-  return true;
+  return result.entry;
 }

@@ -159,8 +159,9 @@ interface EditorState {
   undoStack: UndoEntry[];
   redoStack: UndoEntry[];
   /** Push the current board state as an undoable entry (call BEFORE mutating,
-   *  or on drag start). */
-  snapshotBoard: () => void;
+   *  or on drag start). Calls for the same `field` in a row stay one entry,
+   *  so typing or moving a slider is a single step. */
+  snapshotBoard: (field?: string) => void;
   /** Capture board state at drag start; paired with commitDrag at drag end. */
   beginDrag: () => void;
   /** Turn the pending beginDrag snapshot into a history entry. With roleMove
@@ -251,6 +252,7 @@ const pushSnap = (s: EditorState): Pick<EditorState, 'undoStack' | 'redoStack'> 
 });
 
 let pendingDragSnap: BoardSnapshot | null = null;
+let openField: { field?: string; entry?: UndoEntry } = {};
 
 export const useEditorStore = create<EditorState>((set, get) => ({
   mirrored: false,
@@ -634,7 +636,12 @@ export const useEditorStore = create<EditorState>((set, get) => ({
 
   undoStack: [],
   redoStack: [],
-  snapshotBoard: () => set((s) => pushSnap(s)),
+  snapshotBoard: (field) => set((s) => {
+    if (field && openField.field === field && openField.entry === s.undoStack.at(-1) && !s.redoStack.length) return s;
+    const next = pushSnap(s);
+    openField = { field, entry: next.undoStack.at(-1) };
+    return next;
+  }),
   beginDrag: () => { pendingDragSnap = takeSnap(get()); },
   commitDrag: (roleMove) => set((s) => {
     const snap = pendingDragSnap;

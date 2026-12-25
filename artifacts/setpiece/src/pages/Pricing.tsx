@@ -9,7 +9,7 @@ import { Check, Loader2 } from 'lucide-react';
 import { PilotAccessPanel } from '@/components/PilotAccessPanel';
 
 const features: Record<string, string> = {
-  '1 team': '1 Team', 'Multiple teams': 'Mehrere Teams',
+  '1 team': '1 Team',
   'Up to 15 players': 'Bis zu 15 Spieler', 'Up to 30 players': 'Bis zu 30 Spieler', 'Up to 100 players': 'Bis zu 100 Spieler',
   '3 set pieces': '3 Standards', '20 set pieces': '20 Standards', '100 set pieces': '100 Standards',
   '2 matchdays': '2 Spieltage', '20 matchdays': '20 Spieltage', '100 matchdays': '100 Spieltage',
@@ -17,7 +17,7 @@ const features: Record<string, string> = {
   'QR sharing (3 links)': '3 QR-Links', 'QR sharing (20 links)': '20 QR-Links', 'QR sharing (100 links)': '100 QR-Links',
   'Quiz for 1 set piece': 'Spielerquiz für 1 Standard', 'Quiz for all set pieces': 'Spielerquiz für alle Standards', 'Readiness dashboard': 'Rückmeldung zum Aufgabenverständnis', 'Ghost mode': 'Wechselvorschau',
   'PDF export': 'PDF-Export', 'Matchday management': 'Spieltagverwaltung',
-  'Assistant coach access': 'Zugang für Co-Trainer', 'Team branding': 'Teamgestaltung', 'Priority support': 'Priorisierter Support', 'Audit trail': 'Änderungsprotokoll',
+  'Team branding': 'Teamgestaltung', 'Priority support': 'Priorisierter Support',
 };
 
 function PlanGrid({ onSelect, currentTier, loadingTier, member = false }: {
@@ -29,7 +29,7 @@ function PlanGrid({ onSelect, currentTier, loadingTier, member = false }: {
   return <div className="grid gap-6 md:grid-cols-3">
     {data.tiers.map(tier => <article key={tier.id} className={`flex flex-col rounded-xl border p-6 ${tier.highlighted ? 'border-primary bg-primary/5' : 'border-border bg-card'}`}>
       <h2 className="font-display text-2xl font-semibold">{tier.name === 'Free' ? 'Kostenlos' : tier.name}</h2>
-      <p className="mt-2 min-h-10 text-sm text-muted-foreground">{tier.id === 'free' ? 'Zum Kennenlernen' : tier.id === 'solo_coach' ? 'Für einen Trainer mit einem Team' : 'Für mehrere Teams und den Trainerstab'}</p>
+      <p className="mt-2 min-h-10 text-sm text-muted-foreground">{tier.id === 'free' ? 'Zum Kennenlernen' : tier.id === 'solo_coach' ? 'Für einen Trainer mit einem Team' : 'Für grosse Kader und viele Standards'}</p>
       <p className="my-6 flex flex-wrap items-baseline gap-2"><span className="font-display text-4xl font-semibold">CHF {tier.price}</span><span className="text-sm text-muted-foreground">/ Monat</span></p>
       <ul className="mb-8 flex-1 space-y-3 text-sm leading-relaxed">{tier.features?.map(feature => <li key={feature} className="flex items-start gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span>{features[feature] || feature}</span></li>)}</ul>
       {!member ? <Link href="/register"><Button className="w-full" variant={tier.highlighted ? 'default' : 'outline'}>Kostenloses Konto erstellen</Button></Link> : currentTier === tier.id ? <Button disabled variant="outline">Aktueller Tarif</Button> : tier.id === 'free' ? <Link href="/settings"><Button variant="outline" className="w-full">Abo verwalten</Button></Link> : <Button onClick={() => onSelect?.(tier)} disabled={loadingTier != null || !tier.stripePriceId} variant={tier.highlighted ? 'default' : 'outline'}>{loadingTier === tier.id ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Checkout wird geöffnet …</> : !tier.stripePriceId ? 'Derzeit nicht buchbar' : 'Tarif wählen'}</Button>}

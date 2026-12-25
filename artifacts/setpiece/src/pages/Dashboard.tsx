@@ -9,6 +9,7 @@ import { Link, useLocation } from 'wouter';
 import { motion } from 'framer-motion';
 import { PilotStatus } from '@/components/PilotAccessPanel';
 import { teamPlanLabel } from '@/lib/team-plan';
+import { describeError } from '@/lib/apiErrors';
 
 export default function Dashboard() {
   const { data: teams, isLoading, isError, refetch } = useListTeams();
@@ -27,8 +28,8 @@ export default function Dashboard() {
       setOpen(false);
       refetch();
       setLocation(`/teams/${newTeam.id}`);
-    } catch {
-      setCreateError('Das Team konnte nicht erstellt werden. Bitte versuche es erneut.');
+    } catch (err) {
+      setCreateError(describeError(err, 'Das Team konnte nicht erstellt werden. Bitte versuche es erneut.'));
     }
   };
 

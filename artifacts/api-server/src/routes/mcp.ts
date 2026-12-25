@@ -1,4 +1,4 @@
-import express, { Router, type ErrorRequestHandler, type IRouter } from "express";
+import express, { Router, type ErrorRequestHandler, type IRouter, type Request } from "express";
 import cors from "cors";
 import { and, asc, eq, ilike, isNotNull, or } from "drizzle-orm";
 import { db, setPieceCategoryEnum, setPieceTemplatesTable, teamMcpConnectionsTable } from "@workspace/db";
@@ -11,6 +11,7 @@ import { AiDraftError, assertAiDraftAccess, createAiDraftFromText, saveAiDraft }
 import { aiDraftSchema, cornerCategorySchema } from "../lib/aiDraftModel";
 import { mcpScopes, readMcpConfig } from "../lib/mcpConfig";
 import { makeMcpOAuth } from "../lib/mcpOAuth";
+import { clientIp } from "../lib/auth";
 import { requireHeadCoachAccess, requireTeamMembership } from "../lib/authorization";
 import { authMiddleware } from "../middlewares/authMiddleware";
 
@@ -92,7 +93,7 @@ export function makeMcpRouter(): IRouter {
 
   router.use("/authorize", authMiddleware);
   router.post("/mcp/consent", express.urlencoded({ extended: false, limit: "10kb" }), authMiddleware, finishConsent);
-  const proxyRateLimit = { validate: { xForwardedForHeader: false } };
+  const proxyRateLimit = { keyGenerator: (req: Request) => clientIp(req) ?? "unknown" };
   router.use(mcpAuthRouter({ provider, issuerUrl: issuer, resourceServerUrl: resource, scopesSupported: [...mcpScopes],
     resourceName: "SETPIECE Team", authorizationOptions: { rateLimit: proxyRateLimit }, tokenOptions: { rateLimit: proxyRateLimit },
     revocationOptions: { rateLimit: proxyRateLimit } }));

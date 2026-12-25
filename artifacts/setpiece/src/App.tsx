@@ -1,4 +1,4 @@
-import { lazy as reactLazy, Suspense } from "react";
+import { lazy as reactLazy, Suspense, useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -75,9 +75,15 @@ function DemoWrap({ component: C }: { component: React.ComponentType }) {
   return <DemoProvider><C /></DemoProvider>;
 }
 
-function PlayerPublicLinks() {
+/** Spieler sehen die Rechtstexte, alle anderen das Angebot, die App zu installieren. */
+function PageExtras() {
   const [location] = useLocation();
-  return location.startsWith('/p/') || location.startsWith('/join/') ? <PublicFooter /> : null;
+  const playerPage = location.startsWith('/p/') || location.startsWith('/join/');
+  useEffect(() => {
+    // Ohne Manifest merkt sich das Symbol auf dem Startbildschirm den offenen Spielerlink statt der Startseite.
+    if (playerPage) document.querySelector('link[rel="manifest"]')?.remove();
+  }, [playerPage]);
+  return playerPage ? <PublicFooter /> : <InstallPrompt />;
 }
 
 function AppRouter() {
@@ -143,8 +149,7 @@ function App() {
         <ConfirmProvider>
           <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
             <Pages />
-            <PlayerPublicLinks />
-            <InstallPrompt />
+            <PageExtras />
           </WouterRouter>
           <Toaster />
         </ConfirmProvider>

@@ -71,6 +71,7 @@ export function EditorContextMenu() {
 
   const handleMoveToStep = (stepId: string) => {
     if (ann) {
+      useEditorStore.getState().snapshotBoard();
       updateAnnotation(ann.id, { stepId });
     }
     setContextMenu(null);

@@ -150,7 +150,7 @@ function PlayersTab({ teamId }: { teamId: string }) {
                   </span>
                 </td>
                 <td className="px-6 py-4 text-right">
-                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive hover:bg-destructive/10" 
+                  <Button variant="ghost" size="icon" aria-label={`Remove ${p.firstName} ${p.lastName}`} className="text-muted-foreground hover:text-destructive hover:bg-destructive/10" 
                     onClick={async () => {
                       const ok = await confirm({
                         title: 'Remove player?',

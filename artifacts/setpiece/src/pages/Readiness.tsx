@@ -13,7 +13,7 @@ import { Eye, EyeOff, CheckCircle2, AlertTriangle, Users, Filter, BellRing, Prin
 import { motion } from 'framer-motion';
 
 function computeWorstStatus(readiness: PlayerReadinessStatus[]): string {
-  if (readiness.length === 0) return 'not_opened';
+  if (readiness.length === 0) return 'no_task';
   const leastReadyFirst = ['not_opened', 'needs_review', 'opened', 'passed'];
   for (const status of leastReadyFirst) {
     if (readiness.some(r => r.status === status)) return status;
@@ -169,9 +169,9 @@ export default function Readiness() {
         pdf.text(pdf.splitTextToSize(name, cols[0].w - 4)[0], cols[0].x + 2, y);
         pdf.setTextColor(60, 60, 60);
         pdf.text(worstStatus.replace(/_/g, ' '), cols[1].x + 2, y);
-        pdf.text(`${readyCount}/${r.length} ready`, cols[2].x + 2, y);
-        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString() : 'Never', cols[3].x + 2, y);
-        pdf.text(String(totalViews), cols[4].x + 2, y);
+        pdf.text(r.length ? `${readyCount}/${r.length} ready` : '—', cols[2].x + 2, y);
+        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString() : r.length ? 'Never' : '—', cols[3].x + 2, y);
+        pdf.text(r.length ? String(totalViews) : '—', cols[4].x + 2, y);
         y += 8;
       });
 
@@ -217,7 +217,7 @@ export default function Readiness() {
       ) : summary && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           {[
-            { label: 'Total', value: summary.total, icon: Users, color: 'text-foreground', bg: 'bg-secondary/30', filter: 'all' },
+            { label: 'With tasks', value: summary.total, icon: Users, color: 'text-foreground', bg: 'bg-secondary/30', filter: 'all' },
             { label: 'Not Opened', value: summary.notOpened, icon: EyeOff, color: 'text-zinc-400', bg: 'bg-zinc-500/10', filter: 'not_opened' },
             { label: 'Opened', value: summary.opened, icon: Eye, color: 'text-blue-400', bg: 'bg-blue-500/10', filter: 'opened' },
             { label: 'Passed', value: summary.passed, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', filter: 'passed' },
@@ -326,10 +326,10 @@ export default function Readiness() {
                 </div>
                 <StatusBadge status={worstStatus} />
               </div>
-              <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+              {r.length > 0 && <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
                 <span>{readyCount}/{r.length} ready</span>
                 <span>{lastOpened ? new Date(lastOpened).toLocaleDateString() : 'Never opened'}</span>
-              </div>
+              </div>}
             </motion.div>
           );
         })}
@@ -380,7 +380,8 @@ export default function Readiness() {
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-[var(--surface-3)] flex items-center justify-center text-xs font-bold text-primary">{p.shirtNumber || '?'}</div>
                         <div>
-                          <span className="font-semibold text-white block">{p.firstName} {p.lastName}</span>
+                          {/* Klick und Enter laufen zur Zeile weiter. */}
+                          <button type="button" className="font-semibold text-white block text-left">{p.firstName} {p.lastName}</button>
                           {p.tags && p.tags.length > 0 && (
                             <div className="flex gap-1 mt-0.5">
                               {p.tags.slice(0, 2).map(t => (
@@ -406,11 +407,11 @@ export default function Readiness() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-xs text-muted-foreground">
-                        {lastOpened ? new Date(lastOpened).toLocaleDateString() : 'Never'}
+                        {lastOpened ? new Date(lastOpened).toLocaleDateString() : total ? 'Never' : '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs font-mono text-muted-foreground">{totalViews}</span>
+                      <span className="text-xs font-mono text-muted-foreground">{total ? totalViews : '—'}</span>
                     </td>
                   </motion.tr>
                 );
@@ -460,11 +461,11 @@ export default function Readiness() {
                         <span className="font-semibold text-white text-sm leading-snug">{setPieceTitleById(rd.setPieceId)}</span>
                         <StatusBadge status={rd.status} className="shrink-0" />
                       </div>
-                      {task.variantId ? <p className="text-xs text-primary">{task.variantName || task.variantId} · Rolle: {task.roleName || task.roleId}</p> :
-                        <div className="flex items-center justify-between text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} views</span>
-                          <span>{rd.lastOpenedAt ? `Last opened ${new Date(rd.lastOpenedAt).toLocaleDateString()}` : 'Never opened'}</span>
-                        </div>}
+                      {task.variantId && <p className="mb-2 text-xs text-primary">{task.variantName || task.variantId} · Rolle: {task.roleName || task.roleId}</p>}
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} views</span>
+                        <span>{rd.lastOpenedAt ? `Last opened ${new Date(rd.lastOpenedAt).toLocaleDateString()}` : 'Never opened'}</span>
+                      </div>
                     </div>;
                   })}
                 </div>

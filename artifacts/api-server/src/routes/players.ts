@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, playersTable, roleAssignmentsTable } from "@workspace/db";
-import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, parseParam } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
+import { createWithinPlan } from "../lib/entitlements";
 import { z } from "zod/v4";
 
 const router: IRouter = Router();
@@ -10,14 +10,14 @@ const router: IRouter = Router();
 const createPlayerSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
-  shirtNumber: z.number().int().min(1).max(99).optional(),
-  dominantFoot: z.enum(["left", "right", "both"]).optional(),
-  height: z.number().min(100).max(230).optional(),
+  shirtNumber: z.number().int().min(1).max(99).nullish(),
+  dominantFoot: z.enum(["left", "right", "both"]).nullish(),
+  height: z.number().min(100).max(230).nullish(),
   status: z.enum(["active", "injured", "suspended", "inactive"]).optional(),
   tags: z.array(z.string()).optional(),
-  headingStrength: z.number().int().min(1).max(10).optional(),
-  speed: z.number().int().min(1).max(10).optional(),
-  notes: z.string().optional(),
+  headingStrength: z.number().int().min(1).max(10).nullish(),
+  speed: z.number().int().min(1).max(10).nullish(),
+  notes: z.string().nullish(),
 });
 
 const updatePlayerSchema = createPlayerSchema.partial();
@@ -29,7 +29,7 @@ const listPlayersQuerySchema = z.object({
 });
 
 router.get("/teams/:teamId/players", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const qParsed = listPlayersQuerySchema.safeParse(req.query);
@@ -69,8 +69,6 @@ router.post("/teams/:teamId/players", async (req, res): Promise<void> => {
   const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
-  if (!(await checkEntitlement(teamId, "players", res))) return;
-
   const parsed = createPlayerSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
@@ -78,7 +76,7 @@ router.post("/teams/:teamId/players", async (req, res): Promise<void> => {
   }
   const data = parsed.data;
 
-  const [player] = await db
+  const created = await createWithinPlan(teamId, "players", res, (tx) => tx
     .insert(playersTable)
     .values({
       teamId,
@@ -93,13 +91,12 @@ router.post("/teams/:teamId/players", async (req, res): Promise<void> => {
       speed: data.speed ?? null,
       notes: data.notes ?? null,
     })
-    .returning();
-
-  res.status(201).json(player);
+    .returning());
+  if (created) res.status(201).json(created[0]);
 });
 
 router.get("/teams/:teamId/players/:playerId", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const playerId = parseParam(req.params.playerId);

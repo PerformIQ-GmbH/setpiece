@@ -112,8 +112,10 @@ router.get("/teams/:teamId/readiness", async (req, res): Promise<void> => {
     });
 
     playersWithReadiness.push({ player, readiness });
+    // Without a task there is nothing to open, so these players are not part of the summary.
+    if (readiness.length === 0) continue;
 
-    if (readiness.length === 0 || readiness.some((r) => r.status === "not_opened")) {
+    if (readiness.some((r) => r.status === "not_opened")) {
       notOpened++;
     } else {
       const statuses = readiness.map((r) => r.status);
@@ -131,7 +133,7 @@ router.get("/teams/:teamId/readiness", async (req, res): Promise<void> => {
 
   res.json({
     summary: {
-      total: players.length,
+      total: notOpened + opened + passed + needsReview,
       notOpened,
       opened,
       passed,

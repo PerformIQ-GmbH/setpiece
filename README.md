@@ -43,7 +43,7 @@ $env:NODE_ENV = 'production'
 pnpm build
 ```
 
-`pnpm build` enthält den Typecheck. Die [CI](.github/workflows/ci.yml) prüft Installation, Typecheck, Regressionen und Build auf Linux und Windows. Ein erfolgreicher Build bestätigt kein Deployment und keine Zahlungsabnahme.
+`pnpm build` enthält den Typecheck. Die [CI](.github/workflows/ci.yml) prüft Installation, Typecheck, Regressionen und Build auf Linux und Windows. Ein weiterer Lauf startet eine leere PostgreSQL-16-Datenbank und Chrome für die Datenbanktests, den Pilotablauf und die Browsertests in `artifacts/setpiece/tests`; die Befehle dafür stehen in derselben Datei. Ein erfolgreicher Build bestätigt kein Deployment und keine Zahlungsabnahme.
 
 ## Entwicklung und Replit
 
@@ -53,7 +53,7 @@ Für eine lokale Frontend-Vorschau nach dem Build `pnpm --filter @workspace/setp
 
 Runtime-Variablen, Replit-Verbindungen, Backup und Releaseabnahme stehen in [DEPLOYMENT](docs/DEPLOYMENT.md). Secrets gehören in die geschützte Umgebung, niemals in Git oder `VITE_*`-Variablen. `ADMIN_SECRET` ist abgeschafft und darf in keiner Runtime weitergeführt werden.
 
-Die bestehende Playwright-Suite unter `artifacts/setpiece/tests/e2e` schreibt Sessions und Fixtures in die konfigurierte Datenbank. Sie gehört **nicht** zur Standard-CI. Erst eine isolierte Testdatenbank und passende Test-App verbinden; niemals die Produktiv-App oder ihre Datenbank dafür verwenden.
+Die ältere, an Replit gebundene Playwright-Suite unter `artifacts/setpiece/tests/e2e` schreibt Sessions und Fixtures in die konfigurierte Datenbank. Sie gehört **nicht** zur Standard-CI. Erst eine isolierte Testdatenbank und passende Test-App verbinden; niemals die Produktiv-App oder ihre Datenbank dafür verwenden.
 
 ## Betrieb und Zusammenarbeit
 

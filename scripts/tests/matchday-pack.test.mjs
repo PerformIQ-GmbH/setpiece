@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeShareError, isLinkValid, isReleased, resolvePrintLink } from '../../artifacts/setpiece/src/lib/matchdayPack.ts';
+import { describeShareError, isLinkValid, isReleased, releasedContent, resolvePrintLink } from '../../artifacts/setpiece/src/lib/matchdayPack.ts';
 import { describeError } from '../../artifacts/setpiece/src/lib/apiErrors.ts';
 
 const now = new Date('2026-12-21T12:00:00Z');
@@ -10,6 +10,17 @@ const headCoachError = Object.assign(new Error('HTTP 403'), { status: 403, data:
 
 test('a set piece released for the matchday counts as ready; drafts and archived ones do not', () => {
   assert.deepEqual(['ready', 'active_matchday', 'draft', 'archived', undefined].map(isReleased), [true, true, false, false, false]);
+});
+
+test('printed material shows the released version like the player view, otherwise nothing', () => {
+  const roles = [{ id: 'r1', name: 'Entwurf' }, { id: 'r2', name: 'Neu' }];
+  const publishedContent = { title: 'Freigegeben', description: null, coachingNotes: 'Kurz', boardData: { steps: [] }, roles: [{ id: 'r1', name: 'Schütze' }, { id: 'gone', name: 'Gelöscht' }] };
+  const piece = { title: 'Entwurf', description: 'Offen', coachingNotes: null, status: 'active_matchday', boardData: { schemaVersion: 2, variants: [{}], publishedContent } };
+  assert.deepEqual(releasedContent(piece, roles), { title: 'Freigegeben', description: null, coachingNotes: 'Kurz', boardData: { steps: [] }, roles: [{ id: 'r1', name: 'Schütze' }] });
+  assert.equal(releasedContent({ ...piece, status: 'draft' }, roles), null);
+  assert.equal(releasedContent({ ...piece, boardData: { schemaVersion: 2, variants: [{}] } }, roles), null);
+  const older = { ...piece, status: 'ready', boardData: { annotations: [] } };
+  assert.deepEqual(releasedContent(older, roles), { title: 'Entwurf', description: 'Offen', coachingNotes: null, boardData: { annotations: [] }, roles });
 });
 
 test('revoked and expired links are not valid', () => {

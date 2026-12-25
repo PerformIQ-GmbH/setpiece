@@ -440,7 +440,8 @@ export function suggestAssignments(input: SuggestAssignmentsInput): SetPieceSugg
       return ROLE_PRIORITY.indexOf(aClass) - ROLE_PRIORITY.indexOf(bClass);
     });
 
-    const usedPlayers = new Set<string>();
+    // Before the first suggestion: a kept assignment may only come up later in the role order.
+    const usedPlayers = new Set<string>(mode === "fill_empty" ? existingByRole.values() : []);
     const roleSuggestions: RoleSuggestion[] = [];
 
     for (const role of orderedRoles) {
@@ -462,7 +463,6 @@ export function suggestAssignments(input: SuggestAssignmentsInput): SetPieceSugg
           skipped: true,
           existingPlayerId,
         });
-        usedPlayers.add(existingPlayerId);
         continue;
       }
 

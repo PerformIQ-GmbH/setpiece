@@ -387,8 +387,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   }, [teamId, setPieceId]);
 
   // Keep the board at true FIFA proportions and letterbox it inside the
-  // container. Re-runs once the set piece has loaded — the container only
-  // exists then, so an empty dependency list would never attach the observer.
+  // container. Re-runs once the board is shown — the container only exists
+  // then, so an empty dependency list would never attach the observer.
   const category = setPiece?.category ?? '';
   const isThrowIn = category.includes('throw');
   const cameraMode = cameraChoice?.pieceId === setPieceId ? cameraChoice.mode : 'zone';
@@ -420,7 +420,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [setPiece?.id, category, isThrowIn]);
+  }, [boardReady, category, isThrowIn]);
 
   useLayoutEffect(() => {
     if (isThrowIn && (cameraBusy || loadedBoardId !== setPieceId)) return;

@@ -79,7 +79,7 @@ export default function Matchdays() {
                     <Link href={`/teams/${teamId}/matchdays/${m.id}`}>
                       <Button variant="outline" size="sm" className="text-xs">Manage <ArrowRight className="h-3 w-3 ml-1" /></Button>
                     </Link>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
+                    <Button variant="ghost" size="icon" aria-label={`«${m.title}» löschen`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                       const ok = await confirm({
                         title: 'Spieltag löschen?',
                         description: `«${m.title}» wird endgültig gelöscht. Spielerlinks und QR-Codes dieses Spieltags funktionieren danach nicht mehr.`,

@@ -20,7 +20,7 @@ export const LAUNCH_COUPON_ID = 'setpiece-launch-first-month-free';
 export const PROMO_EXPIRES_AT = Date.parse('2027-01-31T23:59:59+01:00') / 1000;
 const PRODUCTS = [
   { tierId: 'solo_coach', name: 'Solo Coach', unitAmount: 800, description: 'For individual coaches managing one team with advanced features' },
-  { tierId: 'team', name: 'Team', unitAmount: 1900, description: 'For coaching staff managing multiple teams with full platform access' },
+  { tierId: 'team', name: 'Team', unitAmount: 1900, description: 'For coaches managing one team with a large squad and many set pieces' },
 ];
 
 export function parseArgs(argv: string[]): Options {

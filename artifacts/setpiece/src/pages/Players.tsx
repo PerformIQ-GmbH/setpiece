@@ -88,7 +88,7 @@ export default function Players() {
     setEditingId(p.id);
     setForm({
       firstName: p.firstName, lastName: p.lastName,
-      shirtNumber: p.shirtNumber?.toString() || '', dominantFoot: p.dominantFoot || 'right',
+      shirtNumber: p.shirtNumber?.toString() || '', dominantFoot: p.dominantFoot || '',
       height: p.height?.toString() || '', status: p.status || 'active',
       tags: p.tags || [], headingStrength: p.headingStrength?.toString() || '',
       speed: p.speed?.toString() || '', notes: p.notes || ''
@@ -107,13 +107,13 @@ export default function Players() {
     const tags = withoutSelfReport(form.tags);
     const data = {
       firstName: form.firstName, lastName: form.lastName,
-      shirtNumber: form.shirtNumber ? parseInt(form.shirtNumber) : undefined,
-      dominantFoot: form.dominantFoot || undefined,
-      height: form.height ? parseInt(form.height) : undefined,
+      shirtNumber: form.shirtNumber ? parseInt(form.shirtNumber) : null,
+      dominantFoot: form.dominantFoot || null,
+      height: form.height ? parseInt(form.height) : null,
       status: form.status, tags: editingId || tags.length > 0 ? tags : undefined,
-      headingStrength: form.headingStrength ? parseInt(form.headingStrength) : undefined,
-      speed: form.speed ? parseInt(form.speed) : undefined,
-      notes: form.notes || undefined,
+      headingStrength: form.headingStrength ? parseInt(form.headingStrength) : null,
+      speed: form.speed ? parseInt(form.speed) : null,
+      notes: form.notes || null,
     };
     setSaveError('');
     try {
@@ -131,15 +131,15 @@ export default function Players() {
   };
 
   type RosterPlayer = NonNullable<typeof players>[number];
-  const quickSave = async (p: RosterPlayer, patch: Partial<Record<ProfileField, number>> & { dominantFoot?: string }) => {
+  const quickSave = async (p: RosterPlayer, patch: Partial<Record<ProfileField, number | null>> & { dominantFoot?: string }) => {
     await updatePlayer.mutateAsync({ teamId, playerId: p.id, data: { ...patch, tags: withoutSelfReport(p.tags) } });
     refetch();
   };
   const onQuickBlur = (p: RosterPlayer, field: ProfileField) => (e: React.FocusEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
-    if (!input.value || !input.checkValidity()) { input.reportValidity(); return; }
-    const value = parseInt(input.value);
-    if (value !== p[field]) quickSave(p, { [field]: value });
+    if (!input.checkValidity()) { input.reportValidity(); return; }
+    const value = input.value ? parseInt(input.value) : null;
+    if (value !== (p[field] ?? null)) quickSave(p, { [field]: value });
   };
 
   const toggleTag = (tag: string) => {
@@ -291,10 +291,10 @@ export default function Players() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex gap-1 justify-end">
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-white" onClick={() => openEdit(p)}>
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-white" onClick={() => openEdit(p)}>
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
+                      <Button variant="ghost" size="icon" aria-label={`Remove ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                         const ok = await confirm({
                           title: 'Remove player?',
                           description: `${p.firstName} ${p.lastName} will be removed from this team.`,
@@ -345,6 +345,7 @@ export default function Players() {
               <div className="space-y-1">
                 <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Foot</label>
                 <select value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
+                  <option value="">-</option>
                   {FOOT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>

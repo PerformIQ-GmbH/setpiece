@@ -10,8 +10,11 @@ import type { UpdateTeamBodyTeamColors } from "./updateTeamBodyTeamColors";
 export interface UpdateTeamBody {
   /** @minLength 1 */
   name?: string;
-  clubName?: string;
-  coachName?: string;
-  logoUrl?: string;
+  /** @nullable */
+  clubName?: string | null;
+  /** @nullable */
+  coachName?: string | null;
+  /** @nullable */
+  logoUrl?: string | null;
   teamColors?: UpdateTeamBodyTeamColors;
 }

@@ -82,8 +82,9 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
 
   const SAFE_BADGES: ReadonlyArray<SuitabilityBadge> = ['best', 'good'];
 
+  /** `false`, wenn nicht alles gespeichert wurde. */
   const applyGroup = async (group: SetPieceSuggestionGroup, opts?: { safeOnly?: boolean }) => {
-    if (!suggestions) return;
+    if (!suggestions) return false;
     // Bind to mode at compute time (not the mutable UI mode).
     const appliedMode = suggestions.mode;
     const safeOnly = !!opts?.safeOnly;
@@ -120,23 +121,24 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
         applied += 1;
       }
       setApplyState(prev => ({ ...prev, [group.setPieceId]: applied > 0 ? 'done' : 'idle' }));
-      onApplied?.();
+      return true;
     } catch {
       setApplyState(prev => ({ ...prev, [group.setPieceId]: 'error' }));
+      return false;
     }
   };
 
   const applyAll = async (opts?: { safeOnly?: boolean }) => {
     if (!suggestions) return;
     setApplyAllState('applying');
-    try {
-      for (const grp of suggestions.setPieces) {
-        await applyGroup(grp, opts);
-      }
-      setApplyAllState('done');
-    } catch {
-      setApplyAllState('error');
+    setError(null);
+    let complete = true;
+    for (const grp of suggestions.setPieces) {
+      if (!await applyGroup(grp, opts)) complete = false;
     }
+    setApplyAllState(complete ? 'done' : 'error');
+    if (!complete) setError('Not every assignment was saved. Check your connection and try again.');
+    onApplied?.();
   };
 
   const summary = useMemo(() => {
@@ -241,7 +243,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
               <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                 <span>{error}</span>
-                <button onClick={() => setError(null)} className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
+                <button onClick={() => setError(null)} aria-label="Close" className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
               </div>
             )}
 
@@ -275,7 +277,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
                       return next;
                     })}
                     playersById={playersById}
-                    onApply={() => applyGroup(group)}
+                    onApply={async () => { await applyGroup(group); onApplied?.(); }}
                     state={applyState[group.setPieceId] ?? 'idle'}
                     mode={suggestions.mode}
                   />

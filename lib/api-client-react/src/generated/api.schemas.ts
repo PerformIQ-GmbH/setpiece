@@ -153,9 +153,12 @@ export type UpdateTeamBodyTeamColors = {
 export interface UpdateTeamBody {
   /** @minLength 1 */
   name?: string;
-  clubName?: string;
-  coachName?: string;
-  logoUrl?: string;
+  /** @nullable */
+  clubName?: string | null;
+  /** @nullable */
+  coachName?: string | null;
+  /** @nullable */
+  logoUrl?: string | null;
   teamColors?: UpdateTeamBodyTeamColors;
 }
 
@@ -188,27 +191,39 @@ export interface CreatePlayerBody {
   firstName: string;
   /** @minLength 1 */
   lastName: string;
-  shirtNumber?: number;
-  dominantFoot?: string;
-  height?: number;
+  /** @nullable */
+  shirtNumber?: number | null;
+  /** @nullable */
+  dominantFoot?: string | null;
+  /** @nullable */
+  height?: number | null;
   status?: string;
   tags?: string[];
-  headingStrength?: number;
-  speed?: number;
-  notes?: string;
+  /** @nullable */
+  headingStrength?: number | null;
+  /** @nullable */
+  speed?: number | null;
+  /** @nullable */
+  notes?: string | null;
 }
 
 export interface UpdatePlayerBody {
   firstName?: string;
   lastName?: string;
-  shirtNumber?: number;
-  dominantFoot?: string;
-  height?: number;
+  /** @nullable */
+  shirtNumber?: number | null;
+  /** @nullable */
+  dominantFoot?: string | null;
+  /** @nullable */
+  height?: number | null;
   status?: string;
   tags?: string[];
-  headingStrength?: number;
-  speed?: number;
-  notes?: string;
+  /** @nullable */
+  headingStrength?: number | null;
+  /** @nullable */
+  speed?: number | null;
+  /** @nullable */
+  notes?: string | null;
 }
 
 export type VideoClipProvider =
@@ -924,6 +939,9 @@ export interface PlayerVariantTask {
   status: string;
   /** @nullable */
   quizCompletedAt?: string | null;
+  /** @nullable */
+  lastOpenedAt?: string | null;
+  viewCount?: number;
   playerRole: SetPieceRole;
   boardData: PlayerVariantTaskBoardData;
   required: boolean;

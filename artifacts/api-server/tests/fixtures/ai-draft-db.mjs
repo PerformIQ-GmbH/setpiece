@@ -7,6 +7,7 @@ import { build } from 'esbuild';
 const dbRequire = createRequire(new URL('../../../../lib/db/package.json', import.meta.url));
 const apiRequire = createRequire(new URL('../../package.json', import.meta.url));
 const schemaFile = fileURLToPath(new URL('../../../../lib/db/src/schema/index.ts', import.meta.url));
+const apiZodFile = fileURLToPath(new URL('../../../../lib/api-zod/src/index.ts', import.meta.url));
 
 export async function loadDbRouter(entryUrl, db) {
   const compiled = await build({
@@ -21,6 +22,7 @@ export async function loadDbRouter(entryUrl, db) {
       setup(builder) {
         builder.onResolve({ filter: /^@workspace\/db$/ }, () => ({ path: 'db', namespace: 'test-db' }));
         builder.onResolve({ filter: /^@workspace\/db\/schema$/ }, () => ({ path: schemaFile }));
+        builder.onResolve({ filter: /^@workspace\/api-zod$/ }, () => ({ path: apiZodFile }));
         builder.onLoad({ filter: /.*/, namespace: 'test-db' }, () => ({
           contents: 'export * from "@workspace/db/schema"; export { default as db } from "isolated:test-drizzle";',
           loader: 'js',
@@ -31,12 +33,12 @@ export async function loadDbRouter(entryUrl, db) {
   });
   const loaded = { exports: {} };
   const require = name => name === 'isolated:test-drizzle' ? db
-    : name === 'drizzle-zod' ? dbRequire(name) : apiRequire(name);
+    : ['drizzle-zod', 'pg'].includes(name) ? dbRequire(name) : apiRequire(name);
   new Function('require', 'module', 'exports', compiled.outputFiles[0].text)(require, loaded, loaded.exports);
   return loaded.exports;
 }
 
-export async function openIsolatedAiTestDb(connectionString) {
+export async function openIsolatedAiTestDb(connectionString, createTables) {
   const url = new URL(connectionString);
   assert.ok(['postgres:', 'postgresql:'].includes(url.protocol));
   assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && url.port && !url.search && !url.hash);
@@ -45,7 +47,7 @@ export async function openIsolatedAiTestDb(connectionString) {
   const { drizzle } = dbRequire('drizzle-orm/node-postgres');
   const schemaName = 'fixture_' + randomUUID().replaceAll('-', '');
   const control = new Pool({ connectionString });
-  const pool = new Pool({ connectionString, options: `-c search_path=${schemaName},public` });
+  const pool = new Pool({ connectionString, options: `-c search_path=${schemaName}` });
   let createdSchema = false;
   async function close() {
     await pool.end();
@@ -72,7 +74,7 @@ export async function openIsolatedAiTestDb(connectionString) {
     }
     await control.query(`CREATE SCHEMA "${schemaName}"`);
     createdSchema = true;
-    await pool.query(`
+    await pool.query(createTables ?? `
       CREATE TABLE users (id varchar PRIMARY KEY, email varchar UNIQUE, first_name varchar, last_name varchar,
         profile_image_url varchar, password_hash varchar, email_verified boolean DEFAULT false, auth_provider varchar,
         signup_utm_source varchar, signup_utm_medium varchar, signup_utm_campaign varchar, signup_referrer_host varchar,

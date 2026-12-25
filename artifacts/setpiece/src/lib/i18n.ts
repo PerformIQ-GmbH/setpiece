@@ -173,6 +173,9 @@ const de: Record<string, string> = {
   'Fullscreen': 'Vollbild',
   'Exit Presentation (Esc)': 'Präsentation beenden (Esc)',
   'Toggle Legend': 'Legende umschalten',
+  'Previous step': 'Vorherige Phase',
+  'Next step': 'Nächste Phase',
+  'Animation progress': 'Position in der Animation',
 
   // Settings
   'Language': 'Sprache',

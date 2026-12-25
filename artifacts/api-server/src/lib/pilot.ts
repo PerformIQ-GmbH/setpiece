@@ -8,7 +8,7 @@ export function effectivePilotTier(tier: string, expiresAt: Date | null, now = n
   return tier === "free" && expiresAt && expiresAt > now ? "solo_coach" : tier;
 }
 
-// Comma-separated owner emails that get Solo Coach for free, without a code or expiry.
+// Comma-separated owner emails that get Solo Coach for free, without a code or expiry, once the address is confirmed.
 export function complimentarySoloEmails(): Set<string> {
   return new Set((process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS ?? "")
     .split(",").map((e) => e.trim().toLowerCase()).filter(Boolean));
@@ -18,7 +18,7 @@ async function ownerHasComplimentarySolo(teamId: string): Promise<boolean> {
   const emails = complimentarySoloEmails();
   if (!emails.size) return false;
   const result = await db.execute(sql`
-    SELECT lower(u.email) AS email FROM teams t JOIN users u ON u.id = t.owner_id WHERE t.id = ${teamId}
+    SELECT lower(u.email) AS email FROM teams t JOIN users u ON u.id = t.owner_id WHERE t.id = ${teamId} AND u.email_verified
   `);
   const email = result.rows[0]?.email;
   return typeof email === "string" && emails.has(email);

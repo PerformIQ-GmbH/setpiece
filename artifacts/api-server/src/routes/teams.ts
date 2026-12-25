@@ -1,10 +1,11 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, teamsTable, membershipsTable } from "@workspace/db";
-import { parseParam, requireTeamAccess, requireHeadCoachAccess } from "../lib/authorization";
+import { db, teamsTable, membershipsTable, usersTable } from "@workspace/db";
+import { parseParam, requireTeamMembership, requireHeadCoachAccess } from "../lib/authorization";
 import { z } from "zod/v4";
 import pilotRouter from "./pilot";
 import { teamPlan } from "../lib/planFeatures";
+import { teamAccess } from "../lib/teamAccess";
 
 const router: IRouter = Router();
 
@@ -23,6 +24,14 @@ const updateTeamSchema = z.object({
   logoUrl: z.string().url().nullable().optional(),
   teamColors: z.any().optional(),
 });
+
+/** Players do not see how the team is billed. */
+async function teamFor(role: string, team: typeof teamsTable.$inferSelect) {
+  const plan = await teamPlan(team);
+  if (role !== "player") return { ...team, ...plan };
+  const { stripeCustomerId: _customer, stripeSubscriptionId: _subscription, stripeSubscriptionStatus: _status, ...shared } = team;
+  return { ...shared, ...plan };
+}
 
 router.get("/teams", async (req, res): Promise<void> => {
   if (!req.isAuthenticated()) {
@@ -45,7 +54,7 @@ router.get("/teams", async (req, res): Promise<void> => {
       .select()
       .from(teamsTable)
       .where(eq(teamsTable.id, m.teamId));
-    if (team) allTeams.push({ ...team, ...await teamPlan(team) });
+    if (team) allTeams.push(await teamFor(m.role, team));
   }
 
   res.json(allTeams);
@@ -63,31 +72,51 @@ router.post("/teams", async (req, res): Promise<void> => {
     return;
   }
   const { name, clubName, coachName, logoUrl, teamColors } = parsed.data;
+  const ownerId = req.user!.id;
 
-  const [team] = await db
-    .insert(teamsTable)
-    .values({
-      name: name.trim(),
-      clubName: clubName || null,
-      coachName: coachName || null,
-      logoUrl: logoUrl || null,
-      teamColors: teamColors || null,
-      ownerId: req.user!.id,
-    })
-    .returning();
+  // Gratis ist ein Team pro Trainer, wie auf der Preisseite. Bezahlte Teams zählen nicht mit, bestehende bleiben.
+  // Auch ein Team, in dem jemand nicht mehr Mitglied ist, zählt nicht: Es fehlt in der eigenen Teamliste.
+  // Tarife brauchen den gemeinsamen Verbindungspool, darum vor der Transaktion lesen.
+  const paid = new Set<string>();
+  for (const owned of await db.select().from(teamsTable).where(eq(teamsTable.ownerId, ownerId))) {
+    if ((await teamAccess(owned.id, owned.tier)).effectiveTier !== "free") paid.add(owned.id);
+  }
 
-  await db.insert(membershipsTable).values({
-    userId: req.user!.id,
-    teamId: team.id,
-    role: "head_coach",
+  const { team, freeTeams } = await db.transaction(async (tx) => {
+    // Kontozeile sperren: Von zwei gleichzeitigen Anfragen legt nur eine das Gratisteam an.
+    await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ownerId)).for("no key update");
+    const owned = await tx.select({ id: teamsTable.id }).from(teamsTable)
+      .innerJoin(membershipsTable, and(eq(membershipsTable.teamId, teamsTable.id), eq(membershipsTable.userId, ownerId)))
+      .where(eq(teamsTable.ownerId, ownerId));
+    const freeTeams = owned.filter(t => !paid.has(t.id)).length;
+    if (freeTeams > 0) return { freeTeams };
+
+    const [team] = await tx
+      .insert(teamsTable)
+      .values({
+        name: name.trim(),
+        clubName: clubName || null,
+        coachName: coachName || null,
+        logoUrl: logoUrl || null,
+        teamColors: teamColors || null,
+        ownerId,
+      })
+      .returning();
+    await tx.insert(membershipsTable).values({ userId: ownerId, teamId: team.id, role: "head_coach" });
+    return { team, freeTeams };
   });
+  if (!team) {
+    res.status(403).json({ error: "Plan limit reached", limit: 1, current: freeTeams, tier: "free", entityType: "teams" });
+    return;
+  }
 
   res.status(201).json({ ...team, ...await teamPlan(team) });
 });
 
 router.get("/teams/:teamId", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const [team] = await db
     .select()
@@ -97,7 +126,7 @@ router.get("/teams/:teamId", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Team not found" });
     return;
   }
-  res.json({ ...team, ...await teamPlan(team) });
+  res.json(await teamFor(role, team));
 });
 
 router.patch("/teams/:teamId", async (req, res): Promise<void> => {

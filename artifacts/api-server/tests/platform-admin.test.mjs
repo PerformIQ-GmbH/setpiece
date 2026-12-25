@@ -239,6 +239,10 @@ test('Team-Übersicht: Inaktivität, Limitnähe nach wirksamem Tarif, Filter, Su
   const granted = describeTeam(row('a', { set_pieces: 4 }), { tier: 'team', expiresAt: null }, now);
   assert.deepEqual([granted.effectiveTier, granted.billingTier, granted.nearLimit], ['team', 'free', false]);
   assert.equal(matchesFilter(describeTeam(row('a', { internal: true, set_pieces: 0 }), undefined, now), 'no_set_piece'), false);
+  process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS = 'a@verein.example';
+  try {
+    assert.deepEqual([true, false].map(owner_verified => describeTeam(row('a', { owner_verified }), undefined, now).effectiveTier), ['solo_coach', 'free']);
+  } finally { delete process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS; }
 
   state.teamRows = [row('t9'), row('leer', { set_pieces: 0 }), row('voll', { players: 25 }), row('alt', { last_activity_at: '2026-01-02T00:00:00Z' }), row('eigen', { internal: true })];
   try {

@@ -153,6 +153,7 @@ export function PresentationMode({ title, category, children }: PresentationMode
         <button
           onClick={goToPrevStep}
           disabled={animation.activeStepIndex === 0}
+          aria-label={t('Previous step')}
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-all"
         >
           <ChevronLeft className="w-5 h-5" />
@@ -160,7 +161,7 @@ export function PresentationMode({ title, category, children }: PresentationMode
 
         <button
           onClick={handleReset}
-          title="Reset"
+          title={t('Reset Animation')}
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary transition-all"
         >
           <RotateCcw className="w-4 h-4" />
@@ -168,6 +169,7 @@ export function PresentationMode({ title, category, children }: PresentationMode
 
         <button
           onClick={() => setPlaying(!animation.playing)}
+          aria-label={t(animation.playing ? 'Pause Animation' : 'Play Animation')}
           className={cn(
             "w-12 h-12 rounded-xl flex items-center justify-center transition-all",
             animation.playing
@@ -185,12 +187,14 @@ export function PresentationMode({ title, category, children }: PresentationMode
           step={0.01}
           value={animation.progress}
           onChange={(e) => { setPlaying(false); setProgress(Number(e.target.value)); }}
+          aria-label={t('Animation progress')}
           className="w-40 h-1.5 accent-primary"
         />
 
         <button
           onClick={goToNextStep}
           disabled={animation.activeStepIndex >= steps.length - 1}
+          aria-label={t('Next step')}
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-all"
         >
           <ChevronRight className="w-5 h-5" />
@@ -214,6 +218,7 @@ export function PresentationMode({ title, category, children }: PresentationMode
             <button
               key={step.id}
               onClick={() => { setPlaying(false); setProgress(0); setActiveStepIndex(idx); }}
+              aria-label={`${idx + 1}. ${step.label}`}
               className={cn(
                 "w-8 h-8 rounded-lg text-xs font-bold transition-all",
                 idx === animation.activeStepIndex

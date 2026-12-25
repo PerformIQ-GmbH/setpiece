@@ -14,13 +14,14 @@ import {
 import { and, eq, gt, isNull } from "drizzle-orm";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
+import { setTimeout as wait } from "node:timers/promises";
 import { z } from "zod/v4";
 import {
   clearSession,
   getSessionId,
   createSession,
   deleteSession,
-  revokeUserSessions,
+  revokeUserAccess,
   limitAuthAttempts,
   setSessionCookie,
   SESSION_COOKIE,
@@ -37,6 +38,7 @@ const RESET_TOKEN_TTL = 60 * 60 * 1000;
 const VERIFICATION_TOKEN_TTL = 24 * 60 * 60 * 1000;
 const OAUTH_STATE_TTL = 10 * 60 * 1000;
 const OAUTH_STATE_COOKIE = "oauth_state";
+const MAIL_ANSWER_TIME = 1000;
 
 const router: IRouter = Router();
 
@@ -92,6 +94,25 @@ async function issueVerificationEmail(userId: string, email: string, origin: str
     expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL),
   });
   await sendVerificationEmail(email, token, origin);
+}
+
+/**
+ * Answers once the mail is on its way, because a cloud container may pause right after the answer.
+ * The minimum time keeps the answer from telling whether the account exists.
+ */
+async function answerAfterMail(res: Response, message: string, mail: Promise<void> | undefined) {
+  await Promise.all([mail, wait(MAIL_ANSWER_TIME)]);
+  res.json({ message });
+}
+
+async function issueResetEmail(userId: string, email: string, origin: string) {
+  const token = crypto.randomBytes(32).toString("hex");
+  await db.insert(passwordResetTokensTable).values({
+    userId,
+    token,
+    expiresAt: new Date(Date.now() + RESET_TOKEN_TTL),
+  });
+  await sendPasswordResetEmail(email, token, origin);
 }
 
 async function createUserSession(user: SessionData["user"], database: Pick<typeof db, "insert"> = db) {
@@ -203,18 +224,8 @@ router.post("/auth/forgot-password", async (req: Request, res: Response) => {
     .from(usersTable)
     .where(eq(usersTable.email, emailLower));
 
-  res.json({ message: "If an account with that email exists, a password reset link has been sent." });
-
-  if (!user) return;
-
-  const token = crypto.randomBytes(32).toString("hex");
-  await db.insert(passwordResetTokensTable).values({
-    userId: user.id,
-    token,
-    expiresAt: new Date(Date.now() + RESET_TOKEN_TTL),
-  });
-
-  await sendPasswordResetEmail(emailLower, token, getOrigin(req));
+  await answerAfterMail(res, "If an account with that email exists, a password reset link has been sent.",
+    user && issueResetEmail(user.id, emailLower, getOrigin(req)));
 });
 
 router.post("/auth/reset-password", async (req: Request, res: Response) => {
@@ -239,7 +250,7 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   const reset = await db.transaction(async (tx) => {
-    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, resetToken.userId)).for("update");
+    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, resetToken.userId)).for("no key update");
     if (!user) return false;
     const resetAt = new Date();
     const [consumed] = await tx.update(passwordResetTokensTable)
@@ -248,13 +259,14 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
       .returning({ userId: passwordResetTokensTable.userId });
     if (!consumed) return false;
 
+    // The link was sent to this address, so using it confirms the address.
     await tx.update(usersTable)
-      .set({ passwordHash, authProvider: "email", updatedAt: resetAt })
+      .set({ passwordHash, authProvider: "email", emailVerified: true, updatedAt: resetAt })
       .where(eq(usersTable.id, consumed.userId));
     await tx.update(passwordResetTokensTable)
       .set({ usedAt: resetAt })
       .where(eq(passwordResetTokensTable.userId, consumed.userId));
-    await revokeUserSessions(consumed.userId, tx);
+    await revokeUserAccess(consumed.userId, tx);
     return true;
   });
   if (!reset) {
@@ -310,11 +322,8 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
     .from(usersTable)
     .where(eq(usersTable.email, emailLower));
 
-  res.json({ message: "If an unverified account exists, a verification email has been sent." });
-
-  if (!user || user.emailVerified) return;
-
-  await issueVerificationEmail(user.id, emailLower, getOrigin(req));
+  await answerAfterMail(res, "If an unverified account exists, a verification email has been sent.",
+    user && !user.emailVerified ? issueVerificationEmail(user.id, emailLower, getOrigin(req)) : undefined);
 });
 
 router.get("/auth/google", (req: Request, res: Response) => {
@@ -431,7 +440,7 @@ router.get("/auth/google/callback", async (req: Request, res: Response) => {
 
     const sid = await db.transaction(async (tx) => {
       let [existing] = await tx.select().from(usersTable)
-        .where(eq(usersTable.email, emailLower)).for("update");
+        .where(eq(usersTable.email, emailLower)).for("no key update");
       if (!existing) {
         // A concurrent registration must be claimed under the same user lock.
         [existing] = await tx.insert(usersTable).values({
@@ -446,13 +455,13 @@ router.get("/auth/google/callback", async (req: Request, res: Response) => {
         }).onConflictDoNothing({ target: usersTable.email }).returning();
         if (!existing) {
           [existing] = await tx.select().from(usersTable)
-            .where(eq(usersTable.email, emailLower)).for("update");
+            .where(eq(usersTable.email, emailLower)).for("no key update");
         }
       }
       if (!existing) throw new Error("Google account could not be linked");
       // An unverified signup cannot retain credentials when Google proves email ownership.
       if (!existing.emailVerified) {
-        await revokeUserSessions(existing.id, tx);
+        await revokeUserAccess(existing.id, tx);
         await tx.update(passwordResetTokensTable).set({ usedAt: new Date() })
           .where(eq(passwordResetTokensTable.userId, existing.id));
         await tx.update(emailVerificationTokensTable).set({ usedAt: new Date() })

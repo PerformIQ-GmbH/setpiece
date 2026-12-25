@@ -55,7 +55,7 @@ Alle Werte sind reine Zahlen aus der Datenbank, ohne Namen, E-Mail-Adressen oder
 Bewusst weggelassen:
 
 - **MRR / Umsatz:** nicht belegbar ohne verlässliche Preiszuordnung; die Stripe-Tabellen werden nicht abgefragt.
-- **Teams mit Gratis-Solo über `SETPIECE_COMPLIMENTARY_SOLO_EMAILS`:** zählen im wirksamen Tarif nicht mit, da dafür die Besitzer-E-Mails verknüpft werden müssten.
+- **Teams mit Gratis-Solo über `SETPIECE_COMPLIMENTARY_SOLO_EMAILS`:** zählen im wirksamen Tarif nicht mit, da dafür die Besitzer-E-Mails verknüpft werden müssten. Der Zugang gilt nur mit bestätigter E-Mail-Adresse, zu sehen im Tab «Benutzer».
 - **Aktive Benutzer:** es gibt keinen Zeitstempel der letzten Anmeldung.
 
 ## Team-Übersicht (Tab «Teams»)

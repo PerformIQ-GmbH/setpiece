@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import crypto from "crypto";
 import {
   db,
@@ -14,8 +14,8 @@ import {
   auditEventsTable,
   matchdaySetPiecesTable,
 } from "@workspace/db";
-import { requireCoachAccess, requireHeadCoachAccess, requireShareToken, isSetPieceInShareScope, parseParam } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { requireCoachAccess, requireHeadCoachAccess, requireShareToken, isSetPieceInShareScope, parseParam, type ValidatedShareLink } from "../lib/authorization";
+import { createWithinPlan } from "../lib/entitlements";
 import { getPlanFeatures, quizIncluded } from "../lib/planFeatures";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskScopeAnswer, taskReadiness, aggregateTaskStatus, isVariantBoard } from "../lib/variantContent";
@@ -26,7 +26,7 @@ const createShareLinkSchema = z.object({
   playerScope: z.array(z.string()).optional(),
   matchdayScope: z.string().optional(),
   allowedSetPieceIds: z.array(z.string()).optional(),
-  expiresAt: z.string().optional(),
+  expiresAt: z.iso.datetime({ offset: true }).optional(),
 });
 
 const markReadySchema = z.object({
@@ -37,6 +37,34 @@ const markReadySchema = z.object({
   contentVersion: z.string().min(1).optional(),
   status: z.enum(["ready", "needs_review"]).optional(),
 });
+
+/** Freigegebene Standards eines Links in dessen Reihenfolge. Die Zahl der Abfragen hängt nicht von der Zahl der Standards ab. */
+async function sharedPieces(link: ValidatedShareLink) {
+  let scope = link.allowedSetPieceIds?.length ? link.allowedSetPieceIds : null;
+  if (!scope && link.matchdayScope) {
+    const entries = await db.select().from(matchdaySetPiecesTable).where(eq(matchdaySetPiecesTable.matchdayId, link.matchdayScope));
+    scope = entries.map(entry => entry.setPieceId);
+  }
+  const pieces = await db.select().from(setPiecesTable).where(and(
+    eq(setPiecesTable.teamId, link.teamId),
+    inArray(setPiecesTable.status, ["ready", "active_matchday"]),
+    scope ? inArray(setPiecesTable.id, scope) : undefined,
+  ));
+  const roles = await db.select().from(setPieceRolesTable).where(inArray(setPieceRolesTable.setPieceId, pieces.map(sp => sp.id)));
+  const assignments = await db.select().from(roleAssignmentsTable).where(inArray(roleAssignmentsTable.roleId, roles.map(role => role.id)));
+
+  return (scope ?? pieces.map(sp => sp.id)).flatMap(id => {
+    const sp = pieces.find(piece => piece.id === id);
+    const ownRoles = roles.filter(role => role.setPieceId === id);
+    const content = sp && playerContent(sp, ownRoles);
+    return content ? [{ sp, content, assignments: ownRoles.flatMap(role => assignments.filter(a => a.roleId === role.id)) }] : [];
+  });
+}
+
+/** Wer welche Rolle hat, braucht das Spielfeld. Notizen sieht nur die Person selbst, Ersatzspieler niemand. */
+function publicAssignment({ backupPlayerId: _backup, notes, ...assignment }: typeof roleAssignmentsTable.$inferSelect, playerId?: string) {
+  return assignment.playerId === playerId ? { ...assignment, notes } : assignment;
+}
 
 router.get("/teams/:teamId/share-links", async (req, res): Promise<void> => {
   const teamId = await requireCoachAccess(req, res);
@@ -53,8 +81,6 @@ router.post("/teams/:teamId/share-links", async (req, res): Promise<void> => {
   const teamId = await requireHeadCoachAccess(req, res);
   if (!teamId) return;
 
-  if (!(await checkEntitlement(teamId, "share_links", res))) return;
-
   const parsed = createShareLinkSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
@@ -64,29 +90,31 @@ router.post("/teams/:teamId/share-links", async (req, res): Promise<void> => {
   const { playerScope, matchdayScope, allowedSetPieceIds, expiresAt } = parsed.data;
   const token = crypto.randomBytes(32).toString("hex");
 
-  const [link] = await db
-    .insert(shareLinksTable)
-    .values({
+  const link = await createWithinPlan(teamId, "share_links", res, async (tx) => {
+    const [link] = await tx
+      .insert(shareLinksTable)
+      .values({
+        teamId,
+        token,
+        playerScope: playerScope || null,
+        matchdayScope: matchdayScope || null,
+        allowedSetPieceIds: allowedSetPieceIds || null,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+        createdBy: req.user!.id,
+      })
+      .returning();
+
+    await tx.insert(auditEventsTable).values({
       teamId,
-      token,
-      playerScope: playerScope || null,
-      matchdayScope: matchdayScope || null,
-      allowedSetPieceIds: allowedSetPieceIds || null,
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-      createdBy: req.user!.id,
-    })
-    .returning();
-
-  await db.insert(auditEventsTable).values({
-    teamId,
-    userId: req.user!.id,
-    eventType: "share_link_generated",
-    entityType: "share_link",
-    entityId: link.id,
-    metadata: { token: link.token.substring(0, 8) + "..." },
+      userId: req.user!.id,
+      eventType: "share_link_generated",
+      entityType: "share_link",
+      entityId: link.id,
+      metadata: { token: link.token.substring(0, 8) + "..." },
+    });
+    return link;
   });
-
-  res.status(201).json(link);
+  if (link) res.status(201).json(link);
 });
 
 router.post("/teams/:teamId/share-links/:linkId/revoke", async (req, res): Promise<void> => {
@@ -127,52 +155,9 @@ router.get("/p/:shareToken", async (req, res): Promise<void> => {
     .from(playersTable)
     .where(eq(playersTable.teamId, link.teamId));
 
-  let setPieceIds: string[] = [];
-
-  if (link.allowedSetPieceIds && link.allowedSetPieceIds.length > 0) {
-    setPieceIds = link.allowedSetPieceIds;
-  } else if (link.matchdayScope) {
-    const mdSps = await db
-      .select()
-      .from(matchdaySetPiecesTable)
-      .where(eq(matchdaySetPiecesTable.matchdayId, link.matchdayScope));
-    setPieceIds = mdSps.map((m) => m.setPieceId);
-  } else {
-    const allPieces = await db
-      .select()
-      .from(setPiecesTable)
-      .where(eq(setPiecesTable.teamId, link.teamId));
-    setPieceIds = allPieces
-      .filter((p) => p.status === "ready" || p.status === "active_matchday")
-      .map((p) => p.id);
-  }
-
-  const setPiecesResult = [];
-  for (const spId of setPieceIds) {
-    const [sp] = await db
-      .select()
-      .from(setPiecesTable)
-      .where(and(eq(setPiecesTable.id, spId), eq(setPiecesTable.teamId, link.teamId)));
-    if (!sp) continue;
-
-    const roles = await db
-      .select()
-      .from(setPieceRolesTable)
-      .where(eq(setPieceRolesTable.setPieceId, spId));
-
-    const allAssignments: Array<typeof roleAssignmentsTable.$inferSelect> = [];
-    for (const role of roles) {
-      const assigns = await db
-        .select()
-        .from(roleAssignmentsTable)
-        .where(eq(roleAssignmentsTable.roleId, role.id));
-      allAssignments.push(...assigns);
-    }
-
-    const content = playerContent(sp, roles);
-    if (!content) continue;
+  const setPiecesResult = (await sharedPieces(link)).map(({ sp, content, assignments }) => {
     const defaultTask = content.roles[0] ? variantTask(content.piece, content.roles[0]) : null;
-    setPiecesResult.push({
+    return {
       id: sp.id,
       title: content.piece.title,
       category: sp.category,
@@ -184,9 +169,9 @@ router.get("/p/:shareToken", async (req, res): Promise<void> => {
       requiredVariantIds: content.publication?.requiredVariantIds,
       coachingNotes: content.piece.coachingNotes,
       roles: content.roles,
-      assignments: allAssignments,
-    });
-  }
+      assignments: assignments.map(assignment => publicAssignment(assignment)),
+    };
+  });
 
   const eligiblePlayers = link.playerScope && link.playerScope.length > 0
     ? teamPlayers.filter((p) => link.playerScope!.includes(p.id))
@@ -232,83 +217,25 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
   }
   const features = await getPlanFeatures(link.teamId);
 
-  let setPieceIds: string[] = [];
-  if (link.allowedSetPieceIds && link.allowedSetPieceIds.length > 0) {
-    setPieceIds = link.allowedSetPieceIds;
-  } else if (link.matchdayScope) {
-    const mdSps = await db
-      .select()
-      .from(matchdaySetPiecesTable)
-      .where(eq(matchdaySetPiecesTable.matchdayId, link.matchdayScope));
-    setPieceIds = mdSps.map((m) => m.setPieceId);
-  } else {
-    const allPieces = await db
-      .select()
-      .from(setPiecesTable)
-      .where(eq(setPiecesTable.teamId, link.teamId));
-    setPieceIds = allPieces
-      .filter((p) => p.status === "ready" || p.status === "active_matchday")
-      .map((p) => p.id);
-  }
+  const pieces = (await sharedPieces(link)).filter(({ assignments }) => assignments.some(a => a.playerId === playerId));
+  const pieceIds = pieces.map(({ sp }) => sp.id);
+  const allReadiness = await db.select().from(playerReadinessTable)
+    .where(and(eq(playerReadinessTable.playerId, playerId), inArray(playerReadinessTable.setPieceId, pieceIds)));
+  const allAttempts = await db.select().from(quizAttemptsTable)
+    .where(and(eq(quizAttemptsTable.playerId, playerId), inArray(quizAttemptsTable.setPieceId, pieceIds)));
 
-  const setPiecesResult = [];
-  for (const spId of setPieceIds) {
-    const [sp] = await db
-      .select()
-      .from(setPiecesTable)
-      .where(and(eq(setPiecesTable.id, spId), eq(setPiecesTable.teamId, link.teamId)));
-    if (!sp) continue;
-
-    const roles = await db
-      .select()
-      .from(setPieceRolesTable)
-      .where(eq(setPieceRolesTable.setPieceId, spId));
-
-    let playerRole = null;
-    for (const role of roles) {
-      const [assignment] = await db
-        .select()
-        .from(roleAssignmentsTable)
-        .where(eq(roleAssignmentsTable.roleId, role.id));
-      if (assignment && assignment.playerId === playerId) {
-        playerRole = role;
-        break;
-      }
-    }
-
-    const [readiness] = await db
-      .select()
-      .from(playerReadinessTable)
-      .where(
-        and(
-          eq(playerReadinessTable.playerId, playerId),
-          eq(playerReadinessTable.setPieceId, spId),
-        ),
-      );
-
-    const allAssignments: Array<typeof roleAssignmentsTable.$inferSelect> = [];
-    for (const role of roles) {
-      const assigns = await db
-        .select()
-        .from(roleAssignmentsTable)
-        .where(eq(roleAssignmentsTable.roleId, role.id));
-      allAssignments.push(...assigns);
-    }
-
-    if (!playerRole) continue;
-
-    const content = playerContent(sp, roles);
-    if (!content) continue;
-    const assignedRoles = content.roles.filter(role => allAssignments.some(a => a.roleId === role.id && a.playerId === playerId));
-    if (!assignedRoles.length) continue;
+  const setPiecesResult = pieces.flatMap(({ sp, content, assignments }) => {
+    const assignedRoles = content.roles.filter(role => assignments.some(a => a.roleId === role.id && a.playerId === playerId));
+    if (!assignedRoles.length) return [];
     const defaultTask = variantTask(content.piece, assignedRoles[0]);
-    const attempts = content.publication ? await db.select().from(quizAttemptsTable).where(and(eq(quizAttemptsTable.playerId, playerId), eq(quizAttemptsTable.setPieceId, spId))) : [];
+    const readiness = allReadiness.find(entry => entry.setPieceId === sp.id);
+    const attempts = allAttempts.filter(attempt => attempt.setPieceId === sp.id);
     const tasks = content.publication && isVariantBoard(content.piece.boardData) ? assignedRoles.flatMap(role => (content.publication!.boardData.variants as Array<{ id: string }>).map(variant => {
       const task = variantTask(content.piece, role, variant.id);
-      return { ...taskReadiness(task, attempts, playerId, spId), playerRole: task.role, boardData: task.boardData, required: content.publication!.requiredVariantIds.includes(variant.id) };
+      return { ...taskReadiness(task, attempts, playerId, sp.id), playerRole: task.role, boardData: task.boardData, required: content.publication!.requiredVariantIds.includes(variant.id) };
     })) : undefined;
-    const currentReadiness = tasks ? { ...(readiness ?? {}), playerId, setPieceId: spId, roleId: assignedRoles[0].id, status: aggregateTaskStatus(tasks.filter(task => task.required)) } : readiness?.roleId === assignedRoles[0].id ? readiness : null;
-    setPiecesResult.push({
+    const currentReadiness = tasks ? { ...(readiness ?? {}), playerId, setPieceId: sp.id, roleId: assignedRoles[0].id, status: aggregateTaskStatus(tasks.filter(task => task.required)) } : readiness?.roleId === assignedRoles[0].id ? readiness : null;
+    return [{
       id: sp.id,
       title: content.piece.title,
       category: sp.category,
@@ -320,13 +247,13 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
       requiredVariantIds: content.publication?.requiredVariantIds,
       coachingNotes: content.piece.coachingNotes,
       roles: content.roles,
-      assignments: allAssignments,
+      assignments: assignments.map(assignment => publicAssignment(assignment, playerId)),
       playerRole: defaultTask.role,
       quizAvailable: quizIncluded(features, sp.id),
       tasks,
       readiness: currentReadiness || null,
-    });
-  }
+    }];
+  });
 
   res.json({
     player: {

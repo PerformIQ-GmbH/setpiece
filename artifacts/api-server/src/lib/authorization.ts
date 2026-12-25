@@ -46,7 +46,7 @@ export async function requireTeamMembership(
   return { teamId, role: membership.role };
 }
 
-export async function requireTeamAccess(req: Request, res: Response, requiredRoles?: MemberRole[]): Promise<string | null> {
+async function requireTeamAccess(req: Request, res: Response, requiredRoles: MemberRole[]): Promise<string | null> {
   return (await requireTeamMembership(req, res, requiredRoles))?.teamId ?? null;
 }
 

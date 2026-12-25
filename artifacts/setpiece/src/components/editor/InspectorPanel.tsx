@@ -93,6 +93,8 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
   const containerRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const choose = (playerId: string) => { onChange(playerId); setOpen(false); triggerRef.current?.focus(); };
 
   // Server-driven fit data for the *current* role. Lazily fetched the first
   // time the user opens the combobox so we don't hammer the API on render.
@@ -169,6 +171,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
         )}
       >
         <button
+          ref={triggerRef}
           type="button"
           aria-expanded={open}
           onClick={() => { setOpen(!open); setSearch(''); }}
@@ -183,7 +186,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
           <button
             type="button"
             onPointerDown={(e) => { e.stopPropagation(); }}
-            onClick={(e) => { e.stopPropagation(); onChange(''); setOpen(false); }}
+            onClick={(e) => { e.stopPropagation(); choose(''); }}
             aria-label="Spielerzuweisung entfernen"
             className="p-1.5 pointer-coarse:p-3.5 text-muted-foreground hover:text-red-400 transition-colors touch-manipulation"
           >
@@ -207,7 +210,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
           </div>
           <div className="overflow-y-auto flex-1">
             <button
-              onClick={() => { onChange(''); setOpen(false); }}
+              onClick={() => choose('')}
               className={cn(
                 "w-full text-left px-2 py-1.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-sm hover:bg-secondary transition-colors",
                 !value ? "text-primary font-medium" : "text-muted-foreground",
@@ -223,7 +226,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               return (
                 <button
                   key={p.id}
-                  onClick={() => { if (!isTaken || isCurrent) { onChange(p.id); setOpen(false); } }}
+                  onClick={() => { if (!isTaken || isCurrent) choose(p.id); }}
                   disabled={isTaken && !isCurrent}
                   className={cn(
                     "w-full text-left px-2 py-1.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-sm flex items-center gap-1.5 transition-colors",
@@ -297,19 +300,28 @@ export function InspectorPanel({
 
   if (inspectorCollapsed && !forceVisible) return null;
 
+  /** Jede Änderung ist ein Rückgängig-Schritt, Tippen oder Ziehen (`typing`) in einem Feld zusammen einer. */
+  const edit = <T extends { id: string }>(item: T, apply: (id: string, updates: Partial<T>) => void) =>
+    (updates: Partial<T>, typing = false) => {
+      const fields = Object.keys(updates) as (keyof T)[];
+      if (fields.every(field => item[field] === updates[field])) return;
+      useEditorStore.getState().snapshotBoard(typing ? `${item.id}:${fields}` : undefined);
+      apply(item.id, updates);
+    };
+
   return (
     <aside data-tutorial="inspector" className="flex flex-col h-full">
       {selectedAnn ? (
         <AnnotationInspector
           annotation={selectedAnn}
-          onUpdate={(updates) => updateAnnotation(selectedAnn.id, updates)}
+          onUpdate={edit(selectedAnn, updateAnnotation)}
           onDelete={() => deleteAnnotation(selectedAnn.id)}
           roles={roles}
         />
       ) : selectedEnt ? (
         <EntityInspector
           entity={selectedEnt}
-          onUpdate={(updates) => updateEntity(selectedEnt.id, updates)}
+          onUpdate={edit(selectedEnt, updateEntity)}
           onDelete={() => deleteEntity(selectedEnt.id)}
         />
       ) : activeRoleId && roles.find(r => r.id === activeRoleId) ? (
@@ -353,7 +365,7 @@ export function InspectorPanel({
 
 function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
   annotation: Annotation;
-  onUpdate: (updates: Partial<Annotation>) => void;
+  onUpdate: (updates: Partial<Annotation>, typing?: boolean) => void;
   onDelete: () => void;
   roles?: RoleData[];
 }) {
@@ -392,8 +404,9 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         {annotation.type === 'label' && (
           <CollapsibleSection title="Text">
             <input
+              aria-label="Text"
               value={annotation.label || ''}
-              onChange={(e) => onUpdate({ label: e.target.value })}
+              onChange={(e) => onUpdate({ label: e.target.value }, true)}
               className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
             />
           </CollapsibleSection>
@@ -406,7 +419,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
                 key={c}
                 title={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
                 aria-label={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
-                onClick={() => { if (annotation.color !== c) { useEditorStore.getState().snapshotBoard(); onUpdate({ color: c }); } }}
+                onClick={() => onUpdate({ color: c })}
                 className={cn(
                   "w-7 h-7 rounded-full border-2 transition-all",
                   annotation.color === c ? "border-white scale-110" : "border-transparent hover:border-white/40"
@@ -424,7 +437,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
               <div className="space-y-3">
                 {isSemantic ? (
                   <button
-                    onClick={() => { const conversions: Record<string, AnnotationType> = { run_path: 'pass_line', pass_line: 'run_path', curved_run: 'curved_cross', curved_cross: 'curved_run' }; const type = conversions[annotation.type]; useEditorStore.getState().snapshotBoard(); onUpdate({ type, dashed: type === 'run_path' || type === 'curved_run', arrowhead: true }); }}
+                    onClick={() => { const conversions: Record<string, AnnotationType> = { run_path: 'pass_line', pass_line: 'run_path', curved_run: 'curved_cross', curved_cross: 'curved_run' }; const type = conversions[annotation.type]; onUpdate({ type, dashed: type === 'run_path' || type === 'curved_run', arrowhead: true }); }}
                     className="min-h-10 px-3 rounded border border-border text-xs font-semibold hover:bg-secondary"
                   >{annotation.type === 'run_path' || annotation.type === 'curved_run' ? 'In Pass umwandeln' : 'In Lauf umwandeln'}</button>
                 ) : (
@@ -466,8 +479,9 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
                   <label className="text-[10px] text-muted-foreground">Linienstärke</label>
                   <input
                     type="range" min={1} max={8} step={0.5}
+                    aria-label="Linienstärke"
                     value={annotation.strokeWidth}
-                    onChange={(e) => onUpdate({ strokeWidth: Number(e.target.value) })}
+                    onChange={(e) => onUpdate({ strokeWidth: Number(e.target.value) }, true)}
                     className="w-full accent-primary"
                   />
                 </div>
@@ -772,7 +786,7 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
 
 function EntityInspector({ entity, onUpdate, onDelete }: {
   entity: EntityMarker;
-  onUpdate: (updates: Partial<EntityMarker>) => void;
+  onUpdate: (updates: Partial<EntityMarker>, typing?: boolean) => void;
   onDelete: () => void;
 }) {
   const typeLabels = { opponent: 'Gegner', goalkeeper: 'Torwart', ball: 'Ball' };
@@ -796,16 +810,18 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
                   <label className="text-[10px] text-muted-foreground">Rückennummer</label>
                   <input
                     type="number" min={1} max={99}
+                    aria-label="Rückennummer"
                     value={entity.shirtNumber ?? ''}
-                    onChange={(e) => onUpdate({ shirtNumber: e.target.value ? Number(e.target.value) : undefined })}
+                    onChange={(e) => onUpdate({ shirtNumber: e.target.value ? Number(e.target.value) : undefined }, true)}
                     className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div className="space-y-1">
                   <label className="text-[10px] text-muted-foreground">Beschriftung</label>
                   <input
+                    aria-label="Beschriftung"
                     value={entity.label || ''}
-                    onChange={(e) => onUpdate({ label: e.target.value })}
+                    onChange={(e) => onUpdate({ label: e.target.value }, true)}
                     className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
@@ -1030,7 +1046,8 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
                     "w-2 h-2 rounded-full",
                     assignment ? (isActive ? "bg-primary animate-pulse" : "bg-primary") : "bg-amber-400 animate-pulse",
                   )} />
-                  {role.name}
+                  {/* Klick und Enter laufen zur Karte weiter. */}
+                  <button type="button" className="text-left">{role.name}</button>
                 </h3>
                 <div className="flex items-center gap-0.5">
                   <button
@@ -1042,6 +1059,7 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); onDeleteRole(role.id); }}
+                    title="Rolle löschen"
                     className="text-muted-foreground hover:text-destructive p-0.5"
                   >
                     <Trash2 className="w-3 h-3" />

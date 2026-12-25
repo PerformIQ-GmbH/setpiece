@@ -91,7 +91,7 @@ export default function GhostMode() {
       {team?.planFeatures?.allFeatures && <PlanNotice team={team} setPieces={setPiece ? [setPiece] : undefined} />}
       <div className="flex items-center gap-3 mb-6">
         <Link href={`/teams/${teamId}/set-pieces/${setPieceId}/editor`}>
-          <Button variant="ghost" size="icon" className="rounded-full"><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Zurück zum Editor" className="rounded-full"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div>
           <h1 className="text-2xl font-display font-bold text-white">Ghost-Ansicht</h1>

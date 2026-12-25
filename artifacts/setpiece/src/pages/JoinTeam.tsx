@@ -147,6 +147,8 @@ function JoinTeamForm({ token }: { token: string }) {
     ? 'Bitte lass deinen Trainer die Anmeldung prüfen. Er kann ein bestehendes Profil bestätigen oder dich bei gleichem Namen im Kader hinzufügen.'
     : joinError?.data?.code === 'JOIN_BROWSER_REQUIRED'
       ? 'Erlaube Cookies für diese Website und lade den Einladungslink erneut.'
+      : joinError?.status === 403
+        ? 'Der Kader ist voll. Bitte sag deinem Trainer Bescheid. Sobald er Platz schafft, klappt es mit diesem Link.'
       : 'Fehler beim Beitreten. Bitte versuche es nochmal.';
 
   return (

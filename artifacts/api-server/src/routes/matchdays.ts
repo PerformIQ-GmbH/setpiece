@@ -1,17 +1,20 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { db, shareLinksTable, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
-import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, requireTeamMembership, parseParam } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { requireCoachAccess, requireHeadCoachAccess, requireTeamMembership, parseParam } from "../lib/authorization";
+import { createWithinPlan } from "../lib/entitlements";
 import { suggestAssignments, type SuggestionMode } from "../lib/roleSuitability";
 import { z } from "zod/v4";
 import { teamPlayerContent } from "../lib/variantContent";
 
 const router: IRouter = Router();
 
+// Das Datumsfeld schickt «2027-03-06», leer bedeutet ohne Datum.
+const dateInput = z.string().refine(value => !value || !Number.isNaN(Date.parse(value)), "Invalid date");
+
 const createMatchdaySchema = z.object({
   title: z.string().min(1).max(255),
-  date: z.string().optional(),
+  date: dateInput.optional(),
   opponent: z.string().max(255).optional(),
   notes: z.string().optional(),
 });
@@ -27,7 +30,7 @@ const squadSchema = z.object({
 
 const updateMatchdaySchema = z.object({
   title: z.string().min(1).max(255).optional(),
-  date: z.string().nullable().optional(),
+  date: dateInput.nullable().optional(),
   opponent: z.string().max(255).nullable().optional(),
   notes: z.string().nullable().optional(),
   squad: squadSchema.nullable().optional(),
@@ -42,22 +45,26 @@ const removeSetPieceSchema = z.object({
   setPieceId: z.string().min(1),
 });
 
+/** Notes and line-up are for the coaches. */
+function matchdayFor(role: string, matchday: typeof matchdaysTable.$inferSelect) {
+  return role === "player" ? { ...matchday, notes: null, squad: null } : matchday;
+}
+
 router.get("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const matchdays = await db
     .select()
     .from(matchdaysTable)
     .where(eq(matchdaysTable.teamId, teamId));
-  res.json(matchdays);
+  res.json(matchdays.map((matchday) => matchdayFor(role, matchday)));
 });
 
 router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
   const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
-
-  if (!(await checkEntitlement(teamId, "matchdays", res))) return;
 
   const parsed = createMatchdaySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -66,7 +73,7 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
   }
   const { title, date, opponent, notes } = parsed.data;
 
-  const [matchday] = await db
+  const created = await createWithinPlan(teamId, "matchdays", res, (tx) => tx
     .insert(matchdaysTable)
     .values({
       teamId,
@@ -75,9 +82,8 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
       opponent: opponent || null,
       notes: notes || null,
     })
-    .returning();
-
-  res.status(201).json(matchday);
+    .returning());
+  if (created) res.status(201).json(created[0]);
 });
 
 router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {
@@ -111,7 +117,7 @@ router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<voi
     if (visible) setPieces.push(visible);
   }
 
-  res.json({ ...matchday, setPieces });
+  res.json({ ...matchdayFor(role, matchday), setPieces });
 });
 
 router.patch("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {
@@ -152,15 +158,38 @@ router.delete("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<
 
   const matchdayId = parseParam(req.params.matchdayId);
   const deleted = await db.transaction(async (tx) => {
+    // Set pieces first and in a fixed order, like adding and removing them. Simultaneous changes then wait instead of blocking each other.
+    await tx
+      .select({ id: setPiecesTable.id })
+      .from(setPiecesTable)
+      .innerJoin(matchdaySetPiecesTable, eq(matchdaySetPiecesTable.setPieceId, setPiecesTable.id))
+      .where(and(eq(matchdaySetPiecesTable.matchdayId, matchdayId), eq(setPiecesTable.teamId, teamId)))
+      .orderBy(setPiecesTable.id)
+      .for("update", { of: setPiecesTable });
+    // Locking the matchday waits for a set piece that is being added right now, so it is part of the list below.
     const [matchday] = await tx
-      .delete(matchdaysTable)
+      .select({ id: matchdaysTable.id })
+      .from(matchdaysTable)
       .where(and(eq(matchdaysTable.id, matchdayId), eq(matchdaysTable.teamId, teamId)))
-      .returning();
+      .for("update");
+    if (!matchday) return undefined;
+    const entries = await tx.select().from(matchdaySetPiecesTable).where(eq(matchdaySetPiecesTable.matchdayId, matchdayId));
+    await tx.delete(matchdaysTable).where(eq(matchdaysTable.id, matchdayId));
     // Its player links would open an empty page and keep counting towards the plan limit.
-    if (matchday) await tx
+    await tx
       .update(shareLinksTable)
       .set({ revokedAt: new Date() })
       .where(and(eq(shareLinksTable.teamId, teamId), eq(shareLinksTable.matchdayScope, matchdayId), isNull(shareLinksTable.revokedAt)));
+    // Same as removing them one by one: ready again unless another matchday still uses them.
+    const setPieceIds = entries.map(entry => entry.setPieceId);
+    const stillUsed = await tx.select().from(matchdaySetPiecesTable).where(inArray(matchdaySetPiecesTable.setPieceId, setPieceIds));
+    await tx
+      .update(setPiecesTable)
+      .set({ status: "ready" })
+      .where(and(
+        inArray(setPiecesTable.id, setPieceIds.filter(id => !stillUsed.some(entry => entry.setPieceId === id))),
+        eq(setPiecesTable.status, "active_matchday"),
+      ));
     return matchday;
   });
 
@@ -199,6 +228,10 @@ router.post("/teams/:teamId/matchdays/:matchdayId/set-pieces", async (req, res):
       .from(setPiecesTable)
       .where(and(eq(setPiecesTable.id, setPieceId), eq(setPiecesTable.teamId, teamId))).for("update");
     if (!sp) return undefined;
+    // The lock above makes a double click wait here and find the first entry.
+    const [existing] = await tx.select().from(matchdaySetPiecesTable)
+      .where(and(eq(matchdaySetPiecesTable.matchdayId, matchdayId), eq(matchdaySetPiecesTable.setPieceId, setPieceId)));
+    if (existing) return existing;
 
     const [entry] = await tx
       .insert(matchdaySetPiecesTable)

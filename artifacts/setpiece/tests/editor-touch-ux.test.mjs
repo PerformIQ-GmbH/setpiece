@@ -38,7 +38,7 @@ const piece = {
 async function launch(width, height, mobile) {
   assert.match(baseUrl, /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/);
   const browser = await engine.launch(engine === chromium ? { channel } : {});
-  const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile,
+  const context = await browser.newContext({ viewport: { width, height }, locale: 'de-CH', isMobile: mobile, hasTouch: mobile,
     reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage();
   const writes = [];

@@ -12,7 +12,7 @@ import {
   usersTable,
 } from "@workspace/db";
 import { requireTeamMembership, requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { createWithinPlan } from "../lib/entitlements";
 import { evaluateRolesForPlayers } from "../lib/roleSuitability";
 import { inArray } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -78,8 +78,6 @@ router.post("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
   const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
-  if (!(await checkEntitlement(teamId, "set_pieces", res))) return;
-
   const parsed = createSetPieceSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
@@ -115,52 +113,54 @@ router.post("/teams/:teamId/set-pieces", async (req, res): Promise<void> => {
     }
   }
 
-  const [piece] = await db
-    .insert(setPiecesTable)
-    .values({
+  const piece = await createWithinPlan(teamId, "set_pieces", res, async (tx) => {
+    const [piece] = await tx
+      .insert(setPiecesTable)
+      .values({
+        teamId,
+        title,
+        category: category as typeof setPiecesTable.$inferInsert.category,
+        description: description || templateDescription,
+        boardData: finalBoardData ? withoutPublication(finalBoardData) : null,
+        coachingNotes: coachingNotes || templateNote,
+        media: templateMedia,
+        createdBy: req.user!.id,
+        updatedBy: req.user!.id,
+      })
+      .returning();
+
+    if (finalRoles.length > 0) {
+      const roleIds = new Map<string, string>();
+      for (let i = 0; i < finalRoles.length; i++) {
+        const role = finalRoles[i];
+        const [created] = await tx.insert(setPieceRolesTable).values({
+          setPieceId: piece.id,
+          name: role.name,
+          description: role.description || null,
+          startPosition: role.startPosition || null,
+          coachingPoint: role.coachingPoint || null,
+          sortOrder: i,
+        }).returning({ id: setPieceRolesTable.id });
+        if (role.id) roleIds.set(role.id, created.id);
+      }
+      if (templateBoard) {
+        const board = remapBoardRoleIds(templateBoard, roleIds);
+        await tx.update(setPiecesTable).set({ boardData: board }).where(eq(setPiecesTable.id, piece.id));
+        piece.boardData = board;
+      }
+    }
+
+    await tx.insert(auditEventsTable).values({
       teamId,
-      title,
-      category: category as typeof setPiecesTable.$inferInsert.category,
-      description: description || templateDescription,
-      boardData: finalBoardData ? withoutPublication(finalBoardData) : null,
-      coachingNotes: coachingNotes || templateNote,
-      media: templateMedia,
-      createdBy: req.user!.id,
-      updatedBy: req.user!.id,
-    })
-    .returning();
-
-  if (finalRoles.length > 0) {
-    const roleIds = new Map<string, string>();
-    for (let i = 0; i < finalRoles.length; i++) {
-      const role = finalRoles[i];
-      const [created] = await db.insert(setPieceRolesTable).values({
-        setPieceId: piece.id,
-        name: role.name,
-        description: role.description || null,
-        startPosition: role.startPosition || null,
-        coachingPoint: role.coachingPoint || null,
-        sortOrder: i,
-      }).returning({ id: setPieceRolesTable.id });
-      if (role.id) roleIds.set(role.id, created.id);
-    }
-    if (templateBoard) {
-      const board = remapBoardRoleIds(templateBoard, roleIds);
-      await db.update(setPiecesTable).set({ boardData: board }).where(eq(setPiecesTable.id, piece.id));
-      piece.boardData = board;
-    }
-  }
-
-  await db.insert(auditEventsTable).values({
-    teamId,
-    userId: req.user!.id,
-    eventType: "set_piece_created",
-    entityType: "set_piece",
-    entityId: piece.id,
-    metadata: { title },
+      userId: req.user!.id,
+      eventType: "set_piece_created",
+      entityType: "set_piece",
+      entityId: piece.id,
+      metadata: { title },
+    });
+    return piece;
   });
-
-  res.status(201).json(piece);
+  if (piece) res.status(201).json(piece);
 });
 
 router.get("/teams/:teamId/set-pieces/:setPieceId", async (req, res): Promise<void> => {
@@ -404,8 +404,6 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
   const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
-  if (!(await checkEntitlement(teamId, "set_pieces", res))) return;
-
   const setPieceId = parseParam(req.params.setPieceId);
 
   const [source] = await db
@@ -423,7 +421,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
     ? source.title.slice(0, 255 - suffix.length) + suffix
     : source.title + suffix;
 
-  const result = await db.transaction(async (tx) => {
+  const result = await createWithinPlan(teamId, "set_pieces", res, async (tx) => {
     const [cloned] = await tx
       .insert(setPiecesTable)
       .values({
@@ -433,6 +431,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
         description: source.description,
         boardData: source.boardData ? withoutPublication(source.boardData) : null,
         coachingNotes: source.coachingNotes,
+        media: source.media,
         status: "draft",
         createdBy: req.user!.id,
         updatedBy: req.user!.id,
@@ -512,7 +511,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
     return { ...cloned, roles: newRoles, assignments: allAssignments };
   });
 
-  res.status(201).json(result);
+  if (result) res.status(201).json(result);
 });
 
 const roleSuggestionsSchema = z.object({

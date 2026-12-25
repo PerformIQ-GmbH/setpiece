@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
+import { STATUS_CODES } from "node:http";
 import path from "node:path";
 import { authMiddleware } from "./middlewares/authMiddleware";
 import router from "./routes";
@@ -119,6 +120,15 @@ app.use("/api", healthRouter, authMiddleware, router);
 app.use("/api", (_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
+// Ohne diesen Abschluss antwortet Express mit einer HTML-Seite und schreibt alle Abfragewerte ins Log, auch E-Mail-Adressen.
+const answerApiError: ErrorRequestHandler = (error, req, res, next) => {
+  if (res.headersSent) { next(error); return; }
+  const status = error?.status >= 400 && error?.status < 500 ? error.status : 500;
+  const cause = error?.cause ?? error;
+  if (status === 500) req.log.error({ code: cause?.code, stack: cause?.stack }, "Unhandled API error");
+  res.status(status).json({ error: STATUS_CODES[status] });
+};
+app.use("/api", answerApiError);
 
 if (process.env.NODE_ENV === "production") {
   mountFrontend(app, path.resolve(import.meta.dirname, "../../setpiece/dist/public"));
