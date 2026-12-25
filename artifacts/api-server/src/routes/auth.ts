@@ -250,7 +250,7 @@ router.post("/auth/reset-password", async (req: Request, res: Response) => {
   const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 
   const reset = await db.transaction(async (tx) => {
-    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, resetToken.userId)).for("update");
+    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, resetToken.userId)).for("no key update");
     if (!user) return false;
     const resetAt = new Date();
     const [consumed] = await tx.update(passwordResetTokensTable)
@@ -440,7 +440,7 @@ router.get("/auth/google/callback", async (req: Request, res: Response) => {
 
     const sid = await db.transaction(async (tx) => {
       let [existing] = await tx.select().from(usersTable)
-        .where(eq(usersTable.email, emailLower)).for("update");
+        .where(eq(usersTable.email, emailLower)).for("no key update");
       if (!existing) {
         // A concurrent registration must be claimed under the same user lock.
         [existing] = await tx.insert(usersTable).values({
@@ -455,7 +455,7 @@ router.get("/auth/google/callback", async (req: Request, res: Response) => {
         }).onConflictDoNothing({ target: usersTable.email }).returning();
         if (!existing) {
           [existing] = await tx.select().from(usersTable)
-            .where(eq(usersTable.email, emailLower)).for("update");
+            .where(eq(usersTable.email, emailLower)).for("no key update");
         }
       }
       if (!existing) throw new Error("Google account could not be linked");

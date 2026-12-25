@@ -71,7 +71,7 @@ function database(initial = {}) {
               db.calls.push({ action: "select", table: tableName(table) });
               return rows.filter((row) => matches(row, condition)).map((row) => project(row, shape, table));
             };
-            return { then: (...args) => run().then(...args), for: async (mode) => {
+            return { then: (...args) => run().then(...args), orderBy() { return this; }, for: async (mode) => {
               db.calls.push({ action: "lock", table: tableName(table), mode });
               return run();
             } };
@@ -343,7 +343,7 @@ test("Google reads current credentials under its user lock instead of overwritin
   };
   assert.equal((await invoke(f.routes, "GET /auth/google/callback", googleRequest())).redirected, "/dashboard");
   assert.equal(f.db.data.usersTable[0].passwordHash, "newly-verified-hash");
-  assert.ok(f.db.calls.some(call => call.action === "lock" && call.table === "usersTable" && call.mode === "update"));
+  assert.ok(f.db.calls.some(call => call.action === "lock" && call.table === "usersTable" && call.mode === "no key update"));
 });
 
 test("Google claim invalidates old tokens and rolls back credentials, sessions and tokens together on failure", async () => {
@@ -430,7 +430,7 @@ test("password reset consumes all reset tokens and revokes only the affected use
   assert.ok(f.db.data.passwordResetTokensTable.every((token) => token.usedAt instanceof Date));
   assert.deepEqual(f.db.data.sessionsTable.map((session) => session.sid), ["other-session"]);
   assert.equal(res.cleared[0][0], "sid");
-  assert.ok(f.db.calls.some(call => call.action === "lock" && call.table === "usersTable" && call.mode === "update"));
+  assert.ok(f.db.calls.some(call => call.action === "lock" && call.table === "usersTable" && call.mode === "no key update"));
   assert.equal((await invoke(f.routes, "POST /auth/reset-password", request({ token: "valid-token", password: "another-password" }))).statusCode, 400);
 });
 

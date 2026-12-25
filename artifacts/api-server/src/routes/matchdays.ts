@@ -158,6 +158,14 @@ router.delete("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<
 
   const matchdayId = parseParam(req.params.matchdayId);
   const deleted = await db.transaction(async (tx) => {
+    // Set pieces first and in a fixed order, like adding and removing them. Simultaneous changes then wait instead of blocking each other.
+    await tx
+      .select({ id: setPiecesTable.id })
+      .from(setPiecesTable)
+      .innerJoin(matchdaySetPiecesTable, eq(matchdaySetPiecesTable.setPieceId, setPiecesTable.id))
+      .where(and(eq(matchdaySetPiecesTable.matchdayId, matchdayId), eq(setPiecesTable.teamId, teamId)))
+      .orderBy(setPiecesTable.id)
+      .for("update", { of: setPiecesTable });
     // Locking the matchday waits for a set piece that is being added right now, so it is part of the list below.
     const [matchday] = await tx
       .select({ id: matchdaysTable.id })

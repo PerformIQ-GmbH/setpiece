@@ -12,14 +12,16 @@ const role = { id: 'r1', name: 'Erster Pfosten', description: 'Lauf an den kurze
 async function playerLink(url = '/p/link', { fail = {} } = {}) {
   const live = { version: 'alt', fail };
   const failing = key => (live.fail[key] ? { status: live.fail[key], json: { error: 'fixture failure' } } : null);
-  const piece = () => ({ id: 'sp', title: `Ecke ${live.version}`, category: 'offensive_corner_left', status: 'ready', roles: [role], assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1' }], media: [] });
+  const piece = (id, title) => ({ id, title, category: 'offensive_corner_left', status: 'ready', roles: [role], assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1' }], media: [] });
+  const pieces = () => [piece('sp', `Ecke ${live.version}`), ...(live.added ? [piece('neu', live.added)] : [])];
   const app = await openApp(browser, url, body => ({
-    'GET /p/link': () => failing('team') ?? { json: { team: { id: 'fixture', name: 'FC Beispiel U15' }, players: [{ id: 'p1', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7 }], setPieces: [piece()], shareScope: 'all' } },
+    'GET /p/link': () => failing('team') ?? { json: { team: { id: 'fixture', name: 'FC Beispiel U15' }, players: [{ id: 'p1', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7 }], setPieces: pieces(), shareScope: 'all' } },
     'GET /p/link/player/p1': () => failing('player') ?? { json: {
       player: { id: 'p1', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7 },
-      setPieces: [{ ...piece(), playerRole: role, quizAvailable: true, readiness: null, tasks: [{ id: 't1', playerId: 'p1', setPieceId: 'sp', roleId: 'r1', roleName: role.name, variantId: 'v1', variantName: 'Kurz', contentVersion: live.version, status: 'not_opened', required: true, playerRole: role, boardData: {} }] }],
+      setPieces: pieces().map(item => ({ ...item, playerRole: role, quizAvailable: true, readiness: null, tasks: [{ id: `t-${item.id}`, playerId: 'p1', setPieceId: item.id, roleId: 'r1', roleName: role.name, variantId: 'v1', variantName: 'Kurz', contentVersion: live.version, status: 'not_opened', required: true, playerRole: role, boardData: {} }] })),
     } },
     'GET /p/link/quiz': () => failing('quiz') ?? ({ json: { setPieceId: 'sp', roleId: 'r1', variantId: 'v1', contentVersion: live.version, questions: [{ id: 'q1', type: 'tap_zone', prompt: 'Wo beginnst du?' }] } }),
+    'POST /p/link/ready': () => ({ json: {} }),
     'POST /p/link/quiz': () => (body.contentVersion === live.version ? { json: { passed: true, score: 100, correct: 1, total: 1 } } : { status: 409, json: { error: 'Task changed' } }),
   }), { width: 390 });
   return { ...app, live };
@@ -59,6 +61,28 @@ test('Nach einer neuen Freigabe führt jeder Weg zurück zur aktuellen Aufgabe',
   await context.close();
 });
 
+test('Das Quiz passt immer zur aktuellen Aufgabenliste, auch bei einer eben erst freigegebenen Aufgabe', async () => {
+  const { context, page, live } = await playerLink();
+  const question = page.getByRole('heading', { name: 'Wo beginnst du?' });
+  await page.getByRole('button', { name: /Robin Muster/ }).click();
+  await openTask(page, 'Ecke alt');
+  await question.waitFor();
+  await page.goBack();
+
+  // Der Trainer gibt die Ecke neu und den Freistoss erstmals frei. Die Bestätigung lädt die Liste neu.
+  live.version = 'neu';
+  live.added = 'Freistoss';
+  await page.getByRole('button', { name: /Ecke alt/ }).click();
+  await page.getByRole('button', { name: 'Angesehen' }).click();
+  await page.getByRole('heading', { name: 'Ecke neu' }).waitFor();
+  await page.getByRole('link', { name: 'Quiz starten' }).click();
+  await question.waitFor();
+  await page.goBack();
+  await openTask(page, 'Freistoss');
+  await question.waitFor();
+  await context.close();
+});
+
 test('Eine Störung lässt sich wiederholen, nur ein ungültiger Link verweist an den Trainer', async () => {
   const { context, page, live } = await playerLink('/p/link', { fail: { team: 503, player: 503 } });
   const retry = page.getByRole('button', { name: 'Erneut versuchen' });
@@ -66,6 +90,10 @@ test('Eine Störung lässt sich wiederholen, nur ein ungültiger Link verweist a
   assert.equal(await page.getByText(/aktuellen Link/).count(), 0);
   live.fail.team = 0;
   await retry.click();
+  await page.getByRole('button', { name: /Robin Muster/ }).click();
+  await retry.waitFor();
+  // Klappt es für einen Namen dauerhaft nicht, bleibt der Weg zurück zur Auswahl offen.
+  await page.getByRole('button', { name: 'Zur Spielerauswahl' }).click();
   await page.getByRole('button', { name: /Robin Muster/ }).click();
   await retry.waitFor();
   live.fail.player = 0;

@@ -509,6 +509,8 @@ describe('Arbeit im Editor geht nicht verloren', { concurrency: 3 }, () => {
     await page.getByRole('link', { name: 'Ecke Alpha' }).click();
     await draw(page, 'Eine Hand');
     await saved(server.pieces.a, 'Eine Hand');
+    // Ohne die Antwort abzuwarten, speichert der Editor beim Verlassen nochmals und stösst auf das Tablet.
+    await expect(page.getByText('Gespeichert', { exact: true })).toBeVisible();
     await page.goBack();
     await goal.waitFor();
     otherDevice(server.pieces.a, 'Tablet');

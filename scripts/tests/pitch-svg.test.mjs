@@ -116,6 +116,7 @@ test('quiz selects the fetched category and emits unchanged 0–100 positions af
       wouter: { useRoute: () => [true, { shareToken: 'synthetic-token' }], Link: 'a' },
       '@workspace/api-client-react': {
         getGetQuizQuestionsQueryKey: () => ['quiz'],
+        getGetPlayerViewQueryKey: () => ['team'],
         useGetQuizQuestions: () => ({ data: { questions: [{ id: 'position', type: 'tap_zone', prompt: 'Synthetic position' }] } }),
         useGetPlayerView: () => ({ data: { setPieces: [{ id: 'synthetic-piece', category }] } }),
         useSubmitQuiz: () => ({ isPending: false }),

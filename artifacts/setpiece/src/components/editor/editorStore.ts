@@ -637,7 +637,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
   undoStack: [],
   redoStack: [],
   snapshotBoard: (field) => set((s) => {
-    if (field && openField.field === field && openField.entry === s.undoStack.at(-1)) return s;
+    if (field && openField.field === field && openField.entry === s.undoStack.at(-1) && !s.redoStack.length) return s;
     const next = pushSnap(s);
     openField = { field, entry: next.undoStack.at(-1) };
     return next;

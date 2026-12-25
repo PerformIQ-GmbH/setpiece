@@ -122,6 +122,7 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
   const saveId = useRef('');
   const expectedVersion = useRef<number | undefined>(undefined);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const reviewing = !!draft;
   const analyzeButton = useRef<HTMLButtonElement>(null);
   const inputText = text.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1').trim();
   const textIsJson = inputText.startsWith('{');
@@ -129,6 +130,13 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
   const sourceImage = image && `data:${image.mimeType};base64,${image.data}`;
 
   useEffect(() => () => analysis.current?.abort(), []);
+
+  // Im Effekt statt im nächsten Bild: Auf einem langsamen Gerät steht der Entwurf dann noch nicht da.
+  useEffect(() => {
+    if (!reviewing) return;
+    reviewHeading.current?.closest('[role="dialog"]')?.scrollTo({ top: 0 });
+    reviewHeading.current?.focus({ preventScroll: true });
+  }, [reviewing]);
 
   useEffect(() => {
     if (!file) return;
@@ -185,11 +193,6 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
       setSelectedSuggestions([]);
       saveId.current = crypto.randomUUID();
       expectedVersion.current = undefined;
-      requestAnimationFrame(() => {
-        const heading = reviewHeading.current;
-        heading?.closest('[role="dialog"]')?.scrollTo({ top: 0 });
-        heading?.focus({ preventScroll: true });
-      });
     } catch (problem) {
       if (!abort.signal.aborted) {
         if (problem instanceof AiDraftRequestError && ([422, 499, 503].includes(problem.status) || problem.code === 'analysis_retry')) lastAnalyze.current = undefined;

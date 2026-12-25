@@ -86,7 +86,10 @@ export async function deleteSession(sid: string): Promise<void> {
   await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
 }
 
-/** Ends every login of this account: browsers, apps and AI apps connected through MCP. */
+/**
+ * Ends every login of this account: browsers, apps and AI apps connected through MCP.
+ * Lock the user with "no key update": an AI app redeeming its code still has to reference the user, "update" would block both.
+ */
 export async function revokeUserAccess(
   userId: string,
   tx: Pick<typeof db, "delete" | "transaction">,

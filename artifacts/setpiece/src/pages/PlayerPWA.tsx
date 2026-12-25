@@ -180,17 +180,11 @@ function PlayerView({ shareToken }: { shareToken: string }) {
     );
   }
 
-  if (playerError && isGone(playerError)) {
-    return (
-      <Problem headingRef={screenHeading} title="Profil konnte nicht geladen werden" text="Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.">
-        <Button variant="outline" onClick={handleSwitchPlayer}>
-          <ArrowLeft aria-hidden="true" /> Zur Spielerauswahl
-        </Button>
-      </Problem>
-    );
-  }
   if (playerError) {
-    return <LoadFailed headingRef={screenHeading} onRetry={() => void refetchPlayer()} />;
+    const switchPlayer = <Button variant="outline" onClick={handleSwitchPlayer}><ArrowLeft aria-hidden="true" /> Zur Spielerauswahl</Button>;
+    return isGone(playerError)
+      ? <Problem headingRef={screenHeading} title="Profil konnte nicht geladen werden" text="Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.">{switchPlayer}</Problem>
+      : <LoadFailed headingRef={screenHeading} onRetry={() => void refetchPlayer()}>{switchPlayer}</LoadFailed>;
   }
 
   if (playerLoading || !playerData) {
@@ -510,15 +504,16 @@ function Problem({ title, text, headingRef, children }: { title: string; text: s
       </div>
       <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-display font-bold mb-3">{title}</h1>
       <p className="text-muted-foreground mb-8 text-sm max-w-xs">{text}</p>
-      {children}
+      <div className="flex flex-col items-center gap-3">{children}</div>
     </div>
   );
 }
 
-function LoadFailed({ onRetry, headingRef }: { onRetry: () => void; headingRef?: React.Ref<HTMLHeadingElement> }) {
+function LoadFailed({ onRetry, headingRef, children }: { onRetry: () => void; headingRef?: React.Ref<HTMLHeadingElement>; children?: React.ReactNode }) {
   return (
     <Problem headingRef={headingRef} title="Aufgaben nicht geladen" text="Prüfe deine Internetverbindung und versuche es nochmals. Dein Link bleibt gültig.">
       <Button onClick={onRetry}>Erneut versuchen</Button>
+      {children}
     </Problem>
   );
 }

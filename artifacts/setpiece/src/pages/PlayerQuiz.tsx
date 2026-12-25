@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRoute } from 'wouter';
-import { getGetPlayerSpecificViewQueryKey, getGetQuizQuestionsQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
+import { getGetPlayerSpecificViewQueryKey, getGetPlayerViewQueryKey, getGetQuizQuestionsQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, CheckCircle2, XCircle, ChevronRight, ArrowLeft, Trophy, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -28,7 +28,9 @@ export default function PlayerQuiz() {
   const quizParams = { setPieceId, playerId: playerId || undefined, roleId: roleId || undefined, variantId: variantId || undefined };
   // gcTime 0: Jedes Öffnen holt die Fragen zur aktuellen Freigabe, nicht die vom letzten Mal.
   const { data: quizData, isLoading, error } = useGetQuizQuestions(shareToken, quizParams, { query: { queryKey: getGetQuizQuestionsQueryKey(shareToken, quizParams), gcTime: 0 } });
-  const { data: sharedData, isLoading: sharedLoading, error: sharedError } = useGetPlayerView(shareToken);
+  // Ein eben erst freigegebener Standard fehlt in der gespeicherten Teamansicht. Nur dann lädt sie neu.
+  const { data: sharedData, isFetching: sharedFetching, error: sharedError } = useGetPlayerView(shareToken, { query: { queryKey: getGetPlayerViewQueryKey(shareToken),
+    staleTime: query => query.state.data?.setPieces.some(piece => piece.id === setPieceId) ? Infinity : 0 } });
   const submitQuiz = useSubmitQuiz();
 
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -46,7 +48,7 @@ export default function PlayerQuiz() {
   const forgetTasks = () => queryClient.removeQueries({ queryKey: getGetPlayerSpecificViewQueryKey(shareToken, playerId) });
   useEffect(() => { if (taskChanged || error) forgetTasks(); }, [taskChanged, error]);
 
-  if (isLoading || sharedLoading) {
+  if (isLoading || (!setPiece && sharedFetching)) {
     return (
       <div className="min-h-screen bg-[var(--surface-0)] flex flex-col items-center justify-center gap-4">
         <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">

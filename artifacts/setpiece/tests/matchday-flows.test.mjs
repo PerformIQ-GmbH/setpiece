@@ -153,7 +153,8 @@ test('Doppelklick nimmt einen Standard nur einmal in den Spieltag auf', async ()
   const adding = Promise.withResolvers();
   const { context, page, state } = await open(matchPath, { otherPieces: [other], adding: adding.promise });
   await page.getByRole('button', { name: 'Add Set Piece' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).dblclick({ delay: 60 });
+  // Beide Klicks kommen, bevor React den Knopf sperren kann.
+  await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).evaluate(button => { button.click(); button.click(); });
   adding.resolve();
   await page.getByText('Match Pack (2 set pieces)').waitFor();
   assert.equal(state.writes.filter(w => w.pathname.endsWith('/matchdays/match/set-pieces')).length, 1);

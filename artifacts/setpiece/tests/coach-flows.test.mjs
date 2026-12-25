@@ -68,6 +68,21 @@ describe('Editor, Kader und Einstellungen', { concurrency: 3 }, () => {
     await context.close();
   });
 
+  test('das Spielfeld passt auch beim zweiten Öffnen genau in seinen Bereich', async () => {
+    const { context, page } = await openEditor();
+    const scale = () => page.evaluate(() => {
+      const [pitch, area] = ['[data-pitch-container] canvas', '[data-pitch-container]'].map(selector => document.querySelector(selector).getBoundingClientRect());
+      return Math.max(pitch.width / area.width, pitch.height / area.height);
+    });
+    await onPitch(page, 'R1');
+    await expect.poll(scale).toBeCloseTo(1, 1);
+    await page.getByRole('link', { name: 'Zurück zum Playbook' }).click();
+    await page.getByRole('link', { name: /Ecke Alpha/ }).first().click();
+    await page.locator('[data-pitch-container] canvas').first().waitFor();
+    await expect.poll(scale).toBeCloseTo(1, 1);
+    await context.close();
+  });
+
   test('ein neuer Text ist ein einzelner Schritt und lässt sich zurücknehmen', async () => {
     const { context, page } = await openEditor();
     const text = value => onPitch(page, value);

@@ -75,6 +75,7 @@ router.post("/teams", async (req, res): Promise<void> => {
   const ownerId = req.user!.id;
 
   // Gratis ist ein Team pro Trainer, wie auf der Preisseite. Bezahlte Teams zählen nicht mit, bestehende bleiben.
+  // Auch ein Team, in dem jemand nicht mehr Mitglied ist, zählt nicht: Es fehlt in der eigenen Teamliste.
   // Tarife brauchen den gemeinsamen Verbindungspool, darum vor der Transaktion lesen.
   const paid = new Set<string>();
   for (const owned of await db.select().from(teamsTable).where(eq(teamsTable.ownerId, ownerId))) {
@@ -84,7 +85,9 @@ router.post("/teams", async (req, res): Promise<void> => {
   const { team, freeTeams } = await db.transaction(async (tx) => {
     // Kontozeile sperren: Von zwei gleichzeitigen Anfragen legt nur eine das Gratisteam an.
     await tx.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, ownerId)).for("no key update");
-    const owned = await tx.select({ id: teamsTable.id }).from(teamsTable).where(eq(teamsTable.ownerId, ownerId));
+    const owned = await tx.select({ id: teamsTable.id }).from(teamsTable)
+      .innerJoin(membershipsTable, and(eq(membershipsTable.teamId, teamsTable.id), eq(membershipsTable.userId, ownerId)))
+      .where(eq(teamsTable.ownerId, ownerId));
     const freeTeams = owned.filter(t => !paid.has(t.id)).length;
     if (freeTeams > 0) return { freeTeams };
 

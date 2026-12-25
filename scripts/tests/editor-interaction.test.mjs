@@ -257,6 +257,15 @@ test('typing in one field is one undo entry until anything else changes', () => 
   assert.equal(state().undoStack.length, 5, 'redo, a drag and another field each start a new entry');
   state().undo(); state().undo();
   assert.equal(getLine().label, 'Sperre!');
+
+  // Weitertippen nach Rückgängig ist eine neue Änderung: Wiederholen darf sie nicht überschreiben.
+  type('Kurz', 'run-a:name');
+  state().clearAnnotations();
+  state().undo();
+  type('Kurz und lang', 'run-a:name');
+  assert.equal(state().redoStack.length, 0);
+  state().undo();
+  assert.equal(getLine().label, 'Kurz');
 });
 
 test('a role drag and all its attached endpoints restore together in one undo/redo entry', () => {
@@ -404,6 +413,17 @@ test('context-menu type conversion is an undoable action preserving curve geomet
   assert.equal(state().undoStack.length, 1);
   state().undo();
   assert.deepEqual(getLine(), original);
+});
+
+test('moving an arrow to another phase through the context menu is one undoable action', () => {
+  state().setSteps([{ id: 'phase-a', label: 'Aufstellung', sortOrder: 0 }, { id: 'phase-b', label: 'Lauf', sortOrder: 1 }]);
+  state().setAnnotations([line()]);
+  state().setContextMenu({ x: 0, y: 0, targetType: 'annotation', targetId: 'run-a' });
+  renderControls('EditorContextMenu.tsx', 'EditorContextMenu').find(node => node.type === 'button' && node.key === 'phase-b').props.onClick();
+  assert.equal(getLine().stepId, 'phase-b');
+  assert.equal(state().undoStack.length, 1);
+  state().undo();
+  assert.deepEqual(getLine(), line());
 });
 
 function capturePitchRenderer() {

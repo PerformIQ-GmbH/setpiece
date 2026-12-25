@@ -15,6 +15,8 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     const create = (user, name) => request(user, 'POST', '/teams', { name });
     const names = async user => (await request(user, 'GET', '/teams')).body.map(team => team.name).sort();
 
+    // Zuerst drei Verbindungen öffnen. Sonst ist die erste Anfrage fertig, bevor die nächste ihre hat.
+    await Promise.all([1, 2, 3].map(() => names('neu')));
     const race = await Promise.all([create('neu', 'FC Eins'), create('neu', 'FC Eins'), create('neu', 'FC Eins')]);
     assert.deepEqual(race.map(r => r.status).sort(), [201, 403, 403], 'simultaneous requests create one team');
     assert.deepEqual(race.find(r => r.status === 403).body, { error: 'Plan limit reached', limit: 1, current: 1, tier: 'free', entityType: 'teams' });
@@ -30,6 +32,13 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     await addTeam('alt-b', 'bestand');
     assert.equal((await create('bestand', 'FC Vier')).status, 403);
     assert.deepEqual(await names('bestand'), ['FC alt-a', 'FC alt-b']);
+
+    // Wer nicht mehr Mitglied ist, sieht sein altes Team nicht und könnte es auch nicht ausbauen.
+    await addUser('weg');
+    await addTeam('abgegeben', 'weg');
+    await pool.query("DELETE FROM memberships WHERE user_id = 'weg'");
+    assert.equal((await create('weg', 'FC Neustart')).status, 201);
+    assert.equal((await create('weg', 'FC Zweites')).status, 403);
   });
 
   await t.test('player links need the same queries for any number of set pieces and keep notes for others private', async () => {
@@ -105,6 +114,19 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     assert.deepEqual(await status(), { einwurf: 'active_matchday', freistoss: 'ready', skizze: 'draft' }, 'the other matchday still needs einwurf');
     assert.equal((await request('spieltag', 'DELETE', '/teams/spieltag/matchdays/rueck')).status, 204);
     assert.equal((await status()).einwurf, 'ready');
+
+    // Gleichzeitig: zwei Spieltage mit denselben Standards löschen und in einem davon einen Standard entfernen.
+    for (let round = 0; round < 10; round++) {
+      const [a, b] = [`a${round}`, `b${round}`];
+      await insert('matchdays', { id: a, team_id: 'spieltag', title: 'Turnier' }, { id: b, team_id: 'spieltag', title: 'Turnier' });
+      for (const [matchday, piece] of [[a, 'einwurf'], [a, 'freistoss'], [b, 'freistoss'], [b, 'einwurf']]) await add(matchday, piece);
+      const answers = await Promise.all([
+        request('spieltag', 'DELETE', `/teams/spieltag/matchdays/${a}/set-pieces`, { setPieceId: 'einwurf' }),
+        ...[a, b].map(id => request('spieltag', 'DELETE', `/teams/spieltag/matchdays/${id}`)),
+      ]);
+      assert.ok(answers.every(r => r.status < 500), `round ${round}: ${answers.map(r => r.status)}`);
+      assert.deepEqual(await status(), { einwurf: 'ready', freistoss: 'ready', skizze: 'draft' }, `round ${round}`);
+    }
   });
 
   await t.test('feedback shows when a task was opened and counts only players who have one', async () => {
@@ -233,15 +255,35 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     await pool.query('ALTER TABLE mcp_fehlt RENAME TO mcp_authorization_codes');
     const { rows: [account] } = await pool.query("SELECT password_hash IS NOT NULL AS saved, (SELECT count(*)::int FROM sessions WHERE sid = 'test-andere') AS sessions FROM users WHERE id = 'andere'");
     assert.deepEqual(account, { saved: true, sessions: 0 });
+
+    // An app redeems its code (deletes it, stores the grant) while the password is being reset.
+    await insert('password_reset_tokens', { user_id: 'andere', token: 'gleichzeitig', expires_at: later });
+    const app = await pool.connect();
+    const { rows: [{ pid }] } = await app.query('SELECT pg_backend_pid() AS pid');
+    await app.query('BEGIN');
+    await app.query('DELETE FROM mcp_authorization_codes');
+    let answered = false;
+    const answer = reset('gleichzeitig').finally(() => { answered = true; });
+    while (!answered && !(await pool.query('SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))', [pid])).rowCount) await wait(20);
+    try {
+      await app.query(`INSERT INTO mcp_grants (access_hash, refresh_hash, connection_id, user_id, client_id, resource, scopes, access_expires_at, refresh_expires_at)
+        VALUES ('neu', 'neu', 'andere', 'andere', 'app', 'https://setpiece.example.test/mcp', '{}', $1, $1)`, [later]);
+    } finally {
+      await app.query('COMMIT');
+      app.release();
+    }
+    assert.equal((await answer).status, 200);
+    assert.deepEqual(await users('mcp_grants'), [], 'the access redeemed meanwhile ends as well');
   });
 });
 
 test('a connection closed by PostgreSQL does not stop the server', { skip: !connectionString }, async t => {
   process.env.DATABASE_URL = connectionString;
   const { db, pool } = await loadDbRouter(new URL('../../../lib/db/src/index.ts', import.meta.url));
-  t.after(() => pool.end());
-  const log = t.mock.method(console, 'error', () => {});
   const admin = await pool.connect();
+  // Released here, or closing the pool waits forever after a failure.
+  t.after(() => { admin.release(); return pool.end(); });
+  const log = t.mock.method(console, 'error', () => {});
   const close = async ({ rows: [{ pid }] }) => { await admin.query('SELECT pg_terminate_backend($1)', [pid]); await wait(100); };
 
   await close(await pool.query('SELECT pg_backend_pid() AS pid'));
@@ -251,5 +293,4 @@ test('a connection closed by PostgreSQL does not stop the server', { skip: !conn
   }));
   assert.deepEqual((await pool.query('SELECT 1 AS ok')).rows, [{ ok: 1 }], 'the next query gets a new connection');
   assert.ok(log.mock.callCount() >= 2);
-  admin.release();
 });
