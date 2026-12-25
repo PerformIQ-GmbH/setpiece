@@ -1,5 +1,13 @@
 # Änderungen
 
+## Sicheres Speichern, Spielerlinks und Tarifwechsel · unveröffentlicht
+
+- Gespeicherte Zeichnungen bleiben erhalten, auch wenn ein Standard gleich wieder geöffnet wird oder auf der Teamseite ein Resultat dazukommt. Haben zwei Geräte gezeichnet, fragt der Editor, welche Version gelten soll.
+- Wer die App benutzt, bleibt angemeldet. Fehlt trotzdem die Anmeldung oder das Netz, bleibt die Zeichnung da, solange die Seite offen ist, und wird danach gespeichert. Beim Wechsel in eine andere App speichert der Editor sofort.
+- Auf Handy und Tablet lassen sich Spieler direkt aus der Rollenliste zuweisen. Nach einem Update lädt sich die App selbst neu, statt eine leere Seite zu zeigen.
+- Spielerlinks stehen beim Teilen und unter «Spieltage» und lassen sich widerrufen. Ein passender Link wird wieder angezeigt und zählt nicht nochmals zum Limit. Mit einem gelöschten Spieltag enden auch seine Links.
+- Ersatzspieler lassen sich löschen. Beim Bezahlen lässt sich der Plan noch wechseln.
+
 ## Gratistarif: Quiz für einen Standard · unveröffentlicht
 
 - Im Gratistarif gibt es das Quiz für den ältesten freigegebenen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach.
