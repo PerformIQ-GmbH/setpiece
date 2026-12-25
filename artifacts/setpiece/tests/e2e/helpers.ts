@@ -44,35 +44,3 @@ export async function suppressOverlays(page: Page): Promise<void> {
     }
   });
 }
-
-function computePad(width: number): number {
-  if (width < 600) return 10;
-  if (width < 900) return 14;
-  return 24;
-}
-
-export interface Box {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface Point {
-  x: number;
-  y: number;
-}
-
-/**
- * Mirrors EditorCanvas#toPixel: converts a pitch percentage point into absolute
- * client coordinates relative to the Konva stage bounding box.
- */
-export function pctToClient(box: Box, pct: Point): Point {
-  const pad = computePad(box.width);
-  const pitchW = box.width - pad * 2;
-  const pitchH = box.height - pad * 2;
-  return {
-    x: box.x + pad + (pct.x / 100) * pitchW,
-    y: box.y + pad + (pct.y / 100) * pitchH,
-  };
-}

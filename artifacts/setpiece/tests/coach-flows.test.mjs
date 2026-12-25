@@ -34,17 +34,44 @@ async function openEditor() {
   }), { width: 1366 });
 }
 
+const onPitch = (page, text) => page.waitForFunction(text => window.Konva?.stages[0]?.find('Text').some(node => node.text() === text), text);
+/** Bildschirmposition eines Textes auf dem Spielfeld. */
+async function locate(page, text) {
+  await onPitch(page, text);
+  return page.evaluate(text => {
+    const stage = window.Konva.stages[0];
+    const box = stage.find('Text').find(node => node.text() === text).getClientRect();
+    const { left, top } = stage.getContent().getBoundingClientRect();
+    return { x: left + box.x + box.width / 2, y: top + box.y + box.height / 2 };
+  }, text);
+}
+
 describe('Editor, Kader und Einstellungen', { concurrency: 3 }, () => {
+  test('ein Klick ins leere Feld lässt eine Rolle stehen, Ziehen verschiebt und speichert sie', async () => {
+    const { context, page, state } = await openEditor();
+    const saves = () => state.writes.filter(write => write.method === 'PATCH');
+    const start = await locate(page, 'R1');
+    await page.mouse.click(start.x, start.y);
+    await page.mouse.click(start.x + 250, start.y + 200);
+    assert.deepEqual(await locate(page, 'R1'), start);
+    assert.deepEqual(saves(), []);
+
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x + 150, start.y + 100, { steps: 10 });
+    await page.mouse.up();
+    const end = await locate(page, 'R1');
+    assert.ok(Math.hypot(end.x - start.x - 150, end.y - start.y - 100) < 10, JSON.stringify({ start, end }));
+    const saved = () => saves().at(-1)?.body.boardData?.variants[0].stepPositions.s?.r1;
+    await expect.poll(saved).toBeTruthy();
+    assert.ok(saved().x > 5 && saved().y > 5, JSON.stringify(saved()));
+    await context.close();
+  });
+
   test('ein neuer Text ist ein einzelner Schritt und lässt sich zurücknehmen', async () => {
     const { context, page } = await openEditor();
-    const text = value => page.waitForFunction(value => window.Konva?.stages[0]?.find('Text').some(node => node.text() === value), value);
-    await text('Block');
-    const position = await page.evaluate(() => {
-      const stage = window.Konva.stages[0];
-      const box = stage.find('Text').find(node => node.text() === 'Block').getClientRect();
-      const { left, top } = stage.getContent().getBoundingClientRect();
-      return { x: left + box.x + box.width / 2, y: top + box.y + box.height / 2 };
-    });
+    const text = value => onPitch(page, value);
+    const position = await locate(page, 'Block');
     await page.mouse.click(position.x, position.y);
     const input = page.getByLabel('Text', { exact: true });
     await expect(input).toHaveValue('Block');

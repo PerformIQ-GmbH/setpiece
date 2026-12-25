@@ -44,3 +44,66 @@ jobs:
           PORT: "5173"
           BASE_PATH: /
           NODE_ENV: production
+
+  integration:
+    name: Database and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: synthetic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: synthetic
+      POSTGRES: postgresql://postgres:synthetic@127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pnpm
+        run: npm install --global pnpm@11.25.0
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Database tests
+        run: |
+          for name in ai pilot platform_admin attribution; do createdb "setpiece_${name}_test"; done
+          export SETPIECE_AI_TEST_DATABASE_URL="$POSTGRES/setpiece_ai_test"
+          export SETPIECE_PLATFORM_ADMIN_TEST_DATABASE_URL="$POSTGRES/setpiece_platform_admin_test"
+          cd artifacts/api-server/tests
+          SETPIECE_TEST_DATABASE_URL="$POSTGRES/setpiece_pilot_test" node --test ai-drafts.test.mjs app-db.test.mjs mcp.test.mjs pilot.test.mjs platform-admin.test.mjs
+          SETPIECE_TEST_DATABASE_URL="$POSTGRES/setpiece_attribution_test" node --test attribution.test.mjs
+        env:
+          SETPIECE_MCP_TEST_BROWSER_CHANNEL: chrome
+      - name: Pilot smoke test
+        run: |
+          createdb setpiece_flow_test
+          export DATABASE_URL="$POSTGRES/setpiece_flow_test" SETPIECE_TEST_DATABASE_URL="$POSTGRES/setpiece_flow_test"
+          pnpm --filter @workspace/db push-force
+          pnpm --filter @workspace/scripts exec tsx ../artifacts/api-server/tests/run-pilot-smoke.ts
+        env:
+          NODE_ENV: test
+          SETPIECE_PILOT_ENABLED: "true"
+      - name: Browser tests
+        run: |
+          pnpm --filter @workspace/setpiece dev &
+          curl --silent --fail --output /dev/null --retry 60 --retry-delay 1 --retry-all-errors "$SETPIECE_EDITOR_TEST_URL"
+          node --test artifacts/setpiece/tests/*.test.mjs
+        env:
+          PORT: "5189"
+          BASE_PATH: /
+          SETPIECE_EDITOR_TEST_URL: http://127.0.0.1:5189
+          SETPIECE_EDITOR_TEST_BROWSER: chrome
