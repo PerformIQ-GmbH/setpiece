@@ -15,7 +15,7 @@ import {
   matchdaySetPiecesTable,
 } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireShareToken, isSetPieceInShareScope, parseParam, type ValidatedShareLink } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { createWithinPlan } from "../lib/entitlements";
 import { getPlanFeatures, quizIncluded } from "../lib/planFeatures";
 import { z } from "zod/v4";
 import { playerContent, variantTask, taskScopeAnswer, taskReadiness, aggregateTaskStatus, isVariantBoard } from "../lib/variantContent";
@@ -81,8 +81,6 @@ router.post("/teams/:teamId/share-links", async (req, res): Promise<void> => {
   const teamId = await requireHeadCoachAccess(req, res);
   if (!teamId) return;
 
-  if (!(await checkEntitlement(teamId, "share_links", res))) return;
-
   const parsed = createShareLinkSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
@@ -92,29 +90,31 @@ router.post("/teams/:teamId/share-links", async (req, res): Promise<void> => {
   const { playerScope, matchdayScope, allowedSetPieceIds, expiresAt } = parsed.data;
   const token = crypto.randomBytes(32).toString("hex");
 
-  const [link] = await db
-    .insert(shareLinksTable)
-    .values({
+  const link = await createWithinPlan(teamId, "share_links", res, async (tx) => {
+    const [link] = await tx
+      .insert(shareLinksTable)
+      .values({
+        teamId,
+        token,
+        playerScope: playerScope || null,
+        matchdayScope: matchdayScope || null,
+        allowedSetPieceIds: allowedSetPieceIds || null,
+        expiresAt: expiresAt ? new Date(expiresAt) : null,
+        createdBy: req.user!.id,
+      })
+      .returning();
+
+    await tx.insert(auditEventsTable).values({
       teamId,
-      token,
-      playerScope: playerScope || null,
-      matchdayScope: matchdayScope || null,
-      allowedSetPieceIds: allowedSetPieceIds || null,
-      expiresAt: expiresAt ? new Date(expiresAt) : null,
-      createdBy: req.user!.id,
-    })
-    .returning();
-
-  await db.insert(auditEventsTable).values({
-    teamId,
-    userId: req.user!.id,
-    eventType: "share_link_generated",
-    entityType: "share_link",
-    entityId: link.id,
-    metadata: { token: link.token.substring(0, 8) + "..." },
+      userId: req.user!.id,
+      eventType: "share_link_generated",
+      entityType: "share_link",
+      entityId: link.id,
+      metadata: { token: link.token.substring(0, 8) + "..." },
+    });
+    return link;
   });
-
-  res.status(201).json(link);
+  if (link) res.status(201).json(link);
 });
 
 router.post("/teams/:teamId/share-links/:linkId/revoke", async (req, res): Promise<void> => {

@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, teamsTable, membershipsTable, usersTable } from "@workspace/db";
-import { parseParam, requireTeamAccess, requireHeadCoachAccess } from "../lib/authorization";
+import { parseParam, requireTeamMembership, requireHeadCoachAccess } from "../lib/authorization";
 import { z } from "zod/v4";
 import pilotRouter from "./pilot";
 import { teamPlan } from "../lib/planFeatures";
@@ -25,6 +25,14 @@ const updateTeamSchema = z.object({
   teamColors: z.any().optional(),
 });
 
+/** Players do not see how the team is billed. */
+async function teamFor(role: string, team: typeof teamsTable.$inferSelect) {
+  const plan = await teamPlan(team);
+  if (role !== "player") return { ...team, ...plan };
+  const { stripeCustomerId: _customer, stripeSubscriptionId: _subscription, stripeSubscriptionStatus: _status, ...shared } = team;
+  return { ...shared, ...plan };
+}
+
 router.get("/teams", async (req, res): Promise<void> => {
   if (!req.isAuthenticated()) {
     res.status(401).json({ error: "Unauthorized" });
@@ -46,7 +54,7 @@ router.get("/teams", async (req, res): Promise<void> => {
       .select()
       .from(teamsTable)
       .where(eq(teamsTable.id, m.teamId));
-    if (team) allTeams.push({ ...team, ...await teamPlan(team) });
+    if (team) allTeams.push(await teamFor(m.role, team));
   }
 
   res.json(allTeams);
@@ -103,8 +111,9 @@ router.post("/teams", async (req, res): Promise<void> => {
 });
 
 router.get("/teams/:teamId", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const [team] = await db
     .select()
@@ -114,7 +123,7 @@ router.get("/teams/:teamId", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Team not found" });
     return;
   }
-  res.json({ ...team, ...await teamPlan(team) });
+  res.json(await teamFor(role, team));
 });
 
 router.patch("/teams/:teamId", async (req, res): Promise<void> => {

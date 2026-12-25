@@ -33,7 +33,7 @@ export async function loadDbRouter(entryUrl, db) {
   });
   const loaded = { exports: {} };
   const require = name => name === 'isolated:test-drizzle' ? db
-    : name === 'drizzle-zod' ? dbRequire(name) : apiRequire(name);
+    : ['drizzle-zod', 'pg'].includes(name) ? dbRequire(name) : apiRequire(name);
   new Function('require', 'module', 'exports', compiled.outputFiles[0].text)(require, loaded, loaded.exports);
   return loaded.exports;
 }
@@ -47,7 +47,7 @@ export async function openIsolatedAiTestDb(connectionString, createTables) {
   const { drizzle } = dbRequire('drizzle-orm/node-postgres');
   const schemaName = 'fixture_' + randomUUID().replaceAll('-', '');
   const control = new Pool({ connectionString });
-  const pool = new Pool({ connectionString, options: `-c search_path=${schemaName},public` });
+  const pool = new Pool({ connectionString, options: `-c search_path=${schemaName}` });
   let createdSchema = false;
   async function close() {
     await pool.end();

@@ -34,7 +34,7 @@ export function describeTeam(row: Record<string, unknown>, grant: Grant | undefi
   const billingTier = String(row.tier);
   const ownerEmail = (row.owner_email as string | null) ?? null;
   const pilotExpiresAt = pilotEnabled() && row.pilot_expires_at ? new Date(row.pilot_expires_at as string) : null;
-  const freeSolo = billingTier === "free" && ownerEmail !== null && complimentarySoloEmails().has(ownerEmail.toLowerCase());
+  const freeSolo = billingTier === "free" && ownerEmail !== null && row.owner_verified === true && complimentarySoloEmails().has(ownerEmail.toLowerCase());
   const baseTier = freeSolo ? "solo_coach" : effectivePilotTier(billingTier, pilotExpiresAt, now);
   const { effectiveTier } = resolveComplimentaryAccess(baseTier, grant, now);
   const limits = getTierLimits(effectiveTier);
@@ -70,7 +70,7 @@ export function matchesFilter(team: AdminTeam, filter: TeamFilter): boolean {
 export async function loadAdminTeams({ q, filter, offset, pageSize }: { q: string; filter: TeamFilter; offset: number; pageSize: number }, now = new Date()) {
   const [{ rows }, grants] = await Promise.all([
     db.execute(sql`
-      SELECT t.id, t.name, t.tier, t.created_at, u.email AS owner_email,
+      SELECT t.id, t.name, t.tier, t.created_at, u.email AS owner_email, u.email_verified AS owner_verified,
         concat_ws(' ', u.first_name, u.last_name) AS owner_name,
         ${internalUser("u")} AS internal, pa.expires_at AS pilot_expires_at,
         COALESCE(p.total, 0) AS players, COALESCE(s.total, 0) AS set_pieces,

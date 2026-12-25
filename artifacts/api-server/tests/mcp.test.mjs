@@ -55,7 +55,7 @@ test('Remote MCP connects through PKCE and enforces team, scope, replays and rev
 
   const restore = new Map();
   for (const [key, value] of Object.entries({ ...config, SETPIECE_AI_DRAFTS_OPENAI_API_KEY: undefined,
-    SETPIECE_AI_DRAFTS_TEAM_IDS: undefined, SETPIECE_PILOT_ENABLED: 'false' })) {
+    SETPIECE_AI_DRAFTS_TEAM_IDS: undefined, SETPIECE_PILOT_ENABLED: 'false', SETPIECE_GOOGLE_EDGE: undefined })) {
     restore.set(key, process.env[key]);
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
@@ -227,4 +227,10 @@ test('Remote MCP connects through PKCE and enforces team, scope, replays and rev
   assert.equal((await toggle('lake', 'head', true)).status, 200);
   assert.equal((await rpc(refresh.access_token, 'tools/list', {})).status, 401);
   assert.equal((await sendToken({ ...refreshRequest, refresh_token: refresh.refresh_token })).status, 400);
+
+  process.env.SETPIECE_GOOGLE_EDGE = 'true';
+  const attempt = ip => request('/token', { method: 'POST', form: { client_id: clientId }, headers: { 'X-Setpiece-Client-Ip': ip } });
+  for (let i = 0; i < 50; i++) assert.equal((await attempt('192.0.2.1')).status, 400);
+  assert.equal((await attempt('192.0.2.1')).status, 429);
+  assert.equal((await attempt('192.0.2.2')).status, 400, 'one busy address never blocks the others behind the load balancer');
 });

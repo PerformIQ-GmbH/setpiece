@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { db, shareLinksTable, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
-import { requireCoachAccess, requireHeadCoachAccess, requireTeamAccess, requireTeamMembership, parseParam } from "../lib/authorization";
-import { checkEntitlement } from "../lib/entitlements";
+import { requireCoachAccess, requireHeadCoachAccess, requireTeamMembership, parseParam } from "../lib/authorization";
+import { createWithinPlan } from "../lib/entitlements";
 import { suggestAssignments, type SuggestionMode } from "../lib/roleSuitability";
 import { z } from "zod/v4";
 import { teamPlayerContent } from "../lib/variantContent";
@@ -45,22 +45,26 @@ const removeSetPieceSchema = z.object({
   setPieceId: z.string().min(1),
 });
 
+/** Notes and line-up are for the coaches. */
+function matchdayFor(role: string, matchday: typeof matchdaysTable.$inferSelect) {
+  return role === "player" ? { ...matchday, notes: null, squad: null } : matchday;
+}
+
 router.get("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
-  if (!teamId) return;
+  const membership = await requireTeamMembership(req, res);
+  if (!membership) return;
+  const { teamId, role } = membership;
 
   const matchdays = await db
     .select()
     .from(matchdaysTable)
     .where(eq(matchdaysTable.teamId, teamId));
-  res.json(matchdays);
+  res.json(matchdays.map((matchday) => matchdayFor(role, matchday)));
 });
 
 router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
   const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
-
-  if (!(await checkEntitlement(teamId, "matchdays", res))) return;
 
   const parsed = createMatchdaySchema.safeParse(req.body);
   if (!parsed.success) {
@@ -69,7 +73,7 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
   }
   const { title, date, opponent, notes } = parsed.data;
 
-  const [matchday] = await db
+  const created = await createWithinPlan(teamId, "matchdays", res, (tx) => tx
     .insert(matchdaysTable)
     .values({
       teamId,
@@ -78,9 +82,8 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
       opponent: opponent || null,
       notes: notes || null,
     })
-    .returning();
-
-  res.status(201).json(matchday);
+    .returning());
+  if (created) res.status(201).json(created[0]);
 });
 
 router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {
@@ -114,7 +117,7 @@ router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<voi
     if (visible) setPieces.push(visible);
   }
 
-  res.json({ ...matchday, setPieces });
+  res.json({ ...matchdayFor(role, matchday), setPieces });
 });
 
 router.patch("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {

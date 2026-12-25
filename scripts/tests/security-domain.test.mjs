@@ -28,6 +28,7 @@ const schema = Object.fromEntries(Object.entries({
   roleAssignmentsTable: ["roleId", "playerId", "backupPlayerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
   playerReadinessTable: ["id", "playerId", "setPieceId"], matchdaysTable: ["id", "teamId"], matchdaySetPiecesTable: ["matchdayId", "setPieceId"],
   shareLinksTable: ["id", "teamId", "token", "matchdayScope", "expiresAt", "revokedAt"],
+  mcpAuthorizationCodesTable: ["userId"], mcpGrantsTable: ["userId"],
 }).map(([name, columns]) => [name, { name, ...Object.fromEntries(columns.map((column) => [column, { table: name, column }])) }]));
 const orm = {
   eq: (a, b) => ({ op: "eq", a, b }), gt: (a, b) => ({ op: "gt", a, b }),
@@ -129,7 +130,9 @@ function database(initial = {}) {
       await previous;
       await db.beforeTransaction?.();
       const before = structuredClone(data);
-      try { return await callback(db); } catch (error) { Object.assign(data, before); throw error; }
+      // Eine Transaktion in der Transaktion wartet nicht auf die äussere.
+      const tx = { ...db, transaction: (inner) => inner(tx) };
+      try { return await callback(tx); } catch (error) { Object.assign(data, before); throw error; }
       finally { unlock(); }
     },
   };
@@ -166,11 +169,13 @@ const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: 
 function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret" }) {
   const db = database(initial);
   const h = harness();
-  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "node:net": require("node:net"), "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "./rateLimit": rateLimit(clock) }, clock, { process: { env: googleEnv } });
+  const auth = load("artifacts/api-server/src/lib/auth.ts", { crypto, express: {}, "node:net": require("node:net"), "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "./rateLimit": rateLimit(clock), "./teamAccess": {} }, clock, { process: { env: googleEnv } });
   const hashes = [];
   const sentEmails = [];
+  const waits = [];
   load("artifacts/api-server/src/routes/auth.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, crypto, "zod/v4": require("zod/v4"),
+    "node:timers/promises": { setTimeout: async ms => { waits.push(ms); } },
     bcrypt: { hash: async (password) => { hashes.push(password); return `hash:${password}`; }, compare: async (password, hash) => { await db.beforeCompare?.(); return hash === `hash:${password}`; } },
     "@workspace/api-zod": {
       ExchangeMobileAuthorizationCodeBody: require("zod/v4").z.object({ email: require("zod/v4").z.string(), password: require("zod/v4").z.string() }),
@@ -188,7 +193,7 @@ function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GO
       return { ok: true, async json() { return url.includes("/token") ? { access_token: "synthetic-token" } : googleProfile; } };
     },
   });
-  return { db, ...h, auth, hashes, sentEmails };
+  return { db, ...h, auth, hashes, sentEmails, waits };
 }
 async function invoke(routes, method, req) { const res = response(); await routes[method](req, res); return res; }
 
@@ -280,6 +285,24 @@ test("reset and verification links ignore attacker-controlled forwarded hosts", 
   assert.equal(new URL(preview.redirected).searchParams.get("redirect_uri"), "https://trusted-preview.example.invalid/api/auth/google/callback");
 });
 
+test("password and confirmation mails leave before the answer, which takes equally long without an account", async () => {
+  const f = authFixture({ usersTable: [{ id: "coach", email: "coach@example.invalid" }] });
+  for (const [path, type] of [["forgot-password", "reset"], ["resend-verification", "verification"]]) {
+    const answers = [];
+    for (const email of ["coach@example.invalid", "unknown@example.invalid"]) {
+      f.sentEmails.length = f.waits.length = 0;
+      const res = response();
+      res.json = ({ message }) => { answers.push({ message, mails: f.sentEmails.map(mail => mail.type), waits: [...f.waits] }); };
+      await f.routes[`POST /auth/${path}`](request({ email }), res);
+    }
+    const [known, unknown] = answers;
+    assert.deepEqual([known.mails, unknown.mails], [[type], []]);
+    assert.equal(known.message, unknown.message);
+    assert.ok(known.waits.length === 1 && known.waits[0] >= 1000);
+    assert.deepEqual(known.waits, unknown.waits);
+  }
+});
+
 const googleRequest = () => request({}, {
   cookies: { oauth_state: "synthetic-nonce" },
   query: { code: "synthetic-code", state: Buffer.from(JSON.stringify({ nonce: "synthetic-nonce", returnTo: "/dashboard" })).toString("base64url") },
@@ -329,11 +352,13 @@ test("Google claim invalidates old tokens and rolls back credentials, sessions a
     sessionsTable: [{ sid: "planted-session", sess: { user: { id: "coach" } } }],
     passwordResetTokensTable: [{ id: "r1", userId: "coach", usedAt: null }],
     emailVerificationTokensTable: [{ id: "v1", userId: "coach", usedAt: null }],
+    mcpAuthorizationCodesTable: [{ userId: "coach" }], mcpGrantsTable: [{ userId: "coach" }],
   };
   const f = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   await invoke(f.routes, "GET /auth/google/callback", googleRequest());
   assert.ok(f.db.data.passwordResetTokensTable[0].usedAt instanceof Date);
   assert.ok(f.db.data.emailVerificationTokensTable[0].usedAt instanceof Date);
+  assert.deepEqual([f.db.data.mcpAuthorizationCodesTable, f.db.data.mcpGrantsTable], [[], []]);
   const failed = authFixture(initial, Date, { id: "google-id", email: "coach@example.invalid", verified_email: true, hd: "example.invalid" });
   failed.db.failDelete = true;
   const res = await invoke(failed.routes, "GET /auth/google/callback", googleRequest());
@@ -748,7 +773,7 @@ function publishingFixture(initial) {
   const db = database(initial), h = harness();
   load("artifacts/api-server/src/routes/setPieces.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"),
-    "../lib/variantContent": variantContent, "../lib/videoClip": videoClip, "../lib/platformAdmin": platformAdmin, "../lib/entitlements": { async checkEntitlement() { return true; } }, "../lib/roleSuitability": {},
+    "../lib/variantContent": variantContent, "../lib/videoClip": videoClip, "../lib/platformAdmin": platformAdmin, "../lib/entitlements": { createWithinPlan: (_teamId, _type, _res, create) => db.transaction(create) }, "../lib/roleSuitability": {},
     "../lib/authorization": { async requireCoachAccess() { return "team"; }, async requireHeadCoachAccess() { return "team"; }, parseParam: value => value },
   });
   return { db, ...h };
@@ -1050,22 +1075,23 @@ test("only valid share links use up the plan limit", async () => {
     shareLinksTable: [link("a"), link("b", { expiresAt: future }),
       link("revoked", { revokedAt: past }), link("expired", { expiresAt: past }), link("foreign", { teamId: "other-team" })],
   };
-  const db = { select: shape => ({ from: table => ({ async where(condition) {
+  const db = { transaction: run => run(db), select: shape => ({ from: table => ({ where(condition) {
     const rows = data[tableName(table)].filter(record => matches({ [tableName(table)]: record }, condition));
-    return shape.value ? [{ value: rows.length }] : rows;
+    return Object.assign(Promise.resolve(shape.value ? [{ value: rows.length }] : rows), { for: async () => rows });
   } }) }) };
-  const { checkEntitlement } = load("artifacts/api-server/src/lib/entitlements.ts", {
+  const { createWithinPlan } = load("artifacts/api-server/src/lib/entitlements.ts", {
     "@workspace/db": { db, ...schema }, "drizzle-orm": { ...orm, count: () => "count" },
     "./teamAccess": { teamAccess: async (_team, tier) => ({ effectiveTier: tier }) },
   });
-  assert.equal(await checkEntitlement("team", "share_links", response()), true);
+  const create = async () => "created";
+  assert.equal(await createWithinPlan("team", "share_links", response(), create), "created");
   data.shareLinksTable.push(link("c"));
   const full = response();
-  assert.equal(await checkEntitlement("team", "share_links", full), false);
+  assert.equal(await createWithinPlan("team", "share_links", full, create), null);
   assert.equal(full.statusCode, 403);
   assert.equal(full.body.current, 3);
   assert.equal(full.body.limit, 3);
-  assert.equal(await checkEntitlement("team", "matchdays", response()), false);
+  assert.equal(await createWithinPlan("team", "matchdays", response(), create), null);
 });
 
 test("pricing page advertises exactly the enforced limits, and every number is translated", async () => {
@@ -1086,6 +1112,9 @@ test("pricing page advertises exactly the enforced limits, and every number is t
       assert.ok(page.includes(`'${feature}':`), `Übersetzung fehlt: ${feature}`);
     }
   }
+  // Ein Abo gilt für ein Team. Für Co-Trainer und Änderungsprotokoll gibt es keine Seite.
+  assert.ok(body.tiers.every(tier => tier.features.includes("1 team")));
+  for (const missing of ["Multiple teams", "Assistant coach access", "Audit trail"]) assert.ok(body.tiers.every(tier => !tier.features.includes(missing)), missing);
   const { maxPlayers, maxSetPieces } = entitlements.getTierLimits("free");
   for (const file of ["Landing", "DemoReadiness"]) assert.ok(fs.readFileSync(`artifacts/setpiece/src/pages/${file}.tsx`, "utf8").includes(`bis zu ${maxPlayers} Spielern und ${maxSetPieces} Standards`), file);
 });

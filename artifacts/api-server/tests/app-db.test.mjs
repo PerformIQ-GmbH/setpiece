@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
+import { loadDbRouter } from './fixtures/ai-draft-db.mjs';
 import { startApp } from './fixtures/app-db.mjs';
 
 // Ganze App mit PostgreSQL, nur erfundene Personen. Läuft, wenn SETPIECE_AI_TEST_DATABASE_URL auf die lokale Testdatenbank zeigt.
@@ -148,4 +150,106 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     assert.equal(body.firstName, 'Gia');
     assert.equal((await request('kopie', 'POST', '/teams/kopie/players', { firstName: 'Hua', lastName: 'Muster', ...cleared })).status, 201);
   });
+
+  await t.test('simultaneous requests never pass a plan limit', async t => {
+    const log = t.mock.method(console, 'error');
+    await addUser('limit');
+    await addTeam('limit', 'limit');
+    await insert('players', ...Array.from({ length: 14 }, (_, i) => ({ id: `limit-${i}`, team_id: 'limit', first_name: 'Nummer', last_name: `${i}` })));
+    await insert('matchdays', { team_id: 'limit', title: 'Runde 1' });
+    await insert('share_links', { team_id: 'limit', token: 'limit-a' }, { team_id: 'limit', token: 'limit-b' }, { team_id: 'limit', token: 'limit-alt', revoked_at: new Date() });
+    await insert('set_pieces', { id: 'limit-ecke', team_id: 'limit', title: 'Ecke', category: 'offensive_corner_left' });
+    const burst = async (path, body) => (await Promise.all(Array.from({ length: 5 }, () => request('limit', 'POST', `/teams/limit${path}`, body)))).map(r => r.status).sort();
+
+    const player = { firstName: 'Ida', lastName: 'Muster' };
+    assert.deepEqual(await burst('/players', player), [201, 403, 403, 403, 403]);
+    assert.deepEqual(await burst('/matchdays', { title: 'Runde 2' }), [201, 403, 403, 403, 403]);
+    assert.deepEqual(await burst('/share-links', {}), [201, 403, 403, 403, 403]);
+    assert.deepEqual(await burst('/set-pieces/limit-ecke/clone'), [201, 201, 403, 403, 403]);
+    await pool.query("DELETE FROM set_pieces WHERE team_id = 'limit' AND id <> 'limit-ecke'");
+    assert.deepEqual(await burst('/set-pieces', { title: 'Freistoss', category: 'offensive_corner_left' }), [201, 201, 403, 403, 403]);
+    assert.deepEqual((await request('limit', 'POST', '/teams/limit/players', player)).body,
+      { error: 'Plan limit reached', limit: 15, current: 15, tier: 'free', entityType: 'players' });
+    assert.equal(log.mock.callCount(), 0, 'every request is answered exactly once');
+  });
+
+  await t.test('a member with the player role sees no coach data', async () => {
+    for (const id of ['chef', 'kicker']) await addUser(id);
+    await addTeam('rolle', 'chef', 'team');
+    await pool.query("UPDATE teams SET stripe_customer_id = 'cus_fiktiv', stripe_subscription_id = 'sub_fiktiv', stripe_subscription_status = 'active' WHERE id = 'rolle'");
+    await insert('memberships', { user_id: 'kicker', team_id: 'rolle', role: 'player' });
+    await insert('players', { id: 'jon', team_id: 'rolle', first_name: 'Jon', last_name: 'Muster', notes: 'Nur für Trainer' });
+    await insert('matchdays', { id: 'runde', team_id: 'rolle', title: 'Runde 1', notes: 'Nur für Trainer', squad: { starters: ['jon'], bench: [] } });
+    const get = (user, path) => request(user, 'GET', `/teams${path}`);
+
+    for (const path of ['/rolle/players', '/rolle/players/jon', '/rolle/members']) {
+      assert.equal((await get('kicker', path)).status, 403, path);
+      assert.equal((await get('chef', path)).status, 200, path);
+    }
+    for (const path of ['/rolle/matchdays', '/rolle/matchdays/runde']) {
+      const [seen] = [(await get('kicker', path)).body].flat(), [full] = [(await get('chef', path)).body].flat();
+      assert.deepEqual([seen.title, seen.notes, seen.squad], ['Runde 1', null, null], path);
+      assert.deepEqual([full.notes, full.squad.starters], ['Nur für Trainer', ['jon']], path);
+    }
+    for (const path of ['', '/rolle']) {
+      const [seen] = [(await get('kicker', path)).body].flat(), [full] = [(await get('chef', path)).body].flat();
+      assert.equal(seen.name, 'FC rolle');
+      assert.deepEqual(Object.keys(seen).filter(key => key.startsWith('stripe')), [], path);
+      assert.equal(full.stripeCustomerId, 'cus_fiktiv');
+    }
+  });
+
+  await t.test('complimentary Solo Coach by email starts once the address is confirmed', async () => {
+    process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS = 'gratis@example.invalid';
+    try {
+      await addUser('gratis', { email_verified: false });
+      await addTeam('gratis', 'gratis');
+      const tier = async () => (await request('gratis', 'GET', '/teams/gratis')).body.effectiveTier;
+      assert.equal(await tier(), 'free');
+      await insert('password_reset_tokens', { user_id: 'gratis', token: 'gratis', expires_at: new Date(Date.now() + 60_000) });
+      assert.equal((await request(null, 'POST', '/auth/reset-password', { token: 'gratis', password: 'synthetic-password' })).status, 200);
+      await insert('sessions', { sid: 'test-gratis', sess: { user: { id: 'gratis' } }, expire: new Date(Date.now() + 600_000) });
+      assert.equal(await tier(), 'solo_coach', 'a reset link proves the address as well');
+    } finally { delete process.env.SETPIECE_COMPLIMENTARY_SOLO_EMAILS; }
+  });
+
+  await t.test('a new password also ends connected AI apps, with or without the MCP tables', async () => {
+    const later = new Date(Date.now() + 600_000);
+    for (const id of ['reset', 'andere']) {
+      await addUser(id);
+      await addTeam(id, id, 'team');
+      await insert('team_mcp_connections', { id, team_id: id });
+      await insert('mcp_authorization_codes', { hash: id, connection_id: id, user_id: id, client_id: 'app', resource: 'https://setpiece.example.test/mcp', scopes: ['drafts:write'], redirect_uri: 'https://app.example.test', challenge: 'x', expires_at: later });
+      await insert('mcp_grants', { access_hash: id, refresh_hash: id, connection_id: id, user_id: id, client_id: 'app', resource: 'https://setpiece.example.test/mcp', scopes: ['drafts:write'], access_expires_at: later, refresh_expires_at: later });
+      await insert('password_reset_tokens', { user_id: id, token: id, expires_at: later });
+    }
+    const reset = token => request(null, 'POST', '/auth/reset-password', { token, password: 'synthetic-password' });
+    const users = async table => (await pool.query(`SELECT user_id FROM ${table}`)).rows.map(row => row.user_id);
+    assert.equal((await reset('reset')).status, 200);
+    assert.deepEqual([await users('mcp_grants'), await users('mcp_authorization_codes')], [['andere'], ['andere']]);
+
+    await pool.query('ALTER TABLE mcp_authorization_codes RENAME TO mcp_fehlt');
+    assert.equal((await reset('andere')).status, 200, 'a server without the MCP migration can still reset passwords');
+    await pool.query('ALTER TABLE mcp_fehlt RENAME TO mcp_authorization_codes');
+    const { rows: [account] } = await pool.query("SELECT password_hash IS NOT NULL AS saved, (SELECT count(*)::int FROM sessions WHERE sid = 'test-andere') AS sessions FROM users WHERE id = 'andere'");
+    assert.deepEqual(account, { saved: true, sessions: 0 });
+  });
+});
+
+test('a connection closed by PostgreSQL does not stop the server', { skip: !connectionString }, async t => {
+  process.env.DATABASE_URL = connectionString;
+  const { db, pool } = await loadDbRouter(new URL('../../../lib/db/src/index.ts', import.meta.url));
+  t.after(() => pool.end());
+  const log = t.mock.method(console, 'error', () => {});
+  const admin = await pool.connect();
+  const close = async ({ rows: [{ pid }] }) => { await admin.query('SELECT pg_terminate_backend($1)', [pid]); await wait(100); };
+
+  await close(await pool.query('SELECT pg_backend_pid() AS pid'));
+  await assert.rejects(db.transaction(async tx => {
+    await close(await tx.execute('SELECT pg_backend_pid() AS pid'));
+    await tx.execute('SELECT 1');
+  }));
+  assert.deepEqual((await pool.query('SELECT 1 AS ok')).rows, [{ ok: 1 }], 'the next query gets a new connection');
+  assert.ok(log.mock.callCount() >= 2);
+  admin.release();
 });

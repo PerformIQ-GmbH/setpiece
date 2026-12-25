@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { CoachLayout } from '@/components/Layout';
 import { usePdfGate } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
@@ -39,6 +40,7 @@ export default function MatchdayDetail() {
   const { data: allSetPieces } = useListSetPieces(teamId);
   const { data: players } = useListPlayers(teamId);
   const { data: shareLinks, refetch: refetchShareLinks } = useListShareLinks(teamId);
+  const queryClient = useQueryClient();
   const addToMatchday = useAddSetPieceToMatchday();
   const removeFromMatchday = useRemoveSetPieceFromMatchday();
   const createShareLink = useCreateShareLink();
@@ -684,6 +686,8 @@ export default function MatchdayDetail() {
   const pickerPieces = selectedCollection ? availablePieces.filter(piece => selectedCollection.setPieceIds.includes(piece.id)) : availablePieces;
 
   const handleAdd = async (spId: string) => {
+    // The button locks with the next render, which can be too late for a double tap.
+    if (queryClient.isMutating({ mutationKey: ['addSetPieceToMatchday'] })) return;
     await addToMatchday.mutateAsync({ teamId, matchdayId, data: { setPieceId: spId } });
     setAddOpen(false);
     refetch();

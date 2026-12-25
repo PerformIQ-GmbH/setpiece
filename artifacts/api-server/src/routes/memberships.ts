@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
 import { db, membershipsTable, usersTable } from "@workspace/db";
-import { requireHeadCoachAccess, requireTeamAccess, parseParam } from "../lib/authorization";
+import { requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
 import { z } from "zod/v4";
 
 const router: IRouter = Router();
@@ -16,7 +16,7 @@ const updateMemberSchema = z.object({
 });
 
 router.get("/teams/:teamId/members", async (req, res): Promise<void> => {
-  const teamId = await requireTeamAccess(req, res);
+  const teamId = await requireCoachAccess(req, res);
   if (!teamId) return;
 
   const members = await db

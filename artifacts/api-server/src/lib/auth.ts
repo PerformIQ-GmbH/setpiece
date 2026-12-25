@@ -1,9 +1,10 @@
 import crypto from "crypto";
 import { isIP } from "node:net";
 import { type Request, type Response } from "express";
-import { db, sessionsTable } from "@workspace/db";
+import { db, mcpAuthorizationCodesTable, mcpGrantsTable, sessionsTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 import { createRateLimiter } from "./rateLimit";
+import { isMissingTable } from "./teamAccess";
 
 export interface AuthUser {
   id: string;
@@ -85,11 +86,29 @@ export async function deleteSession(sid: string): Promise<void> {
   await db.delete(sessionsTable).where(eq(sessionsTable.sid, sid));
 }
 
-export async function revokeUserSessions(
+/** Ends every login of this account: browsers, apps and AI apps connected through MCP. */
+export async function revokeUserAccess(
   userId: string,
-  database: Pick<typeof db, "delete"> = db,
+  tx: Pick<typeof db, "delete" | "transaction">,
 ): Promise<void> {
-  await database.delete(sessionsTable).where(sql`${sessionsTable.sess}->'user'->>'id' = ${userId}`);
+  await tx.delete(sessionsTable).where(sql`${sessionsTable.sess}->'user'->>'id' = ${userId}`);
+  try {
+    // Nested, so that missing MCP tables undo only this part and never block a new password.
+    // Codes first: an exchange running right now finishes before its grant is deleted.
+    await tx.transaction(async (mcp) => {
+      await mcp.delete(mcpAuthorizationCodesTable).where(eq(mcpAuthorizationCodesTable.userId, userId));
+      await mcp.delete(mcpGrantsTable).where(eq(mcpGrantsTable.userId, userId));
+    });
+  } catch (error) {
+    if (!isMissingTable(error)) throw error;
+  }
+}
+
+/** Address of the visitor. Behind the Google load balancer only its own header counts; null if that is missing. */
+export function clientIp(req: Request): string | null {
+  if (process.env.SETPIECE_GOOGLE_EDGE !== "true") return req.ip || req.socket?.remoteAddress || "unknown";
+  const edgeIp = req.headers["x-setpiece-client-ip"];
+  return typeof edgeIp === "string" && isIP(edgeIp) ? edgeIp : null;
 }
 
 type AuthAction = "login" | "register" | "forgot_password" | "reset_password" | "resend_verification";
@@ -106,16 +125,12 @@ export function limitAuthAttempts(req: Request, res: Response, action: AuthActio
   const limits = AUTH_LIMITS[action];
   const rawIdentity = action === "reset_password" ? req.body?.token : req.body?.email;
   const identity = typeof rawIdentity === "string" ? rawIdentity.trim().toLowerCase().slice(0, 1024) : "";
-  let clientIp = req.ip || req.socket?.remoteAddress || "unknown";
-  if (process.env.SETPIECE_GOOGLE_EDGE === "true") {
-    const edgeIp = req.headers["x-setpiece-client-ip"];
-    if (typeof edgeIp !== "string" || !isIP(edgeIp)) {
-      res.status(503).json({ error: "Login temporarily unavailable" });
-      return false;
-    }
-    clientIp = edgeIp;
+  const ip = clientIp(req);
+  if (!ip) {
+    res.status(503).json({ error: "Login temporarily unavailable" });
+    return false;
   }
-  const keys = [{ key: `${action}:ip:${clientIp}`, limit: limits.ip }];
+  const keys = [{ key: `${action}:ip:${ip}`, limit: limits.ip }];
   if (identity) {
     keys.push({ key: `${action}:identity:${crypto.createHash("sha256").update(identity).digest("hex")}`, limit: limits.identity });
   }
