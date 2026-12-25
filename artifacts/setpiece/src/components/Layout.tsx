@@ -11,6 +11,8 @@ import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearClientSession } from '@/lib/session-cleanup';
+import { hasUnsavedBoard, ownsBoards } from '@/lib/boardSync';
+import { UnsavedNotice } from '@/components/UnsavedNotice';
 import { useEditorStore } from '@/components/editor/editorStore';
 import BrandLogo from '@/components/BrandLogo';
 
@@ -59,7 +61,8 @@ export function CoachLayout({ children, teamId, teamName }: CoachLayoutProps) {
     return <div className="min-h-screen flex items-center justify-center bg-background"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
   }
 
-  if (!auth?.user) {
+  if (!auth?.user || !ownsBoards(auth.user.id)) {
+    if (hasUnsavedBoard()) return <UnsavedNotice auth={auth} />;
     window.location.href = `${import.meta.env.BASE_URL}login`;
     return null;
   }

@@ -1,8 +1,11 @@
 import React from 'react';
+import { hasUnsavedBoard } from '@/lib/boardSync';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
   fallback?: React.ReactNode;
+  /** Um ganze Seiten: Ändert sich der Wert, versucht es die Seite erneut, zum Beispiel nach Browser-Zurück. */
+  resetKey?: string;
 }
 
 interface ErrorBoundaryState {
@@ -24,26 +27,39 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     console.error('[ErrorBoundary] Caught render error:', error, errorInfo);
   }
 
+  componentDidUpdate(previous: ErrorBoundaryProps) {
+    if (this.state.hasError && previous.resetKey !== this.props.resetKey) this.setState({ hasError: false, error: null });
+  }
+
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
+      const pageFailed = { title: 'Die Seite konnte nicht geladen werden' };
+      const message = this.props.resetKey === undefined ? {
+        title: 'Das Spielfeld konnte nicht angezeigt werden', text: 'Deine Zeichnung ist noch da.',
+        label: 'Nochmals versuchen', action: () => this.setState({ hasError: false, error: null }),
+      } : hasUnsavedBoard() ? {
+        ...pageFailed, text: 'Deine Zeichnung ist noch nicht gespeichert. Prüfe deine Internetverbindung und geh zurück.',
+        label: 'Zurück', action: () => window.history.back(),
+      } : {
+        ...pageFailed, text: 'Prüfe deine Internetverbindung und lade die Seite neu.',
+        label: 'Seite neu laden', action: () => window.location.reload(),
+      };
       return (
-        <div className="flex items-center justify-center h-full w-full bg-background text-foreground p-8">
+        <div role="alert" className="flex items-center justify-center h-full min-h-[60vh] w-full bg-background text-foreground p-8">
           <div className="text-center max-w-md space-y-4">
             <div className="w-12 h-12 rounded-full bg-destructive/20 flex items-center justify-center mx-auto">
               <span className="text-destructive text-xl font-bold">!</span>
             </div>
-            <h2 className="text-lg font-bold text-white">Something went wrong</h2>
+            <h2 className="text-lg font-bold text-white">{message.title}</h2>
             <p className="text-sm text-muted-foreground">
-              An error occurred while rendering. Try refreshing the page.
+              {message.text}
             </p>
             <button
-              onClick={() => {
-                this.setState({ hasError: false, error: null });
-              }}
+              onClick={message.action}
               className="px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors"
             >
-              Try Again
+              {message.label}
             </button>
           </div>
         </div>

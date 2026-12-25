@@ -6,7 +6,7 @@
 // is needed and the log syncs across devices.
 import { useState } from 'react';
 import { Link } from 'wouter';
-import { useListSetPieces, useUpdateSetPiece } from '@workspace/api-client-react';
+import { getSetPiece, useListSetPieces, useUpdateSetPiece } from '@workspace/api-client-react';
 import type { SetPiece } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -34,33 +34,35 @@ export function SetPieceScoreboard({ teamId }: Props) {
   const chances = allOutcomes.filter(o => o.result === 'chance').length;
   const executions = allOutcomes.length;
 
-  // ponytail: last-writer-wins against a concurrently open editor session;
-  // move outcomes to their own endpoint if that ever bites.
-  const writeOutcomes = async (sp: SetPiece, outcomes: SetPieceOutcome[]) => {
+  const writeOutcomes = async (sp: SetPiece, change: (outcomes: SetPieceOutcome[]) => SetPieceOutcome[]) => {
     setBusyId(sp.id);
     try {
+      // The outcome is stored inside the board. The listed board can be older than
+      // the last editor save, so write into the current one and never over a newer one.
+      const { boardData, versionNumber } = await getSetPiece(teamId, sp.id);
       await updateSetPiece.mutateAsync({
         teamId,
         setPieceId: sp.id,
-        data: { boardData: { ...(sp.boardData as Record<string, unknown> | null ?? {}), outcomes } },
+        data: { boardData: { ...boardData, outcomes: change(readOutcomes(boardData)) }, expectedVersion: versionNumber },
       });
       await refetch();
+      return true;
     } catch {
       toast({ title: t('Could not save the result'), description: t('Please try again.'), variant: 'destructive' });
+      return false;
     } finally {
       setBusyId(null);
     }
   };
 
   const record = async (sp: SetPiece, result: SetPieceOutcome['result']) => {
-    const existing = readOutcomes(sp.boardData);
     const outcome: SetPieceOutcome = { id: crypto.randomUUID(), at: new Date().toISOString(), result };
-    await writeOutcomes(sp, [...existing, outcome]);
+    if (!await writeOutcomes(sp, outcomes => [...outcomes, outcome])) return;
     const label = result === 'goal' ? t('Goal') : result === 'chance' ? t('Chance') : t('No effect');
     toast({
       title: `${label} ${t('logged')} — ${sp.title}`,
       action: (
-        <ToastAction altText={t('Undo')} onClick={() => { void writeOutcomes(sp, existing); }}>
+        <ToastAction altText={t('Undo')} onClick={() => { void writeOutcomes(sp, outcomes => outcomes.filter(o => o.id !== outcome.id)); }}>
           {t('Undo')}
         </ToastAction>
       ),
