@@ -58,7 +58,7 @@ const stripe = {
       await state.beforeRetrieve?.(id, snapshot);
       return snapshot;
     },
-    list: () => ({ async *[Symbol.asyncIterator]() { yield* state.listedSubscriptions; } }),
+    list: () => ({ async *[Symbol.asyncIterator]() { yield* state.listedSubscriptions; state.afterLookup?.(); } }),
   },
   customers: { create: async (_data, options) => {
     state.customerCreates++;
@@ -66,13 +66,28 @@ const stripe = {
     return { id: 'cus_team' };
   } },
   checkout: { sessions: {
-    list: async ({ status, limit }) => ({ data: structuredClone(state.sessions.filter(session => !status || session.status === status).slice(0, limit)) }),
+    list: async ({ status, limit }) => {
+      const data = structuredClone(state.sessions.filter(session => !status || session.status === status).slice(0, limit));
+      state.afterLookup?.();
+      return { data };
+    },
     create: async (data, options) => {
+      // Like Stripe: a repeated idempotency key repeats the stored answer, failures included.
+      const key = options?.idempotencyKey ?? Symbol('new');
+      if (state.createFails) state.failedKeys.add(key);
+      if (state.failedKeys.has(key)) throw new Error('synthetic Stripe failure');
       state.checkoutCreates++;
       state.checkoutData = data;
-      assert.match(options.idempotencyKey, /^setpiece-checkout:/);
       const session = { id: 'cs_one', status: 'open', mode: 'subscription', metadata: data.metadata, url: 'https://checkout.stripe.test/one' };
       state.sessions.unshift(session);
+      return session;
+    },
+    expire: async id => {
+      const session = state.sessions.find(item => item.id === id);
+      state.beforeExpire?.(session);
+      // Like Stripe: only an open session can be expired.
+      if (session.status !== 'open') throw new Error('synthetic: only open sessions can be expired');
+      session.status = 'expired';
       return session;
     },
   } },
@@ -130,7 +145,8 @@ beforeEach(() => Object.assign(state, {
   memberships: [{ teamId: 'team_one', userId: 'coach_one', role: 'head_coach' }],
   subscriptions: new Map(), listedSubscriptions: [], sessions: [], retrieved: [], sql: [],
   updates: 0, checkoutCreates: 0, customerCreates: 0, failUpdate: false,
-  stripeUnavailable: false, beforeRetrieve: undefined, lock: Promise.resolve(),
+  stripeUnavailable: false, beforeRetrieve: undefined, beforeExpire: undefined, afterLookup: undefined,
+  createFails: false, failedKeys: new Set(), lock: Promise.resolve(),
 }));
 
 async function request(target, path, { body, signature, method = 'POST' } = {}) {
@@ -205,11 +221,35 @@ test('parallel checkout requests reuse one open Stripe session', async () => {
   assert.doesNotMatch(state.checkoutData.success_url, /\/setpiece\/pricing/);
 });
 
-test('a different open checkout cannot create a second subscription checkout', async () => {
-  state.sessions.push({ id: 'cs_other', status: 'open', mode: 'subscription', metadata: { tierId: 'team' }, url: 'https://checkout.stripe.test/other' });
+const otherPlanCheckout = () => ({ id: 'cs_other', status: 'open', mode: 'subscription', metadata: { tierId: 'team' }, url: 'https://checkout.stripe.test/other' });
+
+test('choosing another plan closes the open checkout, so only the new one can be paid', async () => {
+  state.sessions.push(otherPlanCheckout());
+  state.beforeExpire = () => assert.equal(state.checkoutCreates, 0);
   const result = await request(coachApp(), '/api/billing/checkout', { body: checkoutBody });
-  assert.equal(result.status, 409);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.url, 'https://checkout.stripe.test/one');
+  assert.deepEqual(state.sessions.map(session => [session.id, session.status]), [['cs_one', 'open'], ['cs_other', 'expired']]);
+});
+
+test('a checkout paid while the plan is changed never leads to a second subscription', async () => {
+  state.sessions.push(otherPlanCheckout());
+  // Paid right after the first of the two Stripe lookups, whichever comes first.
+  state.afterLookup = () => {
+    state.afterLookup = undefined;
+    state.sessions[0].status = 'complete';
+    state.listedSubscriptions.push(makeSubscription('sub_just_paid'));
+  };
+  assert.equal((await request(coachApp(), '/api/billing/checkout', { body: checkoutBody })).status, 500);
+  assert.equal((await request(coachApp(), '/api/billing/checkout', { body: checkoutBody })).status, 409);
   assert.equal(state.checkoutCreates, 0);
+});
+
+test('after a failed Stripe call the same plan can be tried again at once', async () => {
+  state.createFails = true;
+  assert.equal((await request(coachApp(), '/api/billing/checkout', { body: checkoutBody })).status, 500);
+  state.createFails = false;
+  assert.equal((await request(coachApp(), '/api/billing/checkout', { body: checkoutBody })).status, 200);
 });
 
 test('an open subscription checkout beyond one page of completed sessions is reused', async () => {

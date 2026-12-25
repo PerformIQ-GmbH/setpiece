@@ -18,12 +18,12 @@ const locked = { allFeatures: false, transitionEndsAt: null, freeQuizSetPieceId:
 const transition = { ...locked, allFeatures: true, transitionEndsAt: '2027-01-31T23:00:00.000Z' };
 const paid = { allFeatures: true, transitionEndsAt: null, freeQuizSetPieceId: null };
 
-async function open(url, planFeatures, { width = 1280, quizAvailable } = {}) {
+async function open(url, planFeatures, { width = 1280, quizAvailable, billing } = {}) {
   const roles = [{ id: 'r1', name: 'Schütze', startPosition: { x: 2, y: 2 } }];
   const assignments = [{ id: 'a1', roleId: 'r1', playerId: 'p1', backupPlayerId: null, notes: null }];
   const players = [{ id: 'p1', teamId: 'fixture', firstName: 'Robin', lastName: 'Muster', shirtNumber: 1, status: 'active', tags: [] }];
   const piece = { id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', status: 'ready', boardData: {}, media: [], roles, assignments };
-  const team = { id: 'fixture', name: 'Fiktivteam', tier: 'free', planFeatures };
+  const team = { id: 'fixture', name: 'Fiktivteam', tier: 'free', planFeatures, ...billing };
   const state = { writes: [], errors: [] };
   const context = await browser.newContext({ viewport: { width, height: 800 }, reducedMotion: 'reduce', serviceWorkers: 'block', acceptDownloads: true, locale: 'de-CH' });
   const page = await context.newPage();
@@ -87,6 +87,28 @@ describe('Funktionen im Gratistarif', { concurrency: 4 }, () => {
     const during = await open('/teams/fixture/ghost/piece', transition);
     await during.page.getByLabel('Spieler raus').waitFor();
     await finish(during, 'wechsel-uebergang');
+  });
+
+  test('Einstellungen führen auch bei offener Zahlung zum Abo und sagen, wenn das nicht klappt', async () => {
+    const manage = run => run.page.getByRole('button', { name: 'Manage Subscription' });
+    const upgrade = run => run.page.getByRole('button', { name: 'Upgrade Plan' });
+    // Eine nicht bezahlte Rechnung setzt den Tarif auf «free», das Abo besteht aber weiter.
+    const unpaid = await open('/settings', locked, { width: 390, billing: { stripeCustomerId: 'cus_fiktiv', stripeSubscriptionId: 'sub_fiktiv', stripeSubscriptionStatus: 'unpaid' } });
+    await manage(unpaid).click();
+    await unpaid.page.getByRole('alert').getByText(/Abo-Verwaltung konnte nicht geöffnet werden/).waitFor();
+    assert.deepEqual(unpaid.state.writes, [{ key: 'POST /billing/portal', body: { teamId: 'fixture' } }]);
+    assert.equal(await upgrade(unpaid).count(), 1);
+    await finish(unpaid, 'einstellungen-abo-offen');
+
+    const free = await open('/settings', locked);
+    await upgrade(free).waitFor();
+    assert.equal(await manage(free).count(), 0);
+    await finish(free, 'einstellungen-gratis');
+
+    const paying = await open('/settings', paid, { billing: { tier: 'solo_coach', stripeCustomerId: 'cus_fiktiv' } });
+    await manage(paying).waitFor();
+    assert.equal(await upgrade(paying).count(), 0);
+    await finish(paying, 'einstellungen-solo');
   });
 
   test('Kein PDF im Gratistarif: Spieltag, Editor und Rückmeldungen', async () => {
