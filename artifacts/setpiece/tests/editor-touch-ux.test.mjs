@@ -42,6 +42,7 @@ async function launch(width, height, mobile) {
     reducedMotion: 'reduce', serviceWorkers: 'block' });
   const page = await context.newPage();
   const writes = [];
+  const assigned = [];
   await page.addInitScript(supportsVibration => {
     localStorage.setItem('setpiece-tour-v2', 'true');
     localStorage.setItem('setpiece-dismissed-tips', JSON.stringify(['select', 'pass_line']));
@@ -58,11 +59,17 @@ async function launch(width, height, mobile) {
     if (url.pathname === `/api${teamPath}/players`) return route.fulfill({ json: [
       { id: 'fixture-7', firstName: 'Robin', lastName: 'Test', shirtNumber: 7 },
       { id: 'fixture-6', firstName: 'Kim', lastName: 'Muster', shirtNumber: 6 },
+      { id: 'fixture-9', firstName: 'Luca', lastName: 'Frei', shirtNumber: 9 },
     ] });
     if (url.pathname === `/api${piecePath}/role-suggestions`) return route.fulfill({ json: { roles: [] } });
     if (url.pathname === `/api${piecePath}`) {
       if (route.request().method() !== 'GET') writes.push({ method: route.request().method(), body: route.request().postDataJSON() });
       return route.fulfill({ json: piece });
+    }
+    if (url.pathname === `/api${piecePath}/assignments`) {
+      const { roleId, playerId } = route.request().postDataJSON();
+      assigned.push([roleId, playerId]);
+      return route.fulfill({ json: {} });
     }
     if (url.pathname.startsWith(`/api${piecePath}/roles`)) return route.fulfill({ json: {} });
     return route.fulfill({ status: 404, json: { error: 'fixture route not found' } });
@@ -70,7 +77,7 @@ async function launch(width, height, mobile) {
   await page.goto(new URL(`${piecePath}/editor`, baseUrl).href, { waitUntil: 'domcontentloaded' });
   await page.locator('[data-pitch-container]').waitFor();
   await page.waitForFunction(() => window.Konva?.stages[0]?.scaleX() > 1);
-  return { browser, context, page, writes };
+  return { browser, context, page, writes, assigned };
 }
 
 function noOverflow(page, width) {
@@ -393,6 +400,23 @@ for (const [width, height, mobile] of [[390, 844, true], [820, 1000, true], [136
       await page.getByRole('alertdialog').getByRole('button', { name: 'Löschen', exact: true }).click();
       await active.filter({ hasText: 'Anschluss' }).waitFor();
       assert.equal(await phases.getByRole('button', { name: /Abschluss|Phase 3/ }).count(), 0);
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
+for (const { width, height, mobile } of [{ width: 390, height: 844, mobile: true }, { width: 820, height: 1180, mobile: true }, { width: 1366, height: 900, mobile: false }]) {
+  test(`Spieler in der Rollenliste auswählen bei ${width}px`, async () => {
+    const { browser, page, assigned } = await launch(width, height, mobile);
+    page.setDefaultTimeout(8_000);
+    const press = locator => mobile ? locator.tap() : locator.click();
+    try {
+      if (mobile) await press(page.getByRole('button', { name: 'Rollen', exact: true }));
+      await press(page.getByText('#6 Kim Muster', { exact: true }));
+      await press(page.getByRole('button', { name: /Luca Frei/ }));
+      await page.waitForTimeout(300);
+      assert.deepEqual(assigned, [['role-target', 'fixture-9']]);
     } finally {
       await browser.close();
     }

@@ -1,5 +1,4 @@
-import { useState, useRef, useEffect, useMemo, useLayoutEffect, useId } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { useEditorStore } from './editorStore';
 import { ANNOTATION_COLORS, ACTION_SEMANTICS } from './types';
 import type { Annotation, AnnotationType, EntityMarker } from './types';
@@ -92,10 +91,8 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dropdownPos, setDropdownPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   // Server-driven fit data for the *current* role. Lazily fetched the first
   // time the user opens the combobox so we don't hammer the API on render.
@@ -125,23 +122,15 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
   }, [open, teamId, setPieceId, currentRoleId]);
 
   useEffect(() => {
+    if (!open) return;
+    listRef.current?.scrollIntoView({ block: 'nearest' });
+    // Auf Touchgeräten würde die Bildschirmtastatur die Liste verdecken.
+    if (window.matchMedia('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true });
     const handler = (e: MouseEvent) => {
-      if (
-        containerRef.current && !containerRef.current.contains(e.target as Node) &&
-        dropdownRef.current && !dropdownRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
-      }
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-
-  useLayoutEffect(() => {
-    if (open && triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      setDropdownPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
-    }
+    document.addEventListener('click', handler, true);
+    return () => document.removeEventListener('click', handler, true);
   }, [open]);
 
   const selectedPlayer = value ? players?.find(p => p.id === value) : null;
@@ -171,43 +160,41 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
   };
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef}>
       <div
-        ref={triggerRef}
-        onClick={() => { setOpen(!open); setSearch(''); setTimeout(() => inputRef.current?.focus(), 50); }}
         className={cn(
-          "w-full bg-secondary border rounded-lg px-2 py-1.5 text-[11px] cursor-pointer flex items-center gap-1.5 transition-colors",
+          "w-full bg-secondary border rounded-lg text-[11px] pointer-coarse:text-sm flex items-center transition-colors",
           open ? "border-primary" : "border-border hover:border-muted-foreground",
           !selectedPlayer && "text-muted-foreground",
         )}
       >
-        {selectedPlayer ? (
-          <span className="text-foreground flex-1 truncate">
-            {selectedPlayer.shirtNumber ? `#${selectedPlayer.shirtNumber} ` : ''}{selectedPlayer.firstName} {selectedPlayer.lastName}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => { setOpen(!open); setSearch(''); }}
+          className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-left pointer-coarse:min-h-11"
+        >
+          <span className={cn("flex-1 truncate", selectedPlayer && "text-foreground")}>
+            {selectedPlayer ? `${selectedPlayer.shirtNumber ? `#${selectedPlayer.shirtNumber} ` : ''}${selectedPlayer.firstName} ${selectedPlayer.lastName}` : 'Noch nicht zugewiesen'}
           </span>
-        ) : (
-          <span className="flex-1">Noch nicht zugewiesen</span>
-        )}
+          <ChevronDown className="w-3 h-3 text-muted-foreground shrink-0" />
+        </button>
         {selectedPlayer && (
           <button
             type="button"
             onPointerDown={(e) => { e.stopPropagation(); }}
             onClick={(e) => { e.stopPropagation(); onChange(''); setOpen(false); }}
             aria-label="Spielerzuweisung entfernen"
-            className="-m-1 p-1.5 text-muted-foreground hover:text-red-400 transition-colors touch-manipulation"
+            className="p-1.5 pointer-coarse:p-3.5 text-muted-foreground hover:text-red-400 transition-colors touch-manipulation"
           >
             <X className="w-4 h-4" />
           </button>
         )}
-        <ChevronDown className="w-3 h-3 text-muted-foreground shrink-0" />
       </div>
 
-      {open && createPortal(
-        <div
-          ref={dropdownRef}
-          className="fixed z-[9999] bg-card border border-border rounded-lg shadow-xl max-h-56 flex flex-col"
-          style={dropdownPos ? { top: dropdownPos.top, left: dropdownPos.left, width: dropdownPos.width } : undefined}
-        >
+      {/* Im Fluss statt als Portal: Ausserhalb der Rollen-Schublade nimmt die Liste keine Tipps an. */}
+      {open && (
+        <div ref={listRef} className="mt-1 bg-card border border-border rounded-lg shadow-xl max-h-56 pointer-coarse:max-h-80 flex flex-col">
           <div className="flex items-center gap-1.5 px-2 py-1.5 border-b border-border">
             <Search className="w-3 h-3 text-muted-foreground shrink-0" />
             <input
@@ -215,14 +202,14 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Name oder Nummer suchen …"
-              className="flex-1 bg-transparent text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+              className="flex-1 bg-transparent text-[11px] pointer-coarse:text-base text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
           <div className="overflow-y-auto flex-1">
             <button
               onClick={() => { onChange(''); setOpen(false); }}
               className={cn(
-                "w-full text-left px-2 py-1.5 text-[11px] hover:bg-secondary transition-colors",
+                "w-full text-left px-2 py-1.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-sm hover:bg-secondary transition-colors",
                 !value ? "text-primary font-medium" : "text-muted-foreground",
               )}
             >
@@ -239,7 +226,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
                   onClick={() => { if (!isTaken || isCurrent) { onChange(p.id); setOpen(false); } }}
                   disabled={isTaken && !isCurrent}
                   className={cn(
-                    "w-full text-left px-2 py-1.5 text-[11px] flex items-center gap-1.5 transition-colors",
+                    "w-full text-left px-2 py-1.5 text-[11px] pointer-coarse:min-h-11 pointer-coarse:text-sm flex items-center gap-1.5 transition-colors",
                     isCurrent && "bg-primary/10 text-primary font-medium",
                     isTaken && !isCurrent && "opacity-40 cursor-not-allowed",
                     !isTaken && !isCurrent && "hover:bg-secondary text-foreground",
@@ -283,8 +270,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               <div className="px-2 py-3 text-[11px] text-muted-foreground text-center">Keine Spieler gefunden</div>
             )}
           </div>
-        </div>,
-        document.body
+        </div>
       )}
     </div>
   );
