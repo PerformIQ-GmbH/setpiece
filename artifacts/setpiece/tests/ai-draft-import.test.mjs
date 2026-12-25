@@ -159,7 +159,8 @@ for (const width of [390, 1280]) {
       await dialog.getByRole('button', { name: '2. Rückraum' }).click();
       await expect(dialog.getByRole('img', { name: /Halbfeld, Rückraum/ })).toBeVisible();
       await dialog.getByRole('button', { name: '1. Erster Kontakt' }).click();
-      await dialog.getByRole('combobox', { name: /Abspiel oder Startbewegung/ }).selectOption('pass');
+      await dialog.getByRole('combobox', { name: /Abspiel oder Startbewegung/ }).click();
+      await page.getByRole('option', { name: 'Als Pass zeichnen' }).click();
       await expect(dialog.getByRole('heading', { name: 'Vorschau', exact: true })).toBeFocused();
       await expect(dialog.getByText('Offene Punkte in dieser Phase')).toHaveCount(0);
       await dialog.getByLabel(/Rückraum sichern/).check();
@@ -168,18 +169,19 @@ for (const width of [390, 1280]) {
       assert.equal(saves[0].draft.steps[0].arrows[0].kind, 'pass');
       assert.deepEqual(saves[0].acceptedSuggestionIds, ['idea-1']);
 
+      await page.getByText('Variante bearbeiten', { exact: true }).click();
       await page.getByRole('button', { name: 'Variante mit KI importieren' }).click();
       await dialog.getByRole('button', { name: 'Text', exact: true }).click();
       await dialog.getByLabel('Ablauf beschreiben oder Entwurf einfügen').fill('Kurzer Pass und anschliessend ein Lauf in den Rückraum.');
       await dialog.getByRole('button', { name: 'Vorschau erstellen' }).click();
       const variantSubmit = dialog.getByRole('button', { name: 'Variante übernehmen' });
       await expect(variantSubmit).toBeDisabled();
-      await dialog.getByRole('combobox', { name: 'Bestehende Rolle für «Anspielstation»' }).selectOption('role-existing');
+      await dialog.getByRole('combobox', { name: 'Bestehende Rolle für «Anspielstation»' }).click();
+      await page.getByRole('option', { name: standard.roles[0].name }).click();
       await variantSubmit.click();
-      const variantSelect = page.getByLabel('Variante', { exact: true });
-      await expect(variantSelect).toHaveValue(newVariant.id);
-      await expect(variantSelect).toBeFocused();
-      await page.getByText('Variante bearbeiten', { exact: false }).click();
+      const importedVariant = page.locator(`button[data-variant-id="${newVariant.id}"]`);
+      await expect(importedVariant).toHaveAttribute('aria-pressed', 'true');
+      await expect(importedVariant).toBeFocused();
       await expect(page.getByText('Coachinghinweise für diese Variante')).toBeVisible();
       assert.deepEqual(saves[1].roleMap, { 'role-1': 'role-existing' });
       assert.equal(saves[1].expectedVersion, standard.versionNumber);
