@@ -3,7 +3,7 @@ import { CoachLayout } from '@/components/Layout';
 import { usePdfGate } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
 import { useGetTeam, useGetMatchday, useListSetPieces, useListPlayers, useAddSetPieceToMatchday, useRemoveSetPieceFromMatchday, useCreateShareLink, useListShareLinks, getSetPiece } from '@workspace/api-client-react';
-import type { Player, ShareLink, CreateShareLinkBody, SetPieceRole, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
+import type { Player, ShareLink, CreateShareLinkBody, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
 import { getListSetPieceCollectionsQueryKey, useListSetPieceCollections } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,8 +25,10 @@ import type { SheetFormat } from '@/utils/lockerSheetPdf';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
-import { describeShareError, findSameLink, isLinkValid, isReleased, resolvePrintLink } from '@/lib/matchdayPack';
+import { describeShareError, findSameLink, isLinkValid, isReleased, releasedContent, resolvePrintLink } from '@/lib/matchdayPack';
 import { ShareLinkList } from '@/components/ShareLinkList';
+
+const NOT_RELEASED = 'Noch nicht für Spieler freigegeben';
 
 export default function MatchdayDetail() {
   const [, params] = useRoute('/teams/:teamId/matchdays/:matchdayId');
@@ -78,6 +80,7 @@ export default function MatchdayDetail() {
   const [detailMap, setDetailMap] = useState<Map<string, SetPieceDetail>>(new Map());
   const [detailsLoading, setDetailsLoading] = useState(false);
   const pieceIdsKey = (matchday?.setPieces ?? []).map(sp => sp.id).join(',');
+  const [appliedCount, setAppliedCount] = useState(0);
 
   useEffect(() => {
     const pieces = matchday?.setPieces ?? [];
@@ -100,7 +103,7 @@ export default function MatchdayDetail() {
     })();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [teamId, pieceIdsKey]);
+  }, [teamId, pieceIdsKey, appliedCount]);
 
   // QR-Code zum gültigen Spielerlink. Ohne Link entsteht das PDF ohne QR-Code,
   // und die Meldung sagt weshalb. Ein QR-Code zur Startseite hilft keinem Spieler.
@@ -152,19 +155,12 @@ export default function MatchdayDetail() {
 
       const sheetPieces = pieces.map((sp, idx) => {
         const detail = details[idx].status === 'fulfilled' ? details[idx].value : null;
-        const currentRoles = (detail?.roles || []).map((r: SetPieceRole) => ({ id: r.id, name: r.name, startPosition: r.startPosition }));
         const assignments = (detail?.assignments || []).map((a: RoleAssignment) => ({ roleId: a.roleId, playerId: a.playerId }));
-        const rawBoard = (detail?.boardData || sp.boardData || {}) as Record<string, unknown>;
-        // Wie die Spieler-App (variantContent.playerContent): nur bereit/aktiv,
-        // nur der freigegebene Stand; Varianten-Bretter ohne Freigabe fehlen dort.
-        const status = detail?.status ?? sp.status;
-        const publication = rawBoard.publishedContent as { boardData?: Record<string, unknown>; roles?: typeof currentRoles } | undefined;
-        const released = isReleased(status) && (!!publication?.boardData || !Array.isArray(rawBoard.variants));
+        const released = releasedContent(detail ?? sp, detail?.roles ?? []);
         if (!released) {
-          return { title: sp.title, category: sp.category, variants: [{ name: '', note: 'Noch nicht für Spieler freigegeben', phases: [] }] };
+          return { title: sp.title, category: sp.category, variants: [{ name: '', note: NOT_RELEASED, phases: [] }] };
         }
-        const boardData = publication?.boardData ?? rawBoard;
-        const roles = publication?.roles ? publication.roles.filter(r => currentRoles.some(c => c.id === r.id)) : currentRoles;
+        const { title, boardData, roles } = released;
         const hasBoard = Object.keys(boardData).length > 0;
         // Eine Kachel pro Variante; kleinere Leinwand hält Nummern im Raster lesbar.
         // Einmal migrieren und dieses Brett weitergeben: ältere Bretter ohne
@@ -172,7 +168,7 @@ export default function MatchdayDetail() {
         const board = hasBoard ? loadBoardData(boardData, roles) : null;
         const variants = board?.variants ?? [];
         return {
-          title: sp.title,
+          title,
           category: sp.category,
           variants: variants.map(v => ({
             name: variants.length > 1 ? v.name : '',
@@ -367,6 +363,10 @@ export default function MatchdayDetail() {
           detailMap.set(pieces[idx].id, result.value);
         }
       });
+      const contents = pieces.map(sp => {
+        const detail = detailMap.get(sp.id);
+        return releasedContent(detail ?? sp, detail?.roles ?? []);
+      });
 
       const playerList = (players || []).map((p: Player) => ({
         id: p.id,
@@ -388,7 +388,7 @@ export default function MatchdayDetail() {
         pdf.setFontSize(10);
         pdf.setTextColor(60, 60, 60);
         pieces.slice(0, 8).forEach((sp, i) => {
-          pdf.text(`${i + 1}.  ${sp.title}  ·  ${sp.category.replace(/_/g, ' ')}`, MARGIN, tocY);
+          pdf.text(`${i + 1}.  ${contents[i]?.title ?? sp.title}  ·  ${sp.category.replace(/_/g, ' ')}`, MARGIN, tocY);
           tocY += 5;
         });
       }
@@ -397,6 +397,10 @@ export default function MatchdayDetail() {
       for (let pi = 0; pi < pieces.length; pi++) {
         const sp = pieces[pi];
         const spDetail = detailMap.get(sp.id) || null;
+        const content = contents[pi];
+        const title = content?.title ?? sp.title;
+        const description = content ? content.description : NOT_RELEASED;
+        const roles = content?.roles ?? [];
 
         // Section starts on a new portrait page.
         addPage('p');
@@ -418,7 +422,7 @@ export default function MatchdayDetail() {
         pdf.setFontSize(26);
         pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
         const titleW = PW_P - MARGIN * 2;
-        const spTitleLines = pdf.splitTextToSize(sp.title, titleW);
+        const spTitleLines = pdf.splitTextToSize(title, titleW);
         pdf.text(spTitleLines, MARGIN, 38);
         let yOff = 38 + spTitleLines.length * 9;
 
@@ -427,18 +431,18 @@ export default function MatchdayDetail() {
         pdf.line(MARGIN, yOff, MARGIN + 30, yOff);
         yOff += 8;
 
-        if (sp.description) {
+        if (description) {
           pdf.setFont('helvetica', 'normal');
           pdf.setFontSize(12);
           pdf.setTextColor(45, 45, 45);
-          const descLines = pdf.splitTextToSize(sp.description, titleW);
+          const descLines = pdf.splitTextToSize(description, titleW);
           pdf.text(descLines, MARGIN, yOff);
           yOff += descLines.length * 5.5 + 3;
         }
 
-        if (sp.coachingNotes) {
+        if (content?.coachingNotes) {
           pdf.setFillColor(245, 250, 245);
-          const noteLines = pdf.splitTextToSize(sp.coachingNotes, titleW - 10);
+          const noteLines = pdf.splitTextToSize(content.coachingNotes, titleW - 10);
           const noteBlockH = noteLines.length * 5 + 12;
           pdf.roundedRect(MARGIN, yOff, titleW, noteBlockH, 2, 2, 'F');
           pdf.setFont('helvetica', 'bold');
@@ -453,11 +457,6 @@ export default function MatchdayDetail() {
         }
 
         // Roles & assignments table.
-        const roles = (spDetail?.roles || []).map((r: SetPieceRole) => ({
-          id: r.id,
-          name: r.name,
-          startPosition: r.startPosition,
-        }));
         const assignments = (spDetail?.assignments || []).map((a: RoleAssignment) => ({
           roleId: a.roleId,
           playerId: a.playerId,
@@ -493,8 +492,8 @@ export default function MatchdayDetail() {
 
           pdf.setFont('helvetica', 'normal');
           pdf.setFontSize(11);
-          for (let ri = 0; ri < (spDetail?.roles || []).length; ri++) {
-            const role = (spDetail?.roles || [])[ri];
+          for (let ri = 0; ri < roles.length; ri++) {
+            const role = roles[ri];
             const assignment = spDetail?.assignments?.find((a: RoleAssignment) => a.roleId === role.id);
             const player = assignment ? players?.find((p: Player) => p.id === assignment.playerId) : null;
             const playerName = player ? `${player.firstName} ${player.lastName}` : 'Unassigned';
@@ -521,8 +520,8 @@ export default function MatchdayDetail() {
         }
 
         // ─── DIAGRAM PAGES (landscape) ─────────────────────────────────
-        const boardData = (spDetail?.boardData || sp.boardData || {}) as Record<string, unknown>;
-        const hasBoard = boardData && Object.keys(boardData).length > 0;
+        const boardData = content?.boardData ?? {};
+        const hasBoard = Object.keys(boardData).length > 0;
 
         if (hasBoard) {
           const stepImages = renderSetPieceSteps({
@@ -540,7 +539,7 @@ export default function MatchdayDetail() {
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(10);
             pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-            pdf.text(sp.title.toUpperCase(), MARGIN, 14);
+            pdf.text(title.toUpperCase(), MARGIN, 14);
             pdf.setFont('helvetica', 'normal');
             pdf.setTextColor(120, 120, 120);
             pdf.text(sp.category.replace(/_/g, ' ').toUpperCase(), PW_L - MARGIN, 14, { align: 'right' });
@@ -889,7 +888,7 @@ export default function MatchdayDetail() {
               for (const id of benchIds) if (!persistedBench.has(id)) return true;
               return false;
             })()}
-            onApplied={() => refetch()}
+            onApplied={() => setAppliedCount(count => count + 1)}
           />
         </>
       )}
@@ -991,7 +990,7 @@ export default function MatchdayDetail() {
           ) : (
             <div className="space-y-2 pt-2">
               {pickerPieces.map(sp => (
-                <button key={sp.id} onClick={() => handleAdd(sp.id)} className="w-full flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-primary/30 hover:bg-white/[0.05] transition-all text-left active:scale-[0.99]">
+                <button key={sp.id} onClick={() => handleAdd(sp.id)} disabled={addToMatchday.isPending} className="w-full flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-primary/30 hover:bg-white/[0.05] transition-all text-left active:scale-[0.99]">
                   <div>
                     <p className="font-semibold text-sm text-white">{sp.title}</p>
                     <p className="text-xs text-muted-foreground capitalize mt-0.5">{sp.category.replace(/_/g, ' ')}</p>

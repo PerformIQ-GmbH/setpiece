@@ -1,9 +1,26 @@
-import type { ShareLink } from '@workspace/api-client-react';
+import type { SetPiece, ShareLink } from '@workspace/api-client-react';
 import { describeError, planLimitOf } from './apiErrors.ts';
 
 /** Am Spieltag steht ein freigegebener Standard auf `active_matchday`. Beides ist für Spieler sichtbar. */
 export function isReleased(status: string | null | undefined): boolean {
   return status === 'ready' || status === 'active_matchday';
+}
+
+/**
+ * Was Spieler von einem Standard sehen, wie `playerContent` auf dem Server: nur der
+ * freigegebene Stand, ohne Freigabe `null`. Gedrucktes zeigt dasselbe.
+ */
+export function releasedContent<R extends { id: string }>(piece: Pick<SetPiece, 'title' | 'status' | 'description' | 'coachingNotes' | 'boardData'>, roles: R[]) {
+  const board = (piece.boardData ?? {}) as Record<string, unknown>;
+  const published = board.publishedContent as Pick<SetPiece, 'title' | 'description' | 'coachingNotes'> & { boardData: Record<string, unknown>; roles: R[] } | undefined;
+  if (!isReleased(piece.status) || (!published && board.schemaVersion === 2)) return null;
+  const { title, description, coachingNotes } = published ?? piece;
+  return {
+    title, description, coachingNotes,
+    boardData: published?.boardData ?? board,
+    // Gelöschte Rollen kommen aus der Freigabe nicht zurück.
+    roles: published ? published.roles.filter(role => roles.some(current => current.id === role.id)) : roles,
+  };
 }
 
 type LinkState = Pick<ShareLink, 'token' | 'matchdayScope' | 'playerScope' | 'allowedSetPieceIds' | 'expiresAt' | 'revokedAt'>;

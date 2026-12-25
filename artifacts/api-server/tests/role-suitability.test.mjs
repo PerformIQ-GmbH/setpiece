@@ -29,3 +29,13 @@ test('coach tags from the roster are honoured and the self-report marker alone i
   const [piece] = suggestAssignments({ setPieces: [{ id: 'p', title: 'Ecke', roles: [role('Läufer')], existingAssignments: [] }], starterPlayers: [player('f')], benchPlayers: [], mode: 'fill_empty' });
   assert.equal(piece.roles[0].missingProfileData, true);
 });
+
+test('filling empty roles never suggests a player who already has a role in this set piece', () => {
+  const best = player('schnell', { speed: 10, dominantFoot: 'right', tags: ['runner'] }), other = player('ruhig', { speed: 5 });
+  // «Läufer» wird vor «Abpraller» besetzt; die feste Zuteilung steht erst danach in der Reihenfolge.
+  const roles = [role('Läufer'), role('Abpraller Rückraum')];
+  const suggest = mode => suggestAssignments({ setPieces: [{ id: 'p', title: 'Ecke', roles, existingAssignments: [{ roleId: 'Abpraller Rückraum', playerId: 'schnell' }] }], starterPlayers: [best, other], benchPlayers: [], mode })[0].roles[0];
+  assert.equal(suggest('fill_empty').suggestedPlayerId, 'ruhig');
+  assert.equal(suggest('fill_empty').suggestedBackupPlayerId, null);
+  assert.equal(suggest('replace_all').suggestedPlayerId, 'schnell');
+});

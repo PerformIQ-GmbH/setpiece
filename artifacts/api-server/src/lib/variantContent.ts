@@ -161,9 +161,10 @@ export function taskReadiness(task: Task, attempts: Attempt[], playerId: string,
     // A simultaneous request for help must never be hidden behind a passing answer.
     || Number(b.scope.status === "needs_review") - Number(a.scope.status === "needs_review"));
   const latest = matches[0];
+  const lastOpenedAt = latest?.attempt.completedAt ?? latest?.attempt.createdAt ?? null;
   const status = latest?.scope.status === "needs_review" ? "needs_review" : latest?.scope.kind === "quiz" && latest.attempt.passed === true ? "passed" : latest ? "opened" : "not_opened";
   return { id: `task:${playerId}:${setPieceId}:${task.role.id}:${task.variantId}`, playerId, setPieceId, roleId: task.role.id, roleName: task.role.name, variantId: task.variantId, variantName: task.variantName,
-    contentVersion: task.contentVersion, status, quizCompletedAt: latest?.scope.kind === "quiz" ? latest.attempt.completedAt ?? null : null };
+    contentVersion: task.contentVersion, status, lastOpenedAt, viewCount: matches.length, quizCompletedAt: latest?.scope.kind === "quiz" ? latest.attempt.completedAt ?? null : null };
 }
 export function aggregateTaskStatus(tasks: Array<{ status: string }>): "passed" | "needs_review" | "opened" | "not_opened" {
   if (!tasks.length || tasks.some(t => t.status === "not_opened")) return "not_opened";

@@ -80,4 +80,54 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     const fault = await request('fehler', 'POST', '/teams/fehler/players', { firstName: 'A\u0000', lastName: 'B' });
     assert.deepEqual(fault, { status: 500, body: { error: 'Internal Server Error' } });
   });
+
+  await t.test('a set piece is in a matchday once and becomes ready again when its last matchday is deleted', async () => {
+    await addUser('spieltag');
+    await addTeam('spieltag', 'spieltag', 'team');
+    await insert('matchdays', { id: 'hin', team_id: 'spieltag', title: 'Hinspiel' }, { id: 'rueck', team_id: 'spieltag', title: 'Rückspiel' });
+    for (const [id, status] of [['einwurf', 'ready'], ['freistoss', 'ready'], ['skizze', 'draft']]) {
+      await insert('set_pieces', { id, team_id: 'spieltag', title: id, category: 'offensive_corner_left', status });
+    }
+    const add = (matchday, setPieceId) => request('spieltag', 'POST', `/teams/spieltag/matchdays/${matchday}/set-pieces`, { setPieceId });
+    const status = async () => Object.fromEntries((await pool.query("SELECT id, status FROM set_pieces WHERE team_id = 'spieltag'")).rows.map(row => [row.id, row.status]));
+
+    const clicks = await Promise.all([add('hin', 'einwurf'), add('hin', 'einwurf'), add('hin', 'einwurf')]);
+    assert.deepEqual(clicks.map(r => r.status), [201, 201, 201]);
+    assert.equal(new Set(clicks.map(r => r.body.id)).size, 1, 'a double click returns the same entry');
+    assert.equal((await pool.query("SELECT id FROM matchday_set_pieces WHERE matchday_id = 'hin'")).rowCount, 1);
+
+    for (const [matchday, piece] of [['rueck', 'einwurf'], ['hin', 'freistoss'], ['hin', 'skizze']]) assert.equal((await add(matchday, piece)).status, 201);
+    assert.deepEqual(await status(), { einwurf: 'active_matchday', freistoss: 'active_matchday', skizze: 'draft' });
+    assert.equal((await request('neu', 'DELETE', '/teams/spieltag/matchdays/hin')).status, 403);
+    assert.equal((await request('spieltag', 'DELETE', '/teams/spieltag/matchdays/hin')).status, 204);
+    assert.deepEqual(await status(), { einwurf: 'active_matchday', freistoss: 'ready', skizze: 'draft' }, 'the other matchday still needs einwurf');
+    assert.equal((await request('spieltag', 'DELETE', '/teams/spieltag/matchdays/rueck')).status, 204);
+    assert.equal((await status()).einwurf, 'ready');
+  });
+
+  await t.test('feedback shows when a task was opened and counts only players who have one', async () => {
+    await addUser('echo');
+    await addTeam('echo', 'echo', 'team');
+    await insert('players', ...['dana', 'elia', 'fynn'].map(id => ({ id, team_id: 'echo', first_name: id, last_name: 'Muster' })));
+    const variant = { id: 'v1', name: 'Kurz', steps: [{ id: 's1', sortOrder: 0 }], annotations: [], entities: [], stepPositions: {} };
+    const role = { id: 'echo-rolle', name: 'Kurz', description: null, coachingPoint: null, startPosition: null, movementPath: null };
+    const boardData = { schemaVersion: 2, defaultVariantId: 'v1', variants: [variant] };
+    await insert('set_pieces', { id: 'echo-ecke', team_id: 'echo', title: 'Ecke', category: 'offensive_corner_left', status: 'ready',
+      board_data: { ...boardData, publishedContent: { version: 'p1', requiredVariantIds: ['v1'], title: 'Ecke', boardData, roles: [role, { ...role, id: 'echo-lang' }] } } });
+    await insert('set_piece_roles', { id: 'echo-rolle', set_piece_id: 'echo-ecke', name: 'Kurz' }, { id: 'echo-lang', set_piece_id: 'echo-ecke', name: 'Lang' });
+    await insert('role_assignments', { role_id: 'echo-rolle', player_id: 'dana' }, { role_id: 'echo-lang', player_id: 'elia' });
+    await insert('share_links', { team_id: 'echo', token: 'echo' });
+
+    const [{ tasks: [task] }] = (await request(null, 'GET', '/p/echo/player/dana')).body.setPieces;
+    const { roleId, variantId, contentVersion } = task;
+    for (let i = 0; i < 2; i++) assert.equal((await request(null, 'POST', '/p/echo/ready', { playerId: 'dana', setPieceId: 'echo-ecke', roleId, variantId, contentVersion })).status, 200);
+
+    const { summary, players } = (await request('echo', 'GET', '/teams/echo/readiness')).body;
+    assert.deepEqual(summary, { total: 2, notOpened: 1, opened: 1, passed: 0, needsReview: 0 });
+    const rows = Object.fromEntries(players.map(entry => [entry.player.id, entry.readiness]));
+    assert.equal(rows.dana[0].viewCount, 2);
+    assert.ok(Date.now() - Date.parse(rows.dana[0].lastOpenedAt) < 60_000);
+    assert.deepEqual([rows.elia[0].viewCount, rows.elia[0].lastOpenedAt], [0, null]);
+    assert.deepEqual(rows.fynn, []);
+  });
 });

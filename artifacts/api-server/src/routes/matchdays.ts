@@ -155,15 +155,30 @@ router.delete("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<
 
   const matchdayId = parseParam(req.params.matchdayId);
   const deleted = await db.transaction(async (tx) => {
+    // Locking the matchday waits for a set piece that is being added right now, so it is part of the list below.
     const [matchday] = await tx
-      .delete(matchdaysTable)
+      .select({ id: matchdaysTable.id })
+      .from(matchdaysTable)
       .where(and(eq(matchdaysTable.id, matchdayId), eq(matchdaysTable.teamId, teamId)))
-      .returning();
+      .for("update");
+    if (!matchday) return undefined;
+    const entries = await tx.select().from(matchdaySetPiecesTable).where(eq(matchdaySetPiecesTable.matchdayId, matchdayId));
+    await tx.delete(matchdaysTable).where(eq(matchdaysTable.id, matchdayId));
     // Its player links would open an empty page and keep counting towards the plan limit.
-    if (matchday) await tx
+    await tx
       .update(shareLinksTable)
       .set({ revokedAt: new Date() })
       .where(and(eq(shareLinksTable.teamId, teamId), eq(shareLinksTable.matchdayScope, matchdayId), isNull(shareLinksTable.revokedAt)));
+    // Same as removing them one by one: ready again unless another matchday still uses them.
+    const setPieceIds = entries.map(entry => entry.setPieceId);
+    const stillUsed = await tx.select().from(matchdaySetPiecesTable).where(inArray(matchdaySetPiecesTable.setPieceId, setPieceIds));
+    await tx
+      .update(setPiecesTable)
+      .set({ status: "ready" })
+      .where(and(
+        inArray(setPiecesTable.id, setPieceIds.filter(id => !stillUsed.some(entry => entry.setPieceId === id))),
+        eq(setPiecesTable.status, "active_matchday"),
+      ));
     return matchday;
   });
 
@@ -202,6 +217,10 @@ router.post("/teams/:teamId/matchdays/:matchdayId/set-pieces", async (req, res):
       .from(setPiecesTable)
       .where(and(eq(setPiecesTable.id, setPieceId), eq(setPiecesTable.teamId, teamId))).for("update");
     if (!sp) return undefined;
+    // The lock above makes a double click wait here and find the first entry.
+    const [existing] = await tx.select().from(matchdaySetPiecesTable)
+      .where(and(eq(matchdaySetPiecesTable.matchdayId, matchdayId), eq(matchdaySetPiecesTable.setPieceId, setPieceId)));
+    if (existing) return existing;
 
     const [entry] = await tx
       .insert(matchdaySetPiecesTable)

@@ -1,80 +1,68 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { chromium } from '@playwright/test';
+import { launch, openApp, team } from './app-page.mjs';
 
-// Echte Trainerseiten mit fiktiver API im Arbeitsspeicher, ohne Datenbank.
-// Vite vorher auf 127.0.0.1 starten, siehe editor-audit.README.md.
-const baseUrl = process.env.SETPIECE_EDITOR_TEST_URL ?? 'http://127.0.0.1:5189';
 const outputDir = process.env.SETPIECE_EDITOR_TEST_SCREENSHOTS;
-const team = '/teams/fixture';
 const matchPath = `${team}/matchdays/match`;
 let browser;
 
-before(async () => {
-  assert.match(baseUrl, /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/?$/);
-  browser = await chromium.launch({ channel: process.env.SETPIECE_EDITOR_TEST_BROWSER });
-});
+before(async () => { browser = await launch(); });
 after(() => browser?.close());
 
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
 const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', width = 1280 } = {}) {
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, width = 1280 } = {}) {
   const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [] }));
   const piece = {
     id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', status: pieceStatus, boardData: {}, media: [],
     roles: [{ id: 'r1', name: 'Schütze', startPosition: { x: 2, y: 2 } }, { id: 'r2', name: 'Erster Pfosten', startPosition: { x: 45, y: 12 } }],
     assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1', backupPlayerId: 'p4', notes: 'Kurzer Anlauf' }, { id: 'a2', roleId: 'r2', playerId: 'p2', backupPlayerId: null, notes: null }],
+    ...pieceChanges,
   };
   const matchday = { id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: null, squad: { starters: ['p1', 'p2'], bench: ['p3', 'p4'] }, setPieces: [piece] };
-  const state = { links: [...links], piece, writes: [], pageErrors: [] };
-  const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block', acceptDownloads: true, locale: 'de-CH' });
-  const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
-  page.on('pageerror', error => state.pageErrors.push(error.message));
-  await page.addInitScript(() => {
-    // Geführte Touren würden die Bedienung überdecken.
-    const get = Storage.prototype.getItem;
-    Storage.prototype.getItem = function (key) { return key.includes('tour') ? 'true' : get.call(this, key); };
-  });
-  await page.route('**/api/**', async route => {
-    const request = route.request(), method = request.method();
-    const pathname = new URL(request.url()).pathname.replace('/api', '');
-    const body = method === 'GET' ? null : request.postDataJSON();
-    if (body) state.writes.push({ method, pathname, body });
-    const key = `${method} ${pathname.replace(team, '')}`;
-    const replies = {
-      'GET /auth/user': () => ({ json: { user: { id: 'coach', firstName: 'Alex', email: 'alex@example.invalid' } } }),
-      'GET /admin/status': () => ({ json: { isPlatformAdmin: false } }),
-      'GET ': () => ({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'free' } }),
-      'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
-      'GET /matchdays': () => ({ json: [matchday] }), 'GET /matchdays/match': () => ({ json: matchday }),
-      'GET /set-pieces': () => ({ json: [piece] }), 'GET /set-pieces/piece': () => ({ json: piece }),
-      'GET /share-links': () => ({ json: state.links }),
-      'POST /share-links': () => {
-        if (shareFailure) return shareFailure;
-        const valid = l => !l.revokedAt && (!l.expiresAt || new Date(l.expiresAt) > new Date());
-        if (state.links.filter(valid).length >= limit) return planLimit('share_links', limit);
-        const created = link(`created-${state.links.length + 1}`, { expiresAt: body.expiresAt ?? null, playerScope: body.playerScope ?? null });
-        state.links.push(created);
-        return { status: 201, json: created };
-      },
-      ...Object.fromEntries(state.links.map(l => [`POST /share-links/${l.id}/revoke`, () => revokeFailure ?? { json: Object.assign(l, { revokedAt: new Date().toISOString() }) }])),
-      'POST /matchdays': () => createFailure, 'POST /players': () => createFailure,
-      'POST /set-pieces/piece/ghost': () => {
-        const mapped = piece.assignments.filter(a => a.playerId === body.playerOutId);
-        const role = id => piece.roles.find(r => r.id === id);
-        return { json: { beforePositions: [], warnings: [], suitabilityHints: [],
-          afterPositions: piece.assignments.map(a => ({ roleId: a.roleId, roleName: role(a.roleId).name, position: role(a.roleId).startPosition, isGhost: mapped.includes(a) })),
-          updatedRoleMapping: mapped.map(a => ({ roleId: a.roleId, roleName: role(a.roleId).name, previousPlayerId: body.playerOutId, newPlayerId: body.playerInId })) } };
-      },
-      'PUT /set-pieces/piece/assignments': () => ({ json: Object.assign(piece.assignments.find(a => a.roleId === body.roleId), body) }),
-    };
-    return route.fulfill(replies[key]?.() ?? { status: 404, json: { error: 'fixture route not found' } });
-  });
-  await page.goto(new URL(url, baseUrl).href, { waitUntil: 'domcontentloaded' });
-  return { context, page, state };
+  const state = { links: [...links], piece, assignFailure };
+  const { context, page, state: { writes, pageErrors } } = await openApp(browser, url, body => ({
+    'GET ': () => ({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'free' } }),
+    'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
+    'GET /matchdays': () => ({ json: [matchday] }), 'GET /matchdays/match': () => ({ json: matchday }),
+    'GET /set-pieces': () => ({ json: [piece, ...otherPieces] }), 'GET /set-pieces/piece': () => ({ json: piece }),
+    ...Object.fromEntries(otherPieces.map(other => [`GET /set-pieces/${other.id}`, () => ({ json: other })])),
+    'GET /collections': () => ({ json: [] }), 'GET /readiness': () => ({ json: readiness }),
+    'POST /matchdays/match/set-pieces': async () => {
+      await new Promise(resolve => setTimeout(resolve, 300));
+      matchday.setPieces.push(otherPieces.find(other => other.id === body.setPieceId));
+      return { status: 201, json: { id: 'entry', matchdayId: 'match', setPieceId: body.setPieceId, sortOrder: 0 } };
+    },
+    'POST /matchdays/match/assignment-suggestions': () => ({ json: suggestions }),
+    'GET /share-links': () => ({ json: state.links }),
+    'POST /share-links': () => {
+      if (shareFailure) return shareFailure;
+      const valid = l => !l.revokedAt && (!l.expiresAt || new Date(l.expiresAt) > new Date());
+      if (state.links.filter(valid).length >= limit) return planLimit('share_links', limit);
+      const created = link(`created-${state.links.length + 1}`, { expiresAt: body.expiresAt ?? null, playerScope: body.playerScope ?? null });
+      state.links.push(created);
+      return { status: 201, json: created };
+    },
+    ...Object.fromEntries(state.links.map(l => [`POST /share-links/${l.id}/revoke`, () => revokeFailure ?? { json: Object.assign(l, { revokedAt: new Date().toISOString() }) }])),
+    'POST /matchdays': () => createFailure, 'POST /players': () => createFailure,
+    'POST /set-pieces/piece/ghost': () => {
+      const mapped = piece.assignments.filter(a => a.playerId === body.playerOutId);
+      const role = id => piece.roles.find(r => r.id === id);
+      return { json: { beforePositions: [], warnings: [], suitabilityHints: [],
+        afterPositions: piece.assignments.map(a => ({ roleId: a.roleId, roleName: role(a.roleId).name, position: role(a.roleId).startPosition, isGhost: mapped.includes(a) })),
+        updatedRoleMapping: mapped.map(a => ({ roleId: a.roleId, roleName: role(a.roleId).name, previousPlayerId: body.playerOutId, newPlayerId: body.playerInId })) } };
+    },
+    'PUT /set-pieces/piece/assignments': () => {
+      if (state.assignFailure === body.roleId) return { status: 500, json: { error: 'Internal Server Error' } };
+      const saved = piece.assignments.find(a => a.roleId === body.roleId);
+      if (!saved) piece.assignments.push({ id: `a-${body.roleId}`, backupPlayerId: null, notes: null, ...body });
+      return { json: Object.assign(saved ?? piece.assignments.at(-1), body) };
+    },
+  }), { width });
+  return { context, page, state: Object.assign(state, { writes, pageErrors }) };
 }
 
 async function shot(page, name) {
@@ -86,6 +74,8 @@ async function print(page, item, name) {
   const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('menuitem', { name: item }).click()]);
   if (outputDir) await download.saveAs(path.join(outputDir, `${name}.pdf`));
   await page.getByRole('button', { name: 'Drucken' }).waitFor();
+  // jsPDF komprimiert nicht: Der gedruckte Text steht lesbar in der Datei.
+  return readFile(await download.path(), 'latin1');
 }
 const shareWrites = state => state.writes.filter(w => w.pathname.endsWith('/share-links'));
 const toast = (page, text) => page.getByText(text, { exact: true }).first();
@@ -115,6 +105,83 @@ test('Mehrfaches Drucken braucht nur einen Spielerlink', async () => {
   assert.equal(state.links.length, 1);
   assert.equal(await toast(page, 'PDF ohne QR-Code erstellt').count(), 0);
   await context.close();
+});
+
+test('Detailmappe und Garderobe drucken nur, was Spieler sehen', async () => {
+  const publishedContent = { version: 'p1', requiredVariantIds: [], title: 'Freigegebene Ecke', description: 'Alle zum ersten Pfosten', coachingNotes: null,
+    boardData: { annotations: [], entities: [], steps: [{ id: 's1', name: 'Anlauf', sortOrder: 0 }] }, roles: [{ id: 'r1', name: 'Ausführung', startPosition: { x: 2, y: 2 } }, { id: 'geloescht', name: 'Alte Rolle', startPosition: null }] };
+  const { context, page } = await open(matchPath, { links: [link('permanent')], pieceChanges: { title: 'Halbfertiger Entwurf', description: 'Noch nicht zeigen', boardData: { variants: [], publishedContent } } });
+  const pack = await print(page, /Detailmappe/, 'mappe-freigegeben');
+  for (const text of ['Freigegebene Ecke', 'Alle zum ersten Pfosten', 'Ausführung', 'Robin Muster']) assert.ok(pack.includes(text), `Detailmappe zeigt «${text}»`);
+  const sheet = await print(page, /A4/, 'garderobe-freigegeben');
+  assert.ok(sheet.includes('Freigegebene Ecke'), 'Garderobe zeigt den freigegebenen Titel');
+  for (const text of ['Halbfertiger Entwurf', 'Noch nicht zeigen', 'Erster Pfosten', 'Alte Rolle']) assert.ok(!pack.includes(text) && !sheet.includes(text), `«${text}» ist nicht freigegeben`);
+  await context.close();
+
+  const draft = await open(matchPath, { links: [link('permanent')], pieceStatus: 'draft', pieceChanges: { description: 'Noch nicht zeigen' } });
+  const unreleased = await print(draft.page, /Detailmappe/, 'mappe-entwurf');
+  assert.ok(unreleased.includes('Noch nicht für Spieler freigegeben'));
+  assert.ok(!unreleased.includes('Noch nicht zeigen'));
+  await draft.context.close();
+});
+
+test('Assistent: Vorschläge stehen sofort in der Liste, ein gescheiterter Teil wird gemeldet', async () => {
+  const suggestion = (roleId, roleName, suggestedPlayerId) => ({ roleId, roleName, primaryClass: 'generic', suggestedPlayerId, suggestedBackupPlayerId: null, score: 80, badge: 'good', reasons: [], cautions: [], alternatives: [], skipped: false, existingPlayerId: null });
+  const suggestions = { matchdayId: 'match', mode: 'fill_empty', playersConsidered: 4, setPieces: [{ setPieceId: 'piece', setPieceTitle: 'Fiktive Ecke', roles: [suggestion('r1', 'Schütze', 'p1'), suggestion('r2', 'Erster Pfosten', 'p2')] }] };
+  const { context, page, state } = await open(matchPath, { suggestions, assignFailure: 'r2', pieceChanges: { assignments: [] } });
+  await page.getByText('0/2', { exact: true }).waitFor();
+  await page.getByTestId('matchday-assistant-toggle').click();
+  await page.getByTestId('compute-suggestions').click();
+  const fill = page.getByTestId('apply-all');
+  await fill.click();
+  await page.getByText(/Not every assignment was saved/).waitFor();
+  await page.getByText('1/2', { exact: true }).waitFor();
+  assert.equal(await fill.textContent(), 'Fill empty roles (2)');
+  await shot(page, 'assistent-teilfehler');
+
+  state.assignFailure = undefined;
+  await fill.click();
+  await page.getByText('Applied to all').waitFor();
+  await page.getByText('2/2', { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Not every assignment was saved/).count(), 0);
+  assert.deepEqual(state.writes.filter(w => w.method === 'PUT').map(w => w.body.roleId), ['r1', 'r2', 'r2'], 'Gespeichertes wird nicht nochmals geschickt');
+  await context.close();
+});
+
+test('Doppelklick nimmt einen Standard nur einmal in den Spieltag auf', async () => {
+  const other = { id: 'free', teamId: 'fixture', title: 'Fiktiver Freistoss', category: 'offensive_free_kick_wide_left', status: 'draft', boardData: {}, media: [], roles: [], assignments: [] };
+  const { context, page, state } = await open(matchPath, { otherPieces: [other] });
+  await page.getByRole('button', { name: 'Add Set Piece' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).dblclick({ delay: 60 });
+  await page.getByText('Match Pack (2 set pieces)').waitFor();
+  assert.equal(state.writes.filter(w => w.pathname.endsWith('/matchdays/match/set-pieces')).length, 1);
+  await context.close();
+});
+
+test('Rückmeldungen: Zeitpunkt und Aufrufe je Aufgabe, ohne Aufgabe keine Mahnung', async () => {
+  const player = (id, firstName) => ({ id, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: null, status: 'active', tags: [] });
+  const task = { id: 't1', playerId: 'p1', setPieceId: 'piece', roleId: 'r1', roleName: 'Schütze', variantId: 'v1', variantName: 'Kurz', status: 'opened', lastOpenedAt: '2026-12-20T18:00:00Z', viewCount: 2 };
+  const readiness = { summary: { total: 1, notOpened: 0, opened: 1, passed: 0, needsReview: 0 }, players: [{ player: player('p1', 'Robin'), readiness: [task] }, { player: player('p3', 'Sascha'), readiness: [] }] };
+  const day = new Date(task.lastOpenedAt).toLocaleDateString('de-CH');
+  const { context, page } = await open(`${team}/readiness`, { readiness });
+  const row = name => page.getByRole('row').filter({ hasText: name });
+  await row('Robin Muster').getByText(day).waitFor();
+  assert.deepEqual((await row('Sascha Muster').getByRole('cell').allTextContents()).slice(1), ['—', '0 pieces', '—', '—']);
+  await page.getByText('With tasks', { exact: true }).waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Print/ }).click()]);
+  const pdf = await readFile(await download.path(), 'latin1');
+  assert.ok(pdf.includes(day) && pdf.includes('no task') && !pdf.includes('Never') && !pdf.includes('not opened'));
+  await row('Robin Muster').click();
+  await page.getByRole('dialog').getByText('Kurz · Rolle: Schütze').waitFor();
+  await page.getByRole('dialog').getByText('2 views').waitFor();
+  await page.getByRole('dialog').getByText(`Last opened ${day}`).waitFor();
+  await context.close();
+
+  const phone = await open(`${team}/readiness`, { readiness, width: 390 });
+  await phone.page.getByText('Keine Aufgabe', { exact: true }).waitFor();
+  assert.equal(await phone.page.getByText('Nicht geöffnet').count(), 0);
+  await shot(phone.page, 'rueckmeldungen-telefon');
+  await phone.context.close();
 });
 
 test('Ohne möglichen Link erscheint eine Meldung statt eines falschen QR-Codes', async () => {
