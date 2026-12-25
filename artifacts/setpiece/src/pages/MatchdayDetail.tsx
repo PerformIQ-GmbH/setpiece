@@ -782,7 +782,7 @@ export default function MatchdayDetail() {
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <div className="flex items-center gap-4 mb-8">
         <Link href={`/teams/${teamId}/matchdays`}>
-          <Button variant="ghost" size="icon" className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label="Zurück zu den Spieltagen" className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-display font-bold text-white truncate">{matchday?.title}</h1>

@@ -19,6 +19,7 @@ export function QuickLegend({ german = false }: { german?: boolean }) {
           </div>
           <button
             onClick={() => setShowLegend(false)}
+            aria-label={tr('Close')}
             className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary transition-colors"
           >
             <X className="w-3 h-3" />

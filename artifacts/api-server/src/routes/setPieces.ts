@@ -433,6 +433,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
         description: source.description,
         boardData: source.boardData ? withoutPublication(source.boardData) : null,
         coachingNotes: source.coachingNotes,
+        media: source.media,
         status: "draft",
         createdBy: req.user!.id,
         updatedBy: req.user!.id,

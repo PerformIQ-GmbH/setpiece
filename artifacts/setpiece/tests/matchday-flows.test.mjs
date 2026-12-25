@@ -14,7 +14,7 @@ after(() => browser?.close());
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
 const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, width = 1280 } = {}) {
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, width = 1280 } = {}) {
   const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [] }));
   const piece = {
     id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', status: pieceStatus, boardData: {}, media: [],
@@ -32,7 +32,7 @@ async function open(url, { links = [], shareFailure, revokeFailure, limit = Infi
     ...Object.fromEntries(otherPieces.map(other => [`GET /set-pieces/${other.id}`, () => ({ json: other })])),
     'GET /collections': () => ({ json: [] }), 'GET /readiness': () => ({ json: readiness }),
     'POST /matchdays/match/set-pieces': async () => {
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await adding;
       matchday.setPieces.push(otherPieces.find(other => other.id === body.setPieceId));
       return { status: 201, json: { id: 'entry', matchdayId: 'match', setPieceId: body.setPieceId, sortOrder: 0 } };
     },
@@ -150,9 +150,11 @@ test('Assistent: Vorschläge stehen sofort in der Liste, ein gescheiterter Teil 
 
 test('Doppelklick nimmt einen Standard nur einmal in den Spieltag auf', async () => {
   const other = { id: 'free', teamId: 'fixture', title: 'Fiktiver Freistoss', category: 'offensive_free_kick_wide_left', status: 'draft', boardData: {}, media: [], roles: [], assignments: [] };
-  const { context, page, state } = await open(matchPath, { otherPieces: [other] });
+  const adding = Promise.withResolvers();
+  const { context, page, state } = await open(matchPath, { otherPieces: [other], adding: adding.promise });
   await page.getByRole('button', { name: 'Add Set Piece' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).dblclick({ delay: 60 });
+  adding.resolve();
   await page.getByText('Match Pack (2 set pieces)').waitFor();
   assert.equal(state.writes.filter(w => w.pathname.endsWith('/matchdays/match/set-pieces')).length, 1);
   await context.close();
@@ -171,7 +173,8 @@ test('Rückmeldungen: Zeitpunkt und Aufrufe je Aufgabe, ohne Aufgabe keine Mahnu
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Print/ }).click()]);
   const pdf = await readFile(await download.path(), 'latin1');
   assert.ok(pdf.includes(day) && pdf.includes('no task') && !pdf.includes('Never') && !pdf.includes('not opened'));
-  await row('Robin Muster').click();
+  await page.getByRole('button', { name: 'Robin Muster' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByText('Kurz · Rolle: Schütze').waitFor();
   await page.getByRole('dialog').getByText('2 views').waitFor();
   await page.getByRole('dialog').getByText(`Last opened ${day}`).waitFor();

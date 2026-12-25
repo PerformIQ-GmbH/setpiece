@@ -243,7 +243,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
               <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                 <span>{error}</span>
-                <button onClick={() => setError(null)} className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
+                <button onClick={() => setError(null)} aria-label="Close" className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
               </div>
             )}
 

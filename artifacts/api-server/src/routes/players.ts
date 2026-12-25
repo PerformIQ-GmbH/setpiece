@@ -10,14 +10,14 @@ const router: IRouter = Router();
 const createPlayerSchema = z.object({
   firstName: z.string().min(1).max(100),
   lastName: z.string().min(1).max(100),
-  shirtNumber: z.number().int().min(1).max(99).optional(),
-  dominantFoot: z.enum(["left", "right", "both"]).optional(),
-  height: z.number().min(100).max(230).optional(),
+  shirtNumber: z.number().int().min(1).max(99).nullish(),
+  dominantFoot: z.enum(["left", "right", "both"]).nullish(),
+  height: z.number().min(100).max(230).nullish(),
   status: z.enum(["active", "injured", "suspended", "inactive"]).optional(),
   tags: z.array(z.string()).optional(),
-  headingStrength: z.number().int().min(1).max(10).optional(),
-  speed: z.number().int().min(1).max(10).optional(),
-  notes: z.string().optional(),
+  headingStrength: z.number().int().min(1).max(10).nullish(),
+  speed: z.number().int().min(1).max(10).nullish(),
+  notes: z.string().nullish(),
 });
 
 const updatePlayerSchema = createPlayerSchema.partial();

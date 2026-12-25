@@ -210,9 +210,9 @@ export const UpdateTeamParams = zod.object({
 
 export const UpdateTeamBody = zod.object({
   name: zod.string().min(1).optional(),
-  clubName: zod.string().optional(),
-  coachName: zod.string().optional(),
-  logoUrl: zod.string().optional(),
+  clubName: zod.string().nullish(),
+  coachName: zod.string().nullish(),
+  logoUrl: zod.string().nullish(),
   teamColors: zod
     .object({
       primary: zod.string().optional(),
@@ -372,14 +372,14 @@ export const CreatePlayerParams = zod.object({
 export const CreatePlayerBody = zod.object({
   firstName: zod.string().min(1),
   lastName: zod.string().min(1),
-  shirtNumber: zod.number().optional(),
-  dominantFoot: zod.string().optional(),
-  height: zod.number().optional(),
+  shirtNumber: zod.number().nullish(),
+  dominantFoot: zod.string().nullish(),
+  height: zod.number().nullish(),
   status: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
-  headingStrength: zod.number().optional(),
-  speed: zod.number().optional(),
-  notes: zod.string().optional(),
+  headingStrength: zod.number().nullish(),
+  speed: zod.number().nullish(),
+  notes: zod.string().nullish(),
 });
 
 /**
@@ -418,14 +418,14 @@ export const UpdatePlayerParams = zod.object({
 export const UpdatePlayerBody = zod.object({
   firstName: zod.string().optional(),
   lastName: zod.string().optional(),
-  shirtNumber: zod.number().optional(),
-  dominantFoot: zod.string().optional(),
-  height: zod.number().optional(),
+  shirtNumber: zod.number().nullish(),
+  dominantFoot: zod.string().nullish(),
+  height: zod.number().nullish(),
   status: zod.string().optional(),
   tags: zod.array(zod.string()).optional(),
-  headingStrength: zod.number().optional(),
-  speed: zod.number().optional(),
-  notes: zod.string().optional(),
+  headingStrength: zod.number().nullish(),
+  speed: zod.number().nullish(),
+  notes: zod.string().nullish(),
 });
 
 export const UpdatePlayerResponse = zod.object({
@@ -1935,6 +1935,8 @@ export const GetPlayerSpecificViewResponse = zod.object({
             contentVersion: zod.string(),
             status: zod.string(),
             quizCompletedAt: zod.coerce.date().nullish(),
+            lastOpenedAt: zod.coerce.date().nullish(),
+            viewCount: zod.number().optional(),
             playerRole: zod.object({
               id: zod.string(),
               setPieceId: zod.string(),

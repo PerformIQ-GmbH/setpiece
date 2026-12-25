@@ -130,4 +130,22 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     assert.deepEqual([rows.elia[0].viewCount, rows.elia[0].lastOpenedAt], [0, null]);
     assert.deepEqual(rows.fynn, []);
   });
+
+  await t.test('a duplicate keeps the video scenes, and cleared player details are removed', async () => {
+    await addUser('kopie');
+    await addTeam('kopie', 'kopie', 'team');
+    const media = [{ url: 'https://youtu.be/dQw4w9WgXcQ', provider: 'youtube', videoId: 'dQw4w9WgXcQ', startSec: 3, endSec: 9, title: 'Block' }];
+    await insert('set_pieces', { id: 'vorlage', team_id: 'kopie', title: 'Ecke', category: 'offensive_corner_left', media: JSON.stringify(media) });
+    const copy = await request('kopie', 'POST', '/teams/kopie/set-pieces/vorlage/clone');
+    assert.equal(copy.status, 201);
+    assert.deepEqual(copy.body.media, media);
+
+    await insert('players', { id: 'gia', team_id: 'kopie', first_name: 'Gia', last_name: 'Muster', shirt_number: 7, dominant_foot: 'left', height: 170, heading_strength: 6, speed: 8, notes: 'Nur links' });
+    const cleared = { shirtNumber: null, dominantFoot: null, height: null, headingStrength: null, speed: null, notes: null };
+    const { status, body } = await request('kopie', 'PATCH', '/teams/kopie/players/gia', cleared);
+    assert.equal(status, 200);
+    assert.deepEqual(Object.fromEntries(Object.keys(cleared).map(key => [key, body[key]])), cleared);
+    assert.equal(body.firstName, 'Gia');
+    assert.equal((await request('kopie', 'POST', '/teams/kopie/players', { firstName: 'Hua', lastName: 'Muster', ...cleared })).status, 201);
+  });
 });

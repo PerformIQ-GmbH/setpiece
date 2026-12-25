@@ -11,12 +11,18 @@ export interface CreatePlayerBody {
   firstName: string;
   /** @minLength 1 */
   lastName: string;
-  shirtNumber?: number;
-  dominantFoot?: string;
-  height?: number;
+  /** @nullable */
+  shirtNumber?: number | null;
+  /** @nullable */
+  dominantFoot?: string | null;
+  /** @nullable */
+  height?: number | null;
   status?: string;
   tags?: string[];
-  headingStrength?: number;
-  speed?: number;
-  notes?: string;
+  /** @nullable */
+  headingStrength?: number | null;
+  /** @nullable */
+  speed?: number | null;
+  /** @nullable */
+  notes?: string | null;
 }

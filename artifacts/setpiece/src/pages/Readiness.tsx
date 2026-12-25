@@ -380,7 +380,8 @@ export default function Readiness() {
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-[var(--surface-3)] flex items-center justify-center text-xs font-bold text-primary">{p.shirtNumber || '?'}</div>
                         <div>
-                          <span className="font-semibold text-white block">{p.firstName} {p.lastName}</span>
+                          {/* Klick und Enter laufen zur Zeile weiter. */}
+                          <button type="button" className="font-semibold text-white block text-left">{p.firstName} {p.lastName}</button>
                           {p.tags && p.tags.length > 0 && (
                             <div className="flex gap-1 mt-0.5">
                               {p.tags.slice(0, 2).map(t => (

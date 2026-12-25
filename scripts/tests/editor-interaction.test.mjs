@@ -238,6 +238,27 @@ test('new drawing is selected, returns to selection, and undo/redo preserves pre
   assert.deepEqual(state().annotations, [original, created]);
 });
 
+test('typing in one field is one undo entry until anything else changes', () => {
+  state().setAnnotations([line({ label: 'Block' })]);
+  const type = (label, field = 'run-a:label') => { state().snapshotBoard(field); state().updateAnnotation('run-a', { label }); };
+  type('S'); type('Sp'); type('Sperre');
+  assert.equal(state().undoStack.length, 1);
+  state().undo();
+  assert.equal(getLine().label, 'Block');
+  state().redo();
+  assert.equal(getLine().label, 'Sperre');
+
+  type('Sperre!');
+  state().beginDrag();
+  state().moveAnnotation('run-a', 5, 5);
+  state().commitDrag();
+  type('Sperre!!');
+  type('Frei', 'run-b:label');
+  assert.equal(state().undoStack.length, 5, 'redo, a drag and another field each start a new entry');
+  state().undo(); state().undo();
+  assert.equal(getLine().label, 'Sperre!');
+});
+
 test('a role drag and all its attached endpoints restore together in one undo/redo entry', () => {
   state().setAnnotations([boundLine(), line({ id: 'later', stepId: 'phase-b', snappedStartRef: 'role-a' })]);
   const original = structuredClone(state().annotations);

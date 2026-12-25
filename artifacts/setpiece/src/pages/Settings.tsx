@@ -45,8 +45,8 @@ export default function Settings() {
     await updateTeam.mutateAsync({
       teamId: team.id,
       data: {
-        name: form.name, clubName: form.clubName || undefined, coachName: form.coachName || undefined,
-        logoUrl: form.logoUrl || undefined,
+        name: form.name, clubName: form.clubName || null, coachName: form.coachName || null,
+        logoUrl: form.logoUrl || null,
         teamColors: { primary: form.primaryColor, secondary: form.secondaryColor }
       }
     });
@@ -101,7 +101,9 @@ export default function Settings() {
                 <User className="h-4 w-4 text-primary" /> Account
               </h2>
               <div className="flex items-center gap-4">
-                <img src={auth?.user?.profileImageUrl || `https://ui-avatars.com/api/?name=${auth?.user?.firstName}&background=1a1a2e&color=10b981`} alt="" className="w-14 h-14 rounded-full border border-border" />
+                {auth?.user?.profileImageUrl
+                  ? <img src={auth.user.profileImageUrl} alt="" className="w-14 h-14 rounded-full border border-border" />
+                  : <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-secondary text-lg font-semibold text-primary">{auth?.user?.firstName?.[0]}{auth?.user?.lastName?.[0]}</span>}
                 <div>
                   <p className="font-semibold text-white">{auth?.user?.firstName} {auth?.user?.lastName}</p>
                   <p className="text-sm text-muted-foreground">{auth?.user?.email}</p>

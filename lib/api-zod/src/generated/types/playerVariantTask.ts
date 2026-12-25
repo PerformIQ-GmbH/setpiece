@@ -19,6 +19,9 @@ export interface PlayerVariantTask {
   status: string;
   /** @nullable */
   quizCompletedAt?: Date | null;
+  /** @nullable */
+  lastOpenedAt?: Date | null;
+  viewCount?: number;
   playerRole: SetPieceRole;
   boardData: PlayerVariantTaskBoardData;
   required: boolean;
