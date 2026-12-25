@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute, Link } from 'wouter';
-import { useGetTeam, useListMatchdays, useCreateMatchday, useDeleteMatchday } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGetTeam, useListMatchdays, useCreateMatchday, useDeleteMatchday, getListShareLinksQueryKey } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -9,6 +10,7 @@ import { Plus, Calendar, ArrowRight, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useConfirm } from '@/hooks/use-confirm';
 import { describeError } from '@/lib/apiErrors';
+import { ShareLinkList } from '@/components/ShareLinkList';
 
 export default function Matchdays() {
   const [, params] = useRoute('/teams/:teamId/matchdays');
@@ -17,6 +19,7 @@ export default function Matchdays() {
   const { data: matchdays, refetch } = useListMatchdays(teamId);
   const createMatchday = useCreateMatchday();
   const deleteMatchday = useDeleteMatchday();
+  const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [createError, setCreateError] = useState('');
@@ -78,12 +81,16 @@ export default function Matchdays() {
                     </Link>
                     <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                       const ok = await confirm({
-                        title: 'Delete matchday?',
-                        description: `"${m.title}" will be permanently removed.`,
-                        confirmText: 'Delete',
+                        title: 'Spieltag löschen?',
+                        description: `«${m.title}» wird endgültig gelöscht. Spielerlinks und QR-Codes dieses Spieltags funktionieren danach nicht mehr.`,
+                        confirmText: 'Löschen',
+                        cancelText: 'Abbrechen',
                         destructive: true,
                       });
-                      if (ok) { await deleteMatchday.mutateAsync({ teamId, matchdayId: m.id }); refetch(); }
+                      if (!ok) return;
+                      await deleteMatchday.mutateAsync({ teamId, matchdayId: m.id });
+                      refetch();
+                      void queryClient.invalidateQueries({ queryKey: getListShareLinksQueryKey(teamId) });
                     }}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -94,6 +101,8 @@ export default function Matchdays() {
           ))}
         </div>
       )}
+
+      <div className="mt-8"><ShareLinkList teamId={teamId} /></div>
 
       <Dialog open={open} onOpenChange={next => { setOpen(next); setCreateError(''); }}>
         <DialogContent className="bg-card border-border sm:max-w-md">

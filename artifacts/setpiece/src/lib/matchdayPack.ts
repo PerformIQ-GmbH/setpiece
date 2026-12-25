@@ -32,10 +32,16 @@ export async function resolvePrintLink(links: LinkState[], matchdayId: string, c
   }
 }
 
+/** Unbefristeter Link dieses Spieltags mit denselben Empfängern. Ihn nochmals zeigen spart einen vom Planlimit. */
+export function findSameLink<T extends LinkState>(links: T[], matchdayId: string, playerScope: string[] = []): T | undefined {
+  const key = (ids?: string[] | null) => [...(ids ?? [])].sort().join();
+  return links.find(l => l.matchdayScope === matchdayId && isLinkValid(l) && !l.expiresAt && !l.allowedSetPieceIds?.length && key(l.playerScope) === key(playerScope));
+}
+
 /** Links erstellen darf nur der Cheftrainer; der Server entscheidet, wir übersetzen die Antwort. */
 export function describeShareError(err: unknown): string {
   if (!planLimitOf(err) && (err as { status?: number } | null)?.status === 403) {
     return 'Spielerlinks erstellen darf nur der Cheftrainer. Lass den Spieltag dort einmal unbefristet für das ganze Team teilen, danach funktioniert der QR-Code auch bei dir.';
   }
-  return describeError(err, 'Der Spielerlink konnte nicht erstellt werden. Prüfe die Verbindung und versuche es nochmals.', 'Für weitere Spielerlinks wechsle unter «Preise» auf einen grösseren Plan.');
+  return describeError(err, 'Der Spielerlink konnte nicht erstellt werden. Prüfe die Verbindung und versuche es nochmals.', 'Widerrufe beim Teilen einen Link, den du nicht mehr brauchst, oder wechsle unter «Preise» auf einen grösseren Plan.');
 }
