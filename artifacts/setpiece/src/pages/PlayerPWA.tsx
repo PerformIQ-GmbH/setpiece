@@ -22,6 +22,9 @@ const statusLabel = (status: string | undefined, quizWasSubmitted: boolean) => {
   return 'Offen';
 };
 
+/** Nur 403 und 404 heissen, dass Link oder Profil nicht mehr gelten. Alles andere ist eine Störung. */
+const isGone = (error: unknown) => [403, 404].includes((error as { status?: number }).status ?? 0);
+
 export default function PlayerPWA() {
   const [, params] = useRoute('/p/:shareToken');
   const shareToken = params?.shareToken || '';
@@ -42,7 +45,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
   const screenHeading = useRef<HTMLHeadingElement>(null);
   const focusHeading = useRef(false);
 
-  const { data: teamData, isLoading: teamLoading, error: teamError } = useGetPlayerView(shareToken);
+  const { data: teamData, isLoading: teamLoading, error: teamError, refetch: refetchTeam } = useGetPlayerView(shareToken);
 
   const { data: playerData, isLoading: playerLoading, error: playerError, refetch: refetchPlayer } = useGetPlayerSpecificView(
     shareToken,
@@ -103,16 +106,11 @@ function PlayerView({ shareToken }: { shareToken: string }) {
     return <LoadingScreen />;
   }
 
-  if (teamError || !teamData) {
-    return (
-      <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
-          <ShieldAlert className="w-10 h-10 text-destructive" />
-        </div>
-        <h1 className="text-2xl font-display font-bold mb-3">Link nicht verfügbar</h1>
-        <p className="text-muted-foreground text-sm max-w-xs">Bitte deinen Trainer um einen aktuellen Link zu den Aufgaben.</p>
-      </div>
-    );
+  if (teamError && isGone(teamError)) {
+    return <Problem title="Link nicht verfügbar" text="Bitte deinen Trainer um einen aktuellen Link zu den Aufgaben." />;
+  }
+  if (!teamData) {
+    return <LoadFailed onRetry={() => void refetchTeam()} />;
   }
 
   if (screen === 'identify') {
@@ -182,19 +180,17 @@ function PlayerView({ shareToken }: { shareToken: string }) {
     );
   }
 
-  if (playerError) {
+  if (playerError && isGone(playerError)) {
     return (
-      <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center">
-        <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
-          <ShieldAlert className="w-10 h-10 text-destructive" />
-        </div>
-        <h1 ref={screenHeading} tabIndex={-1} className="text-2xl font-display font-bold mb-3">Profil konnte nicht geladen werden</h1>
-        <p className="text-muted-foreground mb-8 text-sm max-w-xs">Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.</p>
+      <Problem headingRef={screenHeading} title="Profil konnte nicht geladen werden" text="Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.">
         <Button variant="outline" onClick={handleSwitchPlayer}>
           <ArrowLeft aria-hidden="true" /> Zur Spielerauswahl
         </Button>
-      </div>
+      </Problem>
     );
+  }
+  if (playerError) {
+    return <LoadFailed headingRef={screenHeading} onRetry={() => void refetchPlayer()} />;
   }
 
   if (playerLoading || !playerData) {
@@ -503,6 +499,27 @@ function PlayerView({ shareToken }: { shareToken: string }) {
         </main>
       </div>
     </div>
+  );
+}
+
+function Problem({ title, text, headingRef, children }: { title: string; text: string; headingRef?: React.Ref<HTMLHeadingElement>; children?: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center">
+      <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
+        <ShieldAlert className="w-10 h-10 text-destructive" />
+      </div>
+      <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-display font-bold mb-3">{title}</h1>
+      <p className="text-muted-foreground mb-8 text-sm max-w-xs">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+function LoadFailed({ onRetry, headingRef }: { onRetry: () => void; headingRef?: React.Ref<HTMLHeadingElement> }) {
+  return (
+    <Problem headingRef={headingRef} title="Aufgaben nicht geladen" text="Prüfe deine Internetverbindung und versuche es nochmals. Dein Link bleibt gültig.">
+      <Button onClick={onRetry}>Erneut versuchen</Button>
+    </Problem>
   );
 }
 

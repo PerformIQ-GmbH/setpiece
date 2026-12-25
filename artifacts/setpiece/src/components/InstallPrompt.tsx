@@ -22,15 +22,15 @@ export function InstallPrompt() {
               <Download className="h-5 w-5 text-primary" />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="font-bold text-sm text-white">Install SETPIECE</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Add to your home screen for quick access</p>
+              <p className="font-bold text-sm text-white">SETPIECE als App</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Öffne SETPIECE direkt vom Startbildschirm.</p>
             </div>
-            <button onClick={dismissBanner} className="text-muted-foreground hover:text-white transition-colors">
+            <button type="button" aria-label="Hinweis schliessen" onClick={dismissBanner} className="-m-3 p-3 text-muted-foreground hover:text-white transition-colors">
               <X className="h-4 w-4" />
             </button>
           </div>
           <Button size="sm" className="w-full mt-3" onClick={triggerInstall}>
-            Install App
+            App installieren
           </Button>
         </div>
       </motion.div>

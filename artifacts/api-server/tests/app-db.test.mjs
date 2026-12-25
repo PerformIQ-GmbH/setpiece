@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { startApp } from './fixtures/app-db.mjs';
+
+// Ganze App mit PostgreSQL, nur erfundene Personen. Läuft, wenn SETPIECE_AI_TEST_DATABASE_URL auf die lokale Testdatenbank zeigt.
+const connectionString = process.env.SETPIECE_AI_TEST_DATABASE_URL;
+
+test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
+  const { pool, request, insert, addUser, addTeam, counter } = await startApp(t, connectionString);
+
+  await t.test('one free team per coach; paid teams do not count and existing teams stay', async () => {
+    for (const id of ['neu', 'solo', 'bestand']) await addUser(id);
+    const create = (user, name) => request(user, 'POST', '/teams', { name });
+    const names = async user => (await request(user, 'GET', '/teams')).body.map(team => team.name).sort();
+
+    const race = await Promise.all([create('neu', 'FC Eins'), create('neu', 'FC Eins'), create('neu', 'FC Eins')]);
+    assert.deepEqual(race.map(r => r.status).sort(), [201, 403, 403], 'simultaneous requests create one team');
+    assert.deepEqual(race.find(r => r.status === 403).body, { error: 'Plan limit reached', limit: 1, current: 1, tier: 'free', entityType: 'teams' });
+    assert.deepEqual(await names('neu'), ['FC Eins']);
+
+    await addTeam('bezahlt', 'solo', 'solo_coach');
+    assert.equal((await create('solo', 'FC Zwei')).status, 201);
+    assert.equal((await create('solo', 'FC Drei')).status, 403);
+    await pool.query("INSERT INTO complimentary_access (team_id, tier) SELECT id, 'solo_coach' FROM teams WHERE name = 'FC Zwei'");
+    assert.equal((await create('solo', 'FC Drei')).status, 201, 'complimentary access counts like a paid plan');
+
+    await addTeam('alt-a', 'bestand');
+    await addTeam('alt-b', 'bestand');
+    assert.equal((await create('bestand', 'FC Vier')).status, 403);
+    assert.deepEqual(await names('bestand'), ['FC alt-a', 'FC alt-b']);
+  });
+
+  await t.test('player links need the same queries for any number of set pieces and keep notes for others private', async () => {
+    await addUser('link-trainer');
+    await addTeam('link', 'link-trainer', 'team');
+    await insert('players', ...['anna', 'ben', 'cem'].map(id => ({ id, team_id: 'link', first_name: id, last_name: 'Muster' })));
+    for (const id of Array.from({ length: 12 }, (_, i) => `ecke-${i}`)) {
+      await insert('set_pieces', { id, team_id: 'link', title: id, category: 'offensive_corner_left', status: 'ready', board_data: { annotations: [] } });
+      await insert('set_piece_roles', { id: `${id}-kurz`, set_piece_id: id, name: 'Kurz' }, { id: `${id}-lang`, set_piece_id: id, name: 'Lang' });
+      await insert('role_assignments',
+        { role_id: `${id}-kurz`, player_id: 'anna', backup_player_id: 'cem', notes: 'Für Anna' },
+        { role_id: `${id}-lang`, player_id: 'ben', backup_player_id: 'cem', notes: 'Für Ben' });
+    }
+    await insert('share_links', { team_id: 'link', token: 'alle' }, { team_id: 'link', token: 'zwei', allowed_set_piece_ids: ['ecke-5', 'ecke-1'] });
+
+    const load = async path => {
+      const before = counter.queries;
+      const { status, body } = await request(null, 'GET', path);
+      assert.equal(status, 200);
+      return { queries: counter.queries - before, pieces: body.setPieces };
+    };
+    for (const player of ['', '/player/anna']) {
+      const all = await load(`/p/alle${player}`);
+      const two = await load(`/p/zwei${player}`);
+      assert.equal(all.pieces.length, 12);
+      assert.deepEqual(two.pieces.map(piece => piece.id), ['ecke-5', 'ecke-1'], 'order of the link stays');
+      assert.ok(all.queries <= two.queries, `${player || 'team'}: ${all.queries} queries for 12 set pieces, ${two.queries} for 2`);
+      for (const piece of all.pieces) {
+        assert.deepEqual(piece.assignments.map(a => [a.roleId, a.playerId]), [[`${piece.id}-kurz`, 'anna'], [`${piece.id}-lang`, 'ben']]);
+        assert.deepEqual(piece.assignments.map(a => a.notes ?? null), [player ? 'Für Anna' : null, null]);
+        assert.ok(piece.assignments.every(a => !('backupPlayerId' in a)));
+      }
+    }
+  });
+
+  await t.test('invalid input and server faults answer with JSON', async () => {
+    await addUser('fehler');
+    await addTeam('fehler', 'fehler', 'team');
+    for (const [method, path, body] of [
+      ['POST', '/teams/fehler/share-links', { expiresAt: 'morgen' }],
+      ['POST', '/teams/fehler/matchdays', { title: 'Spiel', date: 'morgen' }],
+      ['PATCH', '/teams/fehler/matchdays/keiner', { date: 'morgen' }],
+    ]) {
+      const response = await request('fehler', method, path, body);
+      assert.deepEqual([response.status, response.body.error], [400, 'Validation failed'], path);
+    }
+    assert.equal((await request('fehler', 'POST', '/teams/fehler/matchdays', { title: 'Spiel', date: '2027-03-06' })).status, 201);
+    assert.deepEqual(await request('fehler', 'POST', '/teams', '{"name":'), { status: 400, body: { error: 'Bad Request' } });
+    // PostgreSQL lehnt das Nullzeichen ab; es steht hier für jeden unerwarteten Fehler.
+    const fault = await request('fehler', 'POST', '/teams/fehler/players', { firstName: 'A\u0000', lastName: 'B' });
+    assert.deepEqual(fault, { status: 500, body: { error: 'Internal Server Error' } });
+  });
+});

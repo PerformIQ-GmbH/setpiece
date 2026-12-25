@@ -1,6 +1,6 @@
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRoute } from 'wouter';
-import { getGetPlayerSpecificViewQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
+import { getGetPlayerSpecificViewQueryKey, getGetQuizQuestionsQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Loader2, CheckCircle2, XCircle, ChevronRight, ArrowLeft, Trophy, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,8 @@ import { Link } from 'wouter';
 import { useToast } from '@/hooks/use-toast';
 import { clientToSvgPoint, PitchLines, SVG_PITCH_HEIGHT, SVG_PITCH_WIDTH } from '@/components/Pitch';
 import { buildPitchGeometry, pitchOrientationForCategory } from '@/utils/pitchGeometry';
+
+const ARROW_STEPS: Record<string, [number, number]> = { ArrowLeft: [-3, 0], ArrowRight: [3, 0], ArrowUp: [0, -3], ArrowDown: [0, 3] };
 
 export default function PlayerQuiz() {
   const { toast } = useToast();
@@ -23,7 +25,9 @@ export default function PlayerQuiz() {
   const variantId = urlParams.get('variantId') || '';
   const contentVersion = urlParams.get('contentVersion') || '';
 
-  const { data: quizData, isLoading, error } = useGetQuizQuestions(shareToken, { setPieceId, playerId: playerId || undefined, roleId: roleId || undefined, variantId: variantId || undefined });
+  const quizParams = { setPieceId, playerId: playerId || undefined, roleId: roleId || undefined, variantId: variantId || undefined };
+  // gcTime 0: Jedes Öffnen holt die Fragen zur aktuellen Freigabe, nicht die vom letzten Mal.
+  const { data: quizData, isLoading, error } = useGetQuizQuestions(shareToken, quizParams, { query: { queryKey: getGetQuizQuestionsQueryKey(shareToken, quizParams), gcTime: 0 } });
   const { data: sharedData, isLoading: sharedLoading, error: sharedError } = useGetPlayerView(shareToken);
   const submitQuiz = useSubmitQuiz();
 
@@ -37,6 +41,10 @@ export default function PlayerQuiz() {
   }, [currentIdx, result]);
 
   const setPiece = sharedData?.setPieces.find(piece => piece.id === setPieceId);
+  const taskChanged = Boolean(quizData && (variantId || quizData.variantId) && (!variantId || quizData.variantId !== variantId || !contentVersion || quizData.contentVersion !== contentVersion));
+  // Die gespeicherte Aufgabenliste ist dann überholt. Verwerfen statt nur veralten lassen, sonst steht beim Zurückgehen wieder die alte da.
+  const forgetTasks = () => queryClient.removeQueries({ queryKey: getGetPlayerSpecificViewQueryKey(shareToken, playerId) });
+  useEffect(() => { if (taskChanged || error) forgetTasks(); }, [taskChanged, error]);
 
   if (isLoading || sharedLoading) {
     return (
@@ -66,7 +74,7 @@ export default function PlayerQuiz() {
     );
   }
 
-  if ((variantId || quizData.variantId) && (!variantId || quizData.variantId !== variantId || !contentVersion || quizData.contentVersion !== contentVersion)) {
+  if (taskChanged) {
     return <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center gap-4">
       <h1 className="text-xl font-bold">Aufgabe wurde geändert</h1>
       <p>Bitte öffne die aktuelle Aufgabe erneut, bevor du das Quiz startest.</p>
@@ -91,6 +99,10 @@ export default function PlayerQuiz() {
 
   const handleAnswer = (answer: unknown) => {
     setAnswers(prev => ({ ...prev, [currentQ.id]: answer }));
+  };
+
+  const placeAnswer = (point: { x: number; y: number } | null) => {
+    if (point && geometry.containsPoint(point)) handleAnswer(geometry.pixelToPercent(point));
   };
 
   const handleNext = () => {
@@ -124,6 +136,7 @@ export default function PlayerQuiz() {
       setResult(res);
     } catch (e) {
       console.error(e);
+      forgetTasks();
       toast({
         title: 'Quiz konnte nicht gespeichert werden. Bitte öffne die Aufgabe erneut und versuche es nochmals.',
         variant: 'destructive',
@@ -291,16 +304,23 @@ export default function PlayerQuiz() {
 
               {currentQ.type === 'tap_zone' && (
                 <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-5">
-                  <p className="text-sm text-muted-foreground mb-4">Tippe auf den passenden Bereich im Spielfeld.</p>
+                  <p id="tap-hint" className="text-sm text-muted-foreground mb-4">Tippe auf den passenden Bereich im Spielfeld.<span className="pointer-coarse:hidden"> Mit den Pfeiltasten verschiebst du den Punkt.</span></p>
                   <div className="relative aspect-[2/3] bg-emerald-900/80 rounded-xl overflow-hidden border border-white/15">
                     <svg
                       viewBox={`0 0 ${SVG_PITCH_WIDTH} ${SVG_PITCH_HEIGHT}`}
                       preserveAspectRatio="xMidYMid meet"
-                      className="w-full h-full cursor-crosshair"
-                      onClick={(e) => {
-                        const point = clientToSvgPoint(e.currentTarget, e.clientX, e.clientY);
-                        if (!point || !geometry.containsPoint(point)) return;
-                        handleAnswer(geometry.pixelToPercent(point));
+                      role="application"
+                      tabIndex={0}
+                      aria-label="Spielfeld"
+                      aria-describedby="tap-hint"
+                      className="w-full h-full cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                      onClick={(e) => placeAnswer(clientToSvgPoint(e.currentTarget, e.clientX, e.clientY))}
+                      onKeyDown={(e) => {
+                        const step = ARROW_STEPS[e.key];
+                        if (!step) return;
+                        e.preventDefault();
+                        const from = answerPoint ?? { x: SVG_PITCH_WIDTH / 2, y: SVG_PITCH_HEIGHT / 2 };
+                        placeAnswer({ x: from.x + step[0], y: from.y + step[1] });
                       }}
                     >
                       <PitchLines geometry={geometry} />

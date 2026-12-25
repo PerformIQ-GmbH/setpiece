@@ -9,9 +9,12 @@ import { teamPlayerContent } from "../lib/variantContent";
 
 const router: IRouter = Router();
 
+// Das Datumsfeld schickt «2027-03-06», leer bedeutet ohne Datum.
+const dateInput = z.string().refine(value => !value || !Number.isNaN(Date.parse(value)), "Invalid date");
+
 const createMatchdaySchema = z.object({
   title: z.string().min(1).max(255),
-  date: z.string().optional(),
+  date: dateInput.optional(),
   opponent: z.string().max(255).optional(),
   notes: z.string().optional(),
 });
@@ -27,7 +30,7 @@ const squadSchema = z.object({
 
 const updateMatchdaySchema = z.object({
   title: z.string().min(1).max(255).optional(),
-  date: z.string().nullable().optional(),
+  date: dateInput.nullable().optional(),
   opponent: z.string().max(255).nullable().optional(),
   notes: z.string().nullable().optional(),
   squad: squadSchema.nullable().optional(),
