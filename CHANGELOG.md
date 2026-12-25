@@ -1,5 +1,15 @@
 # Änderungen
 
+## Einrichten, Spielerlinks und Spieltag zuverlässiger · unveröffentlicht
+
+- Wer beim Einrichten neu lädt oder zweimal Enter drückt, macht im gleichen Team weiter. Pro Trainer gibt es ein Gratisteam, bestehende Teams bleiben.
+- Spieler sehen bei einer Störung «Erneut versuchen» statt «Link nicht verfügbar». Korrigiert der Trainer einen Standard, lädt das Quiz die neue Aufgabe. Ein Symbol, das vom Spielerlink aus auf den Startbildschirm kommt, öffnet diesen Link.
+- Die Detailmappe druckt nur, was für Spieler freigegeben ist. Übernommene Vorschläge erscheinen sofort, und niemand wird im selben Standard zweimal vorgeschlagen.
+- «Rückgängig» nimmt im Editor einzelne Eingaben zurück. Geleerte Notizen, Rückennummern und Vereinsnamen bleiben leer. Kopierte Standards behalten ihre Videoszenen.
+- Rückmeldungen zeigen, wann ein Spieler geöffnet hat, und zählen nur Spieler mit einer Aufgabe.
+- Rollen, Spielerauswahl und die Tippfrage im Quiz lassen sich mit der Tastatur bedienen, Symbolknöpfe haben Namen für Vorleseprogramme.
+- Ein neues Passwort trennt auch verbundene KI-Assistenten. Der Team-Tarif nennt nur noch Funktionen, die es gibt.
+
 ## Sicheres Speichern, Spielerlinks und Tarifwechsel · unveröffentlicht
 
 - Gespeicherte Zeichnungen bleiben erhalten, auch wenn ein Standard gleich wieder geöffnet wird oder auf der Teamseite ein Resultat dazukommt. Haben zwei Geräte gezeichnet, fragt der Editor, welche Version gelten soll.

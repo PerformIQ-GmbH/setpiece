@@ -1,13 +1,36 @@
 # Status · SETPIECE
 
+## Die übrigen 32 Befunde aus dem App-Review · 25.12.2026
+
+- **Auftrag:** Alle 32 mittleren und kleinen Befunde mit Tests beheben, auf einem eigenen Zweig. Merge und Deployment sind nicht freigegeben.
+- **Umgesetzt** auf `claude/review-rest-179819951220850`, ohne Änderung am Datenbankschema:
+  - **Einrichten:** Neuladen und zweimal Enter legen kein zweites Team mehr an. Ein Gratisteam pro Trainer; bestehende Teams bleiben, und Teams, denen jemand nicht mehr angehört, zählen nicht. Ein voller Kader wird dem Spieler erklärt.
+  - **Spieler:** Eine kurze Störung bietet «Erneut versuchen» an. Nach einer Korrektur lädt das Quiz die neue Aufgabe. Ein neues Symbol auf dem Startbildschirm öffnet den Spielerlink. Der Link braucht für jede Zahl Standards gleich viele Abfragen.
+  - **Spieltag:** Die Detailmappe druckt die freigegebene Fassung. Vorschläge erscheinen sofort, doppeltes Tippen legt nichts doppelt an, nach dem Löschen eines Spieltags stehen seine Standards nicht mehr auf «Am Spieltag».
+  - **Editor und Kader:** «Rückgängig» nimmt einzelne Eingaben zurück. Geleerte Felder werden geleert. Kopien behalten ihre Videoszenen. Rollen, Spielerauswahl und Tippfrage gehen mit der Tastatur.
+  - **Server und Tarife:** Der Server übersteht abgebrochene Datenbankverbindungen. Tariflimits halten auch bei gleichzeitigen Anfragen. Mails gehen vor der Antwort hinaus. Die Preisliste nennt nur, was es gibt.
+  - **CI:** Datenbanktests, Pilotablauf und Browsertests laufen bei jedem Pull Request.
+- **Mitbehoben:** Seit PR #48 passte sich das Spielfeld beim zweiten Öffnen desselben Standards nicht mehr an den Bildschirm an und war am Handy abgeschnitten. Das war nur auf `main`, nie veröffentlicht.
+- **Geprüft** mit erfundenen Daten: Typprüfung und Build, 262 Tests ohne Datenbank, 51 gegen lokales PostgreSQL 16, Pilotdurchlauf und 71 Browsertests, diese dreimal hintereinander. Auf GitHub sind alle drei Prüfungen für `af00637` grün: Linux, Windows sowie Datenbank und Browser (Lauf 51806376742).
+- **Unabhängig geprüft** auf Stand `62f359b`: freigegeben mit zehn Punkten. Neun sind auf `af00637` behoben, der zehnte steht unten als Hinweis zu Gratis-Solo. In 39 Gegenproben wurde bei 35 entfernten Korrekturen ein Test rot; für die vier anderen gibt es jetzt wirksame Tests. `af00637` selbst ist durch Tests und Gegenproben belegt, aber nicht nochmals unabhängig gelesen.
+- **Nicht geprüft:** echte Handys, Safari, Bildschirmtastatur, Vorleseprogramme, echter Mailversand, eine echte KI-Verbindung und Stripe.
+- **Nach dem Deployment ändert sich für bestehende Konten:**
+  - Gratis-Solo über `SETPIECE_COMPLIMENTARY_SOLO_EMAILS` gilt erst mit bestätigter E-Mail-Adresse. Wer sie nicht bestätigt hat, fällt bis dahin auf den Gratistarif. Vorher unter Admin → Benutzer nachsehen. Auch «Passwort vergessen» und die Google-Anmeldung bestätigen die Adresse.
+  - Ein neues Passwort trennt verbundene KI-Assistenten, sie müssen neu verbunden werden.
+  - Symbole, die schon auf einem Startbildschirm liegen, öffnen weiter die Startseite.
+- **Offen:** Merge und Deployment. Der Text des Produkts «Team» im bestehenden Stripe-Konto muss von Hand an die Preisliste angepasst werden, das Skript ändert vorhandene Produkte nicht.
+- **Entscheid Vince:** Ein zweites Team lässt sich in der App weder auswählen noch löschen, Preise und Einstellungen verwenden immer das erste. Mehrere Teams, Zugang für Co-Trainer und Änderungsprotokoll sind darum aus dem Team-Tarif gestrichen, bis es sie gibt. KI-Import und MCP gehören zum Team-Tarif, stehen aber nicht auf der Preisliste.
+- **Bekannt, nicht geändert:** Ein Standard, der von früher auf «Am Spieltag» steht, bleibt so; einmal in einen Spieltag aufnehmen und wieder entfernen stellt ihn zurück. Bei 28 Speicherknöpfen kann ein sehr schneller zweiter Klick zweimal speichern. Scheitert das Speichern in der Kaderliste, fehlt eine Meldung.
+
 ## Zehn schwere Fehler aus dem App-Review · 25.12.2026
 
-- **Auftrag:** Review der ganzen App auf Stand `ed1645d` mit 42 Befunden. Freigegeben ist die Korrektur der zehn schweren mit Tests, ohne Merge und Deployment.
+- **Auftrag:** Review der ganzen App auf Stand `ed1645d` mit 42 Befunden. Freigegeben war zuerst die Korrektur der zehn schweren mit Tests, danach der Merge.
+- **Gemergt am 25.12.2026:** PR #48 (`2ec192e`). Nicht deployed.
 - **Umgesetzt** auf `claude/cool-wozniak-hy4383`, ohne Änderung am Datenbankschema: Zeichnungen gehen beim Speichern, beim Verlassen, bei abgelaufener Anmeldung und auf zwei Geräten nicht mehr verloren (`artifacts/setpiece/src/lib/boardSync.ts`, `expectedVersion` in der API). Sitzungen verlängern sich bei Nutzung. Rollenliste auf Touch bedienbar. Nach einem Release lädt die App einmal neu. Ersatzspieler löschbar. Spielerlinks sichtbar und widerrufbar. Tarifwechsel bei offenem Checkout. Höchstens 600 Schreibzugriffe je Spielerlink in 15 Minuten.
 - **Mitbehoben:** Ein Resultat auf der Teamseite konnte die Zeichnung mit einem bis zu fünf Minuten alten Stand überschreiben.
-- **Geprüft** mit erfundenen Daten: CI-Tests, Datenbanktests und Pilotdurchlauf gegen lokales PostgreSQL, Browsertests bei 390, 820 und 1280 Pixeln. Am gebauten Server: Links, Schreiblimit, zwei Geräte, verlorene Antwort, abgelaufene Anmeldung, zweite Person im selben Browser, Neuladen, Schliessen des Tabs und Wechsel in eine andere App. Dazu unabhängige Prüfungen von Server und Editor. Der Test zum Fotoimport ist unter hoher Last manchmal rot, allein grün: In `AiDraftImport.tsx` läuft der Fokus auf «Entwurf prüfen» manchmal vor dem Bildaufbau. Dieser Code ist unverändert.
+- **Geprüft** mit erfundenen Daten: CI-Tests, Datenbanktests und Pilotdurchlauf gegen lokales PostgreSQL, Browsertests bei 390, 820 und 1280 Pixeln. Am gebauten Server: Links, Schreiblimit, zwei Geräte, verlorene Antwort, abgelaufene Anmeldung, zweite Person im selben Browser, Neuladen, Schliessen des Tabs und Wechsel in eine andere App. Dazu unabhängige Prüfungen von Server und Editor. Der Test zum Fotoimport ist unter hoher Last manchmal rot, allein grün: In `AiDraftImport.tsx` läuft der Fokus auf «Entwurf prüfen» manchmal vor dem Bildaufbau. Mit den 32 Befunden behoben.
 - **Nicht geprüft:** Stripe-Testmodus, echte Handys, Bildschirmtastatur und Safari.
-- **Offen:** Merge und Deployment. Vorher im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert. 32 weitere Befunde warten auf einen Entscheid. Zuerst: Neuladen im Onboarding legt ein zweites Team an, Spieler sehen nach erneuter Freigabe die alte Version, ein kurzer Ausfall sieht aus wie ein ungültiger Link, eine abgebrochene Datenbankverbindung beendet den Server.
+- **Offen:** Deployment. Vorher im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert.
 
 ## Gratistarif: Quiz für einen Standard · 22.12.2026
 

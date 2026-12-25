@@ -8,7 +8,7 @@ Nur dauerhafte Entscheidungen mit Grund und Reichweite festhalten. Testergebniss
 | 28.10.2026 | Rollen aus Company OS lokal über AGENTS.md und WORKFLOW verankern       | Gezielte Fachaufträge, kurze Belege und ein Verantwortlicher je Datei; keine kopierte Agentenplattform             |
 | 28.10.2026 | Repo nach `PerformIQ-GmbH/setpiece` übertragen                          | Von Vince autorisiert; Durchführung und Zielrechte separat belegen                                                 |
 | 28.10.2026 | Node 24 und pnpm 11.25.0 mit unverändertem Lockfile prüfen              | Gleiche Grundlage für Replit, Linux und Windows; native Plattformpakete berücksichtigen                            |
-| 28.10.2026 | Standard-CI ohne DB, Stripe oder echte Spielerfixtures                  | Schnelle Regressionen mit synthetischen Daten; schreibende E2E erst in isolierter Testumgebung                     |
+| 28.10.2026 | Standard-CI ohne DB, Stripe oder echte Spielerfixtures                  | Schnelle Regressionen mit synthetischen Daten; schreibende E2E erst in isolierter Testumgebung. Für die Datenbank ersetzt am 25.12.2026 |
 | 28.10.2026 | ADMIN_SECRET und allein schlüsselbasierte Adminfreischaltung abschaffen | Öffentlicher Schlüssel ist kein Berechtigungsnachweis; alte Runtime-Werte ausdrücklich entfernen                   |
 | 28.10.2026 | Replit-Arbeit auf insgesamt CHF 80 begrenzen                            | Gesamtgrenze für diesen Auftrag, keine automatische Aufladung oder zusätzliche Verpflichtung; Ledger in DEPLOYMENT |
 | 24.11.2026 | Marktstart: Stripe live in Woche 1, Ads bis CHF 150/Monat durch Kai, UTM-Messung | Entscheid Vince; Plan im Company OS `ops/setpiece/WOCHENPLAN.md`. Ersetzt für Ads den Satz «kein Ads-Kauf» in AGENTS.md |
@@ -20,5 +20,9 @@ Nur dauerhafte Entscheidungen mit Grund und Reichweite festhalten. Testergebniss
 | 30.11.2026 | Einladungslinks erkennen das vorhandene Profil im selben Browser und Team | Der Browserbeleg gilt bis zu einem Jahr. Bei Namensgleichheit ohne Beleg verweist die App an den Trainer. Bestehende Profile und Zuweisungen bleiben erhalten. |
 | 01.12.2026 | KI-Entwurfsimport und optionale MCP-Verbindung für den Team-Tarif umsetzen | Auftrag von Vince. Foto und Text verwenden den vorhandenen Editor. MCP erstellt private Entwürfe im vom Trainer ausgewählten Team. Anbieter, Pilotkontingent und Kundeneinführung werden nach der Pilotabnahme entschieden. |
 | 03.12.2026 | Google Cloud für SETPIECE bis CHF 50 pro Monat freigegeben | Entscheid Vince. Betrag gilt für das SETPIECE-Projekt. Erste isolierte Prüfung in Zürich mit fiktiven Daten. Der Budgetalarm informiert über Kostenentwicklungen. |
+| 25.12.2026 | Ein Gratisteam pro Trainer. Bezahlte Teams, Pilotteams, Gratis-Solo und Teams, denen jemand nicht mehr angehört, zählen nicht mit, bestehende Teams bleiben | Auftrag «alle 32 Befunde». Kleinste Regel, die beliebig viele Gratisteams verhindert, ohne zahlende Trainer zu sperren |
+| 25.12.2026 | Gratis-Solo über eine hinterlegte E-Mail-Adresse nur mit bestätigter Adresse | Auftrag «alle 32 Befunde». Gleiche Regel wie bei den anderen Zugängen, die an einer Adresse hängen |
+| 25.12.2026 | Papier und Spielerlink zeigen dieselbe freigegebene Fassung | Auftrag «alle 32 Befunde». Ein Entwurf darf nicht als gültiger Ablauf in der Kabine hängen |
+| 25.12.2026 | CI startet zusätzlich eine leere PostgreSQL-16-Datenbank und Chrome | Auftrag «alle 32 Befunde». Die Datenbank lebt nur während des Laufs. Weiterhin ohne Stripe, Geheimnisse und echte Daten |
 
 Quelle für Rollen und Routing: [PerformIQ Company OS](https://github.com/PerformIQ-GmbH/performiq-company-os/blob/main/ops/AI_DELIVERY_WORKFLOW.md). Daraus werden keine Freigaben anderer Produkte abgeleitet.
