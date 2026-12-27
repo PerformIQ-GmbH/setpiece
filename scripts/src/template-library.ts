@@ -26,6 +26,13 @@ function readPublishedBase(variable: string): URL | undefined {
 
 async function sync(apply: boolean, novemberOnly: boolean, decemberOnly: boolean): Promise<void> {
   if (novemberOnly && decemberOnly) throw new Error("Nur eine Serie pro Import auswählen.");
+  const prefix = novemberOnly ? "2611-" : decemberOnly ? "1412-" : "";
+  // Use --slug=<exact key> to update one drawing without touching other templates.
+  const selectors = process.argv.filter(arg => arg.startsWith("--slug"));
+  const slug = selectors[0]?.match(/^--slug=([a-z0-9-]+)$/)?.[1];
+  if (selectors.length && (!slug || selectors.length !== 1 || prefix)) {
+    throw new Error("Genau eine Vorlage mit --slug=<Schlüssel> oder eine Serie auswählen.");
+  }
   const decemberBase = readPublishedBase("SETPIECE_1412_MEDIA_BASE_URL");
   const goalMediaBase = readPublishedBase("SETPIECE_2611_MEDIA_BASE_URL");
   const defenceMediaBase = readPublishedBase("SETPIECE_2611_DEF_MEDIA_BASE_URL");
@@ -35,8 +42,8 @@ async function sync(apply: boolean, novemberOnly: boolean, decemberOnly: boolean
   if (apply && decemberOnly && !decemberBase) {
     throw new Error("Für --1412 --apply fehlt SETPIECE_1412_MEDIA_BASE_URL.");
   }
-  const prefix = novemberOnly ? "2611-" : decemberOnly ? "1412-" : "";
-  const entries = LIBRARY.filter(entry => entry.slug.startsWith(prefix));
+  const entries = LIBRARY.filter(entry => slug ? entry.slug === slug : entry.slug.startsWith(prefix));
+  if (slug && entries.length !== 1) throw new Error("Vorlage nicht eindeutig gefunden.");
   const slugs = new Set<string>();
   for (const e of entries) {
     if (slugs.has(e.slug)) throw new Error(`Duplicate slug ${e.slug}`);
