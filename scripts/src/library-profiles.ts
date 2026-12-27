@@ -172,18 +172,17 @@ export const PROFILES: Record<string, TemplateProfile> = {
     basis: "research", sources: [SRC.arsenalRest],
   },
   "ecke-angetippt-dribbling": {
-    level: "easy", against: ["unset"], juniors: true, needsHeader: false, effort: "ca. 10 Min. in einer Einheit",
+    level: "easy", against: ["man"], juniors: true, needsHeader: false, effort: "ca. 10 Min. in einer Einheit",
     pros: [
-      "Überrascht die ganze Abwehr, weil alle auf eine normale Hereingabe warten.",
-      "Braucht weder Kopfballspieler noch eine präzise Flanke.",
-      "Kurzer Ablauf mit zwei Hauptakteuren, wenig Trainingszeit nötig.",
+      "Der Wandspieler zieht die Deckung aus dem Strafraum.",
+      "Das Hinterlaufen öffnet den Passweg an der Grundlinie.",
+      "Das flache Zuspiel erlaubt einen direkten Abschluss.",
     ],
     cons: [
-      "Nur einmal pro Spiel einsetzbar, danach achtet der Gegner auf die Eckfahne.",
-      "Berührt der Schütze den Ball nach dem Antippen als Nächster noch einmal, gibt es einen indirekten Freistoss für den Gegner.",
-      "Bewegt sich der Ball nicht sichtbar, ist er nicht im Spiel. Der Schiedsrichter lässt dann wiederholen.",
+      "Bleibt ein Verteidiger an der Grundlinie, ist der Rückpass gedeckt.",
+      "Ein zu früher Start verrät den Lauf zum kurzen Pfosten.",
     ],
-    tip: "Der Schütze bewegt den Ball sichtbar und geht dann ruhig weg, der Dribbler startet erst danach.",
+    tip: "Der Eckschütze startet sofort durch. Der Abschlussläufer wartet bis zum Rückpass.",
     basis: "ai",
   },
   "ecke-strafraumrand-volley": {

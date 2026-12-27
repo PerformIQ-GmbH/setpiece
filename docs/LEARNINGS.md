@@ -57,3 +57,5 @@ Dauerhafte technische Fallstricke kurz halten. Aktuelle Aufgaben gehören in STA
 
 - **02.12.2026 · OAuth im Browser.** Chromium kann bei Formular-POST mit `Referrer-Policy: no-referrer` auch für denselben Origin `Origin: null` senden. `same-origin` erhält den prüfbaren Origin und gibt beim externen Callback den Referrer nicht weiter. Den echten Formular-POST im Browser prüfen.
 - **02.12.2026 · Gebaute App aus dem Worktree.** Express kann einen absoluten `sendFile`-Pfad unter `.codex` als Dotfile behandeln. Bei festen App-Dateien den Dateinamen relativ zum bekannten `root` übergeben und gebaute Deep Links aus einem versteckten Elternordner testen.
+
+- 27.12.2026 · Bei kurzen Eckbällen die Nummern über Totale und Nahaufnahme verfolgen. Der Eckschütze kann selbst die Hereingabe spielen. Die Folge der Ballbesitzer und die Startpositionen im jeweiligen Folgeschritt gemeinsam testen.

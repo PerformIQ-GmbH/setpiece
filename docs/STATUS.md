@@ -323,3 +323,9 @@ Kein Ads-Kauf und kein neuer kostenpflichtiger Replit-Agentauftrag erfolgt. Letz
 - 28.10.: Auditbasis main 6b238c59267efbf285359c0a80dbf7ac824d9403; Organisationstransfer nach PerformIQ-GmbH bestätigt.
 - 29.10.: bereitgestelltes Logo und Spielfeldkorrekturen integriert; Geometrie-, SVG-, Export- und Browserbelege im Auditordner.
 - 30.10.: 30-Tage-Pilot, Sicherung/Restore, Gesamtabnahme, PR #4/#5 und Replit-Deployment. Alte abweichende Replit-main-Stände in Backup-Branches erhalten; kein Force-Push.
+
+## 27.12.2026 · Kurze Ecke mit Doppelpass
+
+Die Szene Aston Villa gegen Bournemouth zeigt einen Kurzpass auf die entgegenkommende 30, die den Eckschützen an der Grundlinie wieder einsetzt. Nach dem flachen Zuspiel schliesst Cook mit der Hacke ab. Vorlage, Rollen, Ablauf, Clipbeschreibung und Profil wurden auf dem Zweig fix/cook-corner korrigiert. Die Laufwege sind aus der Szene abgeleitet. Der bestehende Schlüssel und die Video-URL bleiben erhalten.
+
+57 lokale Tests bestanden (library-data, template-filters, editor-interaction, editor-snap-feedback). Die Auswahl über --slug=ecke-angetippt-dribbling wurde gegen eine Testdatenbank im Speicher geprüft. Erst nach Releasefreigabe den gezielten Bibliotheksabgleich vornehmen. Zuerst den Trockenlauf ohne --apply prüfen. Bei «skip» einen manuellen Editorstand vergleichen. Kein automatisches Überschreiben bestehender Teamkopien. Weder Deployment noch Schreibzugriff auf die Live-Datenbank.

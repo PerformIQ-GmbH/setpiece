@@ -280,6 +280,15 @@ test('Batch imports require matching media and preserve legacy and admin rows', 
   await run(['--1412', '--apply'], { SETPIECE_1412_MEDIA_BASE_URL: 'https://example.test/' });
   assert.equal(writes, 19);
   assert.equal(rows.size, 21);
+  const key = 'ecke-angetippt-dribbling';
+  await assert.rejects(run(['--slug=', '--apply']), /Genau eine/);
+  await assert.rejects(run(['--slug=unbekannt', '--apply']), /nicht eindeutig/);
+  await assert.rejects(run(['--slug=' + key, '--1412', '--apply']), /Genau eine/);
+  await run(['--slug=' + key]);
+  assert.equal(writes, 19);
+  await run(['--slug=' + key, '--apply']);
+  assert.equal(writes, 20);
+  assert.equal(rows.get(key).title, 'Kurze Ecke mit Doppelpass');
   for (const row of rows.values()) if (row.slug.startsWith('1412-')) {
     assert.ok(row.media[0].url.startsWith('https://example.test/clips/1412/'));
   }
@@ -322,4 +331,21 @@ test('clip manifest links each original match sequence to its own matching board
   assert.match(board('freistoss-hochlegen-volley').steps[2].label, /hochlegen/);
   assert.match(board('kurze-ecke-neuer-winkel').steps.at(-1).label, /Flacher Abschluss/);
   assert.match(board('corner-left-carry-cross').steps[3].label, /mitnehmen/);
+});
+
+test('Bournemouth corner returns to the overlapping taker before the late heel finish', () => {
+  const e = LIBRARY.find(entry => entry.slug === 'ecke-angetippt-dribbling');
+  const [v] = e.boardData.variants;
+  const passes = v.annotations.filter(a => a.type === 'pass_line');
+  assert.deepEqual(passes.map(p => p.label), ['Kurzpass', 'Mitnahme', 'in den Lauf', 'flach quer', 'Hacke']);
+  for (const [i, role] of ['r1', 'r2', 'r2', 'r1', 'r3'].entries()) {
+    const pass = passes[i];
+    assert.deepEqual(pass.points[0], v.stepPositions[pass.stepId][role]);
+    assert.deepEqual(pass.points.at(-1), v.entityStepPositions[v.steps[i + 2].id]['ball-1']);
+  }
+  assert.ok(v.stepPositions.s5.r1.y < v.stepPositions.s5.r2.y);
+  assert.ok(v.stepPositions.s5.r1.x < v.stepPositions.s5.r2.x);
+  assert.deepEqual(v.stepPositions.s5.r3, v.stepPositions.s1.r3);
+  assert.ok(v.stepPositions.s6.r3.y < v.stepPositions.s5.r3.y);
+  assert.ok(v.entityStepPositions.s7['ball-1'].y < 1);
 });
