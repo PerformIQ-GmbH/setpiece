@@ -1,3 +1,4 @@
+import { LANG } from './lib/i18n';
 import { lazy as reactLazy, Suspense, useEffect } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -135,7 +136,7 @@ function Pages() {
   const [location] = useLocation();
   return (
     <ErrorBoundary resetKey={location}>
-      <Suspense fallback={<div role="status" aria-live="polite" aria-busy="true" className="flex min-h-[60vh] items-center justify-center bg-background px-5 text-center text-foreground"><p className="text-base">Seite wird geladen …</p></div>}>
+      <Suspense fallback={<div role="status" aria-live="polite" aria-busy="true" className="flex min-h-[60vh] items-center justify-center bg-background px-5 text-center text-foreground"><p className="text-base">{LANG === 'fr' ? 'Chargement…' : 'Seite wird geladen …'}</p></div>}>
         <AppRouter />
       </Suspense>
     </ErrorBoundary>

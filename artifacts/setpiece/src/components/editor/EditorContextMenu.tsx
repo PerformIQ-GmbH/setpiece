@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useEffect, useRef } from 'react';
 import { useEditorStore } from './editorStore';
 import { moveAnnotationGeometry } from './editorInteraction';
@@ -85,10 +86,10 @@ export function EditorContextMenu() {
 
   const isConvertible = ann && ['run_path', 'pass_line', 'curved_run', 'curved_cross'].includes(ann.type);
   const typeLabels: Record<string, string> = {
-    run_path: 'Pass',
-    pass_line: 'Lauf',
-    curved_run: 'gebogenen Pass',
-    curved_cross: 'gebogenen Lauf',
+    run_path: localText('Pass', "Passe"),
+    pass_line: localText('Lauf', "Course"),
+    curved_run: localText('gebogenen Pass', "passe enroulée"),
+    curved_cross: localText('gebogenen Lauf', "course en courbe"),
   };
 
   const menuWidth = 180;
@@ -108,7 +109,7 @@ export function EditorContextMenu() {
             onClick={handleDuplicate}
             className="w-full text-left px-3 py-1.5 text-[11px] text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
           >
-            <Copy className="w-3 h-3 text-muted-foreground" /> Duplicate
+            <Copy className="w-3 h-3 text-muted-foreground" /> {localText("Duplicate", "Dupliquer")}
           </button>
 
           {isConvertible && (
@@ -116,14 +117,14 @@ export function EditorContextMenu() {
               onClick={handleConvertType}
               className="w-full text-left px-3 py-1.5 text-[11px] text-foreground hover:bg-secondary flex items-center gap-2 transition-colors"
             >
-              <ArrowRightLeft className="w-3 h-3 text-muted-foreground" /> In {typeLabels[ann.type]} umwandeln
+              <ArrowRightLeft className="w-3 h-3 text-muted-foreground" /> {localText("In", "Convertir en")} {typeLabels[ann.type]} {localText("umwandeln", "")}
             </button>
           )}
 
           {steps.length > 1 && (
             <div className="border-t border-border/50 my-1">
               <div className="px-3 py-1 text-[9px] text-muted-foreground uppercase tracking-wider font-bold">
-                Move to Step
+                {localText("Move to Step", "Déplacer vers une étape")}
               </div>
               {steps.map((step, idx) => (
                 <button
@@ -146,7 +147,7 @@ export function EditorContextMenu() {
         onClick={handleDelete}
         className="w-full text-left px-3 py-1.5 text-[11px] text-red-400 hover:bg-red-500/10 flex items-center gap-2 transition-colors"
       >
-        <Trash2 className="w-3 h-3" /> Delete
+        <Trash2 className="w-3 h-3" /> {localText("Delete", "Supprimer")}
       </button>
     </div>
   );

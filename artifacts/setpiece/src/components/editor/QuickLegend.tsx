@@ -1,9 +1,9 @@
 import { useEditorStore } from './editorStore';
 import { X, Info } from 'lucide-react';
-import { t, tDe } from '@/lib/i18n';
+import { t, tDe, LANG } from '@/lib/i18n';
 
 export function QuickLegend({ german = false }: { german?: boolean }) {
-  const tr = german ? tDe : t;
+  const tr = german && LANG !== 'fr' ? tDe : t;
   const showLegend = useEditorStore((s) => s.showLegend);
   const setShowLegend = useEditorStore((s) => s.setShowLegend);
 

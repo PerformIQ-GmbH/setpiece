@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import type { BoardData, BoardVariant, Point, RolePositionSource, StepPositions, VariantBoardData } from './types';
 import { findRoleRun } from './editorInteraction.ts';
 
@@ -8,7 +9,7 @@ function normalizeVariant(raw: Partial<BoardVariant>, roles: RolePositionSource[
   const variant = structuredClone(raw);
   const steps = Array.isArray(variant.steps) && variant.steps.length
     ? variant.steps.sort((a, b) => a.sortOrder - b.sortOrder)
-    : [{ id: crypto.randomUUID(), label: 'Phase 1', sortOrder: 0 }];
+    : [{ id: crypto.randomUUID(), label: localText('Phase 1', 'Étape 1'), sortOrder: 0 }];
   const validIds = new Set(steps.map(step => step.id));
   const annotations = (Array.isArray(variant.annotations) ? variant.annotations : []).map(annotation =>
     validIds.has(annotation.stepId ?? '') ? annotation : { ...annotation, stepId: steps[0].id });
@@ -94,7 +95,7 @@ export function serializeBoardData(board: VariantBoardData): VariantBoardData {
   return projectBoardVariant({ ...board, variants }, board.activeVariantId);
 }
 
-export function duplicateBoardVariant(source: BoardVariant, name = `${source.name} Kopie`): BoardVariant {
+export function duplicateBoardVariant(source: BoardVariant, name = `${source.name} ${localText('Kopie', 'copie')}`): BoardVariant {
   const copy = structuredClone(source);
   const stepIds = new Map(copy.steps.map(step => [step.id, crypto.randomUUID()]));
   const remap = (positions: StepPositions): StepPositions => Object.fromEntries(

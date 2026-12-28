@@ -1,3 +1,4 @@
+import { localText } from '../lib/frEditor.ts';
 import React, { useState, useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { useLocation, useRoute } from 'wouter';
@@ -25,7 +26,7 @@ import { clampViewAxis } from '@/components/editor/EditorCanvas';
 import { getThrowInView } from '@/components/editor/throwInCamera';
 import { FIFA_PITCH } from '@/utils/pitchGeometry';
 import { cn } from '@/lib/utils';
-import { categoryLabel } from '@/lib/templateFilters';
+import { categoryLabel } from '@/lib/templateLabels';
 import { Link } from 'wouter';
 import { useBreakpoint } from '@/hooks/use-mobile';
 import type { Breakpoint } from '@/hooks/use-mobile';
@@ -54,15 +55,15 @@ function useEditorMedia(query: string) {
 }
 
 const THEME_OPTIONS: { value: PitchTheme; label: string; icon: React.ElementType }[] = [
-  { value: 'dark', label: 'Dunkel', icon: Moon },
-  { value: 'green', label: 'Grün', icon: Trees },
-  { value: 'light', label: 'Hell', icon: Sun },
+  { value: 'dark', label: localText('Dunkel', "Sombre"), icon: Moon },
+  { value: 'green', label: localText('Grün', "Vert"), icon: Trees },
+  { value: 'light', label: localText('Hell', "Clair"), icon: Sun },
 ];
 
 /** Bleibt eine Antwort 30 Sekunden aus, gilt sie als gescheitert. Sonst wartet jedes weitere Speichern darauf. */
 const timeLimit = (): RequestInit => {
   const request = new AbortController();
-  setTimeout(() => request.abort(new Error('Keine Antwort vom Server')), 30_000);
+  setTimeout(() => request.abort(new Error(localText('Keine Antwort vom Server', "Aucune réponse du serveur"))), 30_000);
   return { signal: request.signal };
 };
 
@@ -102,7 +103,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       // Nach einem Fehler hat sich vielleicht jemand anders angemeldet. Auf dieses Konto gehört die Zeichnung nicht.
       if (sync.failed) {
         const { user } = await getCurrentAuthUser(timeLimit());
-        if (user && !ownsBoards(user.id)) throw Object.assign(new Error('Anderes Konto angemeldet'), { status: 401 });
+        if (user && !ownsBoards(user.id)) throw Object.assign(new Error(localText('Anderes Konto angemeldet', "Un autre compte est connecté")), { status: 401 });
       }
       return updateSetPieceRequest(teamId, setPieceId, data, timeLimit());
     },
@@ -115,8 +116,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     setSaveState('error');
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
       ?? (err as { message?: string })?.message
-      ?? `Could not ${action}. Please try again.`;
-    toast({ title: `Couldn't ${action}`, description: msg, variant: 'destructive' });
+      ?? localText(`Could not ${action}. Please try again.`, `Impossible de ${action}. Réessaie.`);
+    toast({ title: localText(`Couldn't ${action}`, `Impossible de ${action}`), description: msg, variant: 'destructive' });
   }, [toast]);
 
   const [activeRoleId, setActiveRoleId] = useState<string | null>(null);
@@ -461,7 +462,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     if (sync.unsaved === boardData) setUnsavedBoard(sync, undefined);
     if (!sync.failed) return;
     sync.failed = false;
-    toast({ title: 'Änderungen gespeichert' });
+    toast({ title: localText('Änderungen gespeichert', "Modifications enregistrées") });
   };
 
   const showSavedPieceEverywhere = async (piece: SetPiece) => {
@@ -480,8 +481,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     if (!mounted.current) {
       if (status === 404) { setUnsavedBoard(sync, undefined); return; }
       toast({
-        title: 'Letzte Änderungen noch nicht gespeichert',
-        description: 'Öffne den Standard nochmals. Deine Zeichnung ist noch da, solange du die Seite nicht schliesst.',
+        title: localText('Letzte Änderungen noch nicht gespeichert', "Dernières modifications non enregistrées"),
+        description: localText('Öffne den Standard nochmals. Deine Zeichnung ist noch da, solange du die Seite nicht schliesst.', "Rouvre le coup de pied arrêté. Ton dessin reste disponible tant que cette page est ouverte."),
         variant: 'destructive', duration: Infinity,
       });
     } else if (status === 409) {
@@ -489,19 +490,19 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       setConflict(true);
     } else if (status === 401) {
       toast({
-        title: 'Bitte neu anmelden',
-        description: 'Deine Änderungen sind noch nicht gespeichert. Melde dich in einem neuen Tab mit demselben Konto an und komm hierher zurück.',
+        title: localText('Bitte neu anmelden', "Reconnecte-toi"),
+        description: localText('Deine Änderungen sind noch nicht gespeichert. Melde dich in einem neuen Tab mit demselben Konto an und komm hierher zurück.', "Tes modifications ne sont pas encore enregistrées. Connecte-toi au même compte dans un nouvel onglet puis reviens ici."),
         variant: 'destructive', duration: Infinity,
         action: (
-          <ToastAction altText="Anmeldung in neuem Tab öffnen" onClick={() => window.open(`${import.meta.env.BASE_URL}login`, '_blank', 'noopener')}>
-            Anmelden
+          <ToastAction altText={localText("Anmeldung in neuem Tab öffnen", "Se connecter dans un nouvel onglet")} onClick={() => window.open(`${import.meta.env.BASE_URL}login`, '_blank', 'noopener')}>
+            {localText("Anmelden", "Se connecter")}
           </ToastAction>
         ),
       });
     } else {
       toast({
-        title: 'Noch nicht gespeichert',
-        description: 'Deine Zeichnung ist noch hier. Prüfe die Verbindung und zeichne weiter, dann versuchen wir es erneut.',
+        title: localText('Noch nicht gespeichert', "Pas encore enregistré"),
+        description: localText('Deine Zeichnung ist noch hier. Prüfe die Verbindung und zeichne weiter, dann versuchen wir es erneut.', "Ton dessin est toujours là. Vérifie ta connexion puis continue à dessiner pour relancer l’enregistrement."),
         variant: 'destructive', duration: 10_000,
       });
     }
@@ -569,10 +570,10 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     }
     await sync.pending;
     if (dirtyRef.current && !await saveBoardData()) {
-      throw new Error('Die Editor-Änderungen konnten nicht gespeichert werden. Versuche es erneut.');
+      throw new Error(localText('Die Editor-Änderungen konnten nicht gespeichert werden. Versuche es erneut.', "Impossible d’enregistrer les modifications. Réessaie."));
     }
     const latest = (await refetch()).data;
-    if (!latest || latest.id !== setPieceId) throw new Error('Der aktuelle Standard konnte nicht geladen werden.');
+    if (!latest || latest.id !== setPieceId) throw new Error(localText('Der aktuelle Standard konnte nicht geladen werden.', "Impossible de charger le coup de pied arrêté actuel."));
     return latest.versionNumber;
   };
 
@@ -608,7 +609,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       setConflict(false);
       if (keepMine) await saveBoardData();
     } catch {
-      toast({ title: 'Die andere Version ist gerade nicht erreichbar', description: 'Prüfe die Verbindung und versuche es erneut.', variant: 'destructive' });
+      toast({ title: localText('Die andere Version ist gerade nicht erreichbar', "L’autre version est indisponible"), description: localText('Prüfe die Verbindung und versuche es erneut.', "Vérifie ta connexion et réessaie."), variant: 'destructive' });
     } finally {
       setResolvingConflict(false);
     }
@@ -621,10 +622,10 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     event.preventDefault();
     event.stopPropagation();
     void confirm({
-      title: 'Ohne Speichern verlassen?',
-      description: 'Deine letzten Änderungen sind noch nicht gespeichert und können verloren gehen.',
-      confirmText: 'Verlassen',
-      cancelText: 'Im Editor bleiben',
+      title: localText('Ohne Speichern verlassen?', "Quitter sans enregistrer ?"),
+      description: localText('Deine letzten Änderungen sind noch nicht gespeichert und können verloren gehen.', "Tu risques de perdre tes dernières modifications non enregistrées."),
+      confirmText: localText('Verlassen', "Quitter"),
+      cancelText: localText('Im Editor bleiben', "Rester dans l’éditeur"),
       destructive: true,
     }).then(leave => { if (leave) navigate(`~${link.getAttribute('href')}`); });
   };
@@ -635,10 +636,10 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       const board = latest?.boardData as Partial<BoardData> | null | undefined;
       if (!latest || !board || !variantId || !board.variants?.some(variant => variant.id === variantId)) throw new Error();
       showServerBoard(latest, { ...board, activeVariantId: variantId });
-      toast({ title: 'Variante als Entwurf hinzugefügt', description: 'Die Variante ist im Editor ausgewählt.' });
+      toast({ title: localText('Variante als Entwurf hinzugefügt', "Variante ajoutée au brouillon"), description: localText('Die Variante ist im Editor ausgewählt.', "La variante est sélectionnée dans l’éditeur.") });
       requestAnimationFrame(() => variantPanelRef.current?.querySelector<HTMLButtonElement>('button[data-variant-id][aria-pressed="true"]')?.focus());
     } catch {
-      toast({ title: 'Variante gespeichert', description: 'Aktualisiere die Seite, um die neue Variante im Editor zu sehen.' });
+      toast({ title: localText('Variante gespeichert', "Variante enregistrée"), description: localText('Aktualisiere die Seite, um die neue Variante im Editor zu sehen.', "Actualise la page pour voir la nouvelle variante dans l’éditeur.") });
     }
   };
 
@@ -664,9 +665,9 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       });
       await refetch();
       setMobileMenuOpen(false);
-      toast({ title: 'Varianten für Spieler veröffentlicht' });
+      toast({ title: localText('Varianten für Spieler veröffentlicht', "Variantes publiées pour les joueurs") });
     } catch (err) {
-      showActionError('publish the variants', err);
+      showActionError(localText('publish the variants', "publier les variantes"), err);
     } finally {
       publishingRef.current = false;
       setPublishing(false);
@@ -750,7 +751,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('add the role', err);
+      showActionError(localText('add the role', "créer le rôle"), err);
     }
   };
 
@@ -765,7 +766,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('assign the player', err);
+      showActionError(localText('assign the player', "désigner le joueur"), err);
     }
   };
 
@@ -781,7 +782,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('assign the backup player', err);
+      showActionError(localText('assign the backup player', "désigner le remplaçant"), err);
     }
   };
 
@@ -803,8 +804,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       setSaveState('error');
       const msg = (err as { response?: { data?: { error?: string } }; message?: string })?.response?.data?.error
         ?? (err as { message?: string })?.message
-        ?? 'Could not delete role.';
-      toast({ title: 'Delete failed', description: msg, variant: 'destructive' });
+        ?? localText('Could not delete role.', "Impossible de supprimer le rôle.");
+      toast({ title: localText('Delete failed', "Échec de la suppression"), description: msg, variant: 'destructive' });
     }
   };
 
@@ -821,14 +822,14 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       const offsetY = Math.min(srcY + 3, 98);
       const res = await trackMetadataWrite(createRole.mutateAsync({
         teamId, setPieceId,
-        data: { name: `${sourceRole.name} (Kopie)`, startPosition: { x: offsetX, y: offsetY } },
+        data: { name: localText(`${sourceRole.name} (Kopie)`, `${sourceRole.name} (copie)`), startPosition: { x: offsetX, y: offsetY } },
       }));
       setActiveRoleId(res.id);
       setActiveTool('select');
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('duplicate the role', err);
+      showActionError(localText('duplicate the role', "dupliquer le rôle"), err);
     }
   };
 
@@ -845,14 +846,14 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('rename the role', err);
+      showActionError(localText('rename the role', "renommer le rôle"), err);
     }
   };
 
   const handleExportPDF = async (mode: 'full' | 'roles') => {
     if (!setPiece || exportingPDF || pdfLocked()) return;
     if (setPiece.assignments?.length && !players) {
-      toast({ title: 'Spielerliste noch nicht verfügbar', description: 'Bitte versuche es erneut.', variant: 'destructive' });
+      toast({ title: localText('Spielerliste noch nicht verfügbar', "Liste des joueurs indisponible"), description: localText('Bitte versuche es erneut.', "Réessaie."), variant: 'destructive' });
       return;
     }
     setExportingPDF(true);
@@ -862,10 +863,10 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         import('@/utils/roleAssignmentsPdf'),
       ]);
       const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
-      const title = setPiece.title || 'Standard';
+      const title = setPiece.title || localText('Standard', "Coup de pied arrêté");
       const playerLabel = (id?: string | null) => {
         const player = id ? players?.find(p => p.id === id) : undefined;
-        if (!player) return 'Offen';
+        if (!player) return localText('Offen', "À attribuer");
         const number = player.shirtNumber == null ? '' : `#${player.shirtNumber} `;
         return `${number}${player.firstName} ${player.lastName}`;
       };
@@ -969,7 +970,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       drawRoleAssignments(pdf, title, activeVariant.name, rows);
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const generatedStamp = new Date().toLocaleDateString('de-CH');
+      const generatedStamp = new Date().toLocaleDateString(localText('de-CH', "fr-CH"));
       for (let page = 1; page <= pdf.getNumberOfPages(); page++) {
         pdf.setPage(page);
         pdf.setDrawColor(220, 230, 220);
@@ -982,11 +983,11 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         pdf.text(generatedStamp, pageWidth - 14, pageHeight - 5, { align: 'right' });
       }
 
-      pdf.save(mode === 'roles' ? `${title} – Rollenvergabe.pdf` : `${title}.pdf`);
-      toast({ title: 'PDF heruntergeladen' });
+      pdf.save(mode === 'roles' ? localText(`${title} – Rollenvergabe.pdf`, `${title} – Répartition des rôles.pdf`) : `${title}.pdf`);
+      toast({ title: localText('PDF heruntergeladen', "PDF téléchargé") });
     } catch (err) {
       console.error('PDF export error:', err);
-      toast({ title: 'PDF konnte nicht erstellt werden', description: 'Bitte versuche es erneut.', variant: 'destructive' });
+      toast({ title: localText('PDF konnte nicht erstellt werden', "Impossible de créer le PDF"), description: localText('Bitte versuche es erneut.', "Réessaie."), variant: 'destructive' });
     } finally {
       setExportingPDF(false);
     }
@@ -998,7 +999,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     setExportingVideo(true);
     try {
       const res = await recordBoardVideo(stage);
-      const how = await shareOrDownloadVideo(res, setPiece?.title || 'Set Piece');
+      const how = await shareOrDownloadVideo(res, setPiece?.title || localText('Set Piece', "Coup de pied arrêté"));
       toast({
         title: how === 'shared' ? t('Video shared') : t('Video downloaded'),
         description: how === 'downloaded'
@@ -1024,7 +1025,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       await refetch();
       setSaveState(dirtyRef.current ? 'unsaved' : 'saved');
     } catch (err) {
-      showActionError('rename the set piece', err);
+      showActionError(localText('rename the set piece', "renommer le coup de pied arrêté"), err);
     }
     setEditingTitle(false);
   };
@@ -1078,12 +1079,12 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   );
 
   const cameraControls = isThrowIn && (
-    <div role="group" aria-label="Spielfeldansicht" className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
+    <div role="group" aria-label={localText("Spielfeldansicht", "Vue du terrain")} className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
       {(['zone', 'full'] as const).map(mode => (
         <button key={mode} type="button" aria-pressed={cameraMode === mode} disabled={cameraBusy || presentationMode}
           onClick={() => chooseCamera(mode)}
           className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-50 sm:px-3">
-          {mode === 'zone' ? 'Einwurfzone' : 'Ganzes Feld'}
+          {mode === 'zone' ? localText('Einwurfzone', "Zone de touche") : localText('Ganzes Feld', "Terrain entier")}
         </button>
       ))}
       <div className="ml-auto flex shrink-0 items-center">
@@ -1101,7 +1102,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       {isDesktop && (
         <button type="button" onClick={() => setPresentationMode(true)}
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-foreground hover:bg-secondary">
-          <Presentation className="size-4" aria-hidden="true" /> Vorschau
+          <Presentation className="size-4" aria-hidden="true" /> {localText("Vorschau", "Aperçu")}
         </button>
       )}
     </div>
@@ -1120,7 +1121,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         <div className="flex items-center gap-2 min-w-0">
           <Link href={`/teams/${teamId}/templates`}>
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-white rounded-full h-8 w-8 shrink-0">
-              <ArrowLeft className="h-4 w-4" /><span className="sr-only">Zurück zum Playbook</span>
+              <ArrowLeft className="h-4 w-4" /><span className="sr-only">{localText("Zurück zum Playbook", "Retour au cahier tactique")}</span>
             </Button>
           </Link>
           <div className="h-5 w-px bg-border shrink-0" />
@@ -1152,7 +1153,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                   }
                 }}
                 onClick={() => { setTitleDraft(setPiece.title); setEditingTitle(true); }}
-                title="Standard umbenennen"
+                title={localText("Standard umbenennen", "Renommer le coup de pied arrêté")}
               >
                 {setPiece.title}
               </h1>
@@ -1194,7 +1195,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                   <button
                     key={opt.value}
                     onClick={() => setPitchTheme(opt.value)}
-                    title={`Spielfeld ${opt.label.toLowerCase()}`} aria-pressed={pitchTheme === opt.value}
+                    title={localText(`Spielfeld ${opt.label.toLowerCase()}`, `Terrain ${opt.label.toLowerCase()}`)} aria-pressed={pitchTheme === opt.value}
                     className={cn(
                       "w-7 h-6 rounded-md flex items-center justify-center transition-all",
                       pitchTheme === opt.value
@@ -1211,8 +1212,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
 
               <button
                 onClick={() => setShowLegend(!showLegend)}
-                title="Legende ein- oder ausblenden"
-                aria-label="Legende ein- oder ausblenden"
+                title={localText("Legende ein- oder ausblenden", "Afficher ou masquer la légende")}
+                aria-label={localText("Legende ein- oder ausblenden", "Afficher ou masquer la légende")}
                 aria-pressed={showLegend}
                 className={cn(
                   "w-7 h-7 rounded flex items-center justify-center transition-colors",
@@ -1225,8 +1226,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               <div className="relative">
                 <button
                   onClick={() => setHelpOpen(!helpOpen)}
-                  title="Hilfe und Tastaturkürzel (?)"
-                  aria-label="Hilfe und Tastaturkürzel"
+                  title={localText("Hilfe und Tastaturkürzel (?)", "Aide et raccourcis clavier (?)")}
+                  aria-label={localText("Hilfe und Tastaturkürzel", "Aide et raccourcis clavier")}
                   className="w-7 h-7 rounded flex items-center justify-center text-muted-foreground hover:text-white transition-colors"
                 >
                   <HelpCircle className="w-3.5 h-3.5" />
@@ -1239,7 +1240,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         onClick={() => { setShortcutsOpen(true); setHelpOpen(false); }}
                         className="w-full text-left px-3 py-2.5 text-xs text-foreground hover:bg-secondary transition-colors"
                       >
-                        Tastaturkürzel <kbd className="float-right">?</kbd>
+                        {localText("Tastaturkürzel", "Raccourcis clavier")} <kbd className="float-right">?</kbd>
                       </button>
                       <button
                         onClick={() => {
@@ -1249,7 +1250,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         }}
                         className="w-full text-left px-3 py-2 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors"
                       >
-                        Einführung nochmals zeigen
+                        {localText("Einführung nochmals zeigen", "Revoir l’introduction")}
                       </button>
                       <button
                         onClick={() => {
@@ -1259,7 +1260,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         }}
                         className="w-full text-left px-3 py-2 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors"
                       >
-                        {showTips ? 'Bedienhinweise ausblenden' : 'Bedienhinweise anzeigen'}
+                        {showTips ? localText('Bedienhinweise ausblenden', "Masquer les astuces") : localText('Bedienhinweise anzeigen', "Afficher les astuces")}
                       </button>
                       <button
                         onClick={() => { setShowLegend(!showLegend); setHelpOpen(false); }}
@@ -1270,7 +1271,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                       {supportsHaptics && (
                         <button type="button" onClick={toggleHaptics} aria-pressed={hapticsEnabled}
                           className="min-h-11 w-full px-3 text-left text-xs hover:bg-secondary aria-pressed:text-primary">
-                          Haptik
+                          {localText("Haptik", "Vibrations")}
                         </button>
                       )}
                     </div>
@@ -1284,43 +1285,43 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title="Drucken" disabled={exportingPDF}>
+                  <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title={localText("Drucken", "Imprimer")} disabled={exportingPDF}>
                     {exportingPDF ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <FileDown className="w-3 h-3 mr-1" />}
-                    <span className="max-xl:sr-only">{exportingPDF ? 'PDF wird erstellt …' : 'Drucken'}</span>
+                    <span className="max-xl:sr-only">{exportingPDF ? localText('PDF wird erstellt …', "Création du PDF…") : localText('Drucken', "Imprimer")}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void handleExportPDF('full')}>Standard · A4</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void handleExportPDF('roles')}>Rollenvergabe · A4</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleExportPDF('full')}>{localText("Standard · A4", "Coup de pied arrêté · A4")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void handleExportPDF('roles')}>{localText("Rollenvergabe · A4", "Rôles · A4")}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
 
               {videoExportSupported() && (
-                <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportVideo} disabled={exportingVideo} title="Animation als Video aufnehmen und teilen">
+                <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" onClick={handleExportVideo} disabled={exportingVideo} title={localText("Animation als Video aufnehmen und teilen", "Enregistrer et partager l’animation en vidéo")}>
                   {exportingVideo ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Clapperboard className="w-3 h-3 mr-1" />}
-                  <span className="max-xl:sr-only">{exportingVideo ? t('Recording…') : 'Video'}</span>
+                  <span className="max-xl:sr-only">{exportingVideo ? t('Recording…') : localText('Video', "Vidéo")}</span>
                 </Button>
               )}
 
               {adminStatus?.isPlatformAdmin && (
                 <Button size="sm" variant="outline" className="text-[10px] h-6 border-primary/40 text-primary px-2" onClick={() => setTemplateOpen(true)}>
-                  <LayoutTemplate className="w-3 h-3 mr-1" /> Vorlage
+                  <LayoutTemplate className="w-3 h-3 mr-1" /> {localText("Vorlage", "Modèle")}
                 </Button>
               )}
 
-              <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title="Videoszenen" onClick={() => setClipsOpen(true)}>
+              <Button size="sm" variant="outline" className="text-[10px] h-6 border-border px-2" title={localText("Videoszenen", "Extraits vidéo")} onClick={() => setClipsOpen(true)}>
                 <Film className="w-3 h-3 mr-1" /><span className="max-xl:sr-only">{t('Video clips')}{setPiece.media?.length ? ` (${setPiece.media.length})` : ''}</span>
               </Button>
 
               <Link href={`/teams/${teamId}/ghost/${setPieceId}`}>
-                <Button title="Ghost-Ansicht" size="sm" variant="outline" className="text-[10px] h-6 border-border px-2">
-                  <Ghost className="w-3 h-3 mr-1" /><span className="max-xl:sr-only">Ghost-Ansicht</span>
+                <Button title={localText("Ghost-Ansicht", "Positions fantômes")} size="sm" variant="outline" className="text-[10px] h-6 border-border px-2">
+                  <Ghost className="w-3 h-3 mr-1" /><span className="max-xl:sr-only">{localText("Ghost-Ansicht", "Positions fantômes")}</span>
                 </Button>
               </Link>
 
               {setPiece.status !== 'archived' && (
                 <Button size="sm" data-tutorial="publish" className="text-[10px] h-6 px-2" onClick={handlePublish} disabled={publishing}>
-                  <ShieldCheck className="w-3 h-3 mr-1" /> {publishing ? 'Wird veröffentlicht …' : 'Für Spieler veröffentlichen'}
+                  <ShieldCheck className="w-3 h-3 mr-1" /> {publishing ? localText('Wird veröffentlicht …', "Publication…") : localText('Für Spieler veröffentlichen', "Publier pour les joueurs")}
                 </Button>
               )}
             </>
@@ -1333,7 +1334,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                 <button
                   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                   data-tutorial="menu"
-                  aria-label="Weitere Editoraktionen"
+                  aria-label={localText("Weitere Editoraktionen", "Autres actions")}
                   className="w-9 h-9 rounded-xl flex items-center justify-center text-muted-foreground hover:text-white active:scale-95 transition-all"
                 >
                   <MoreVertical className="w-4 h-4" />
@@ -1347,7 +1348,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                       </div>
 
                       <div className="px-3 py-2 border-b border-border/50">
-                        <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1.5">Spielfeldfarbe</p>
+                        <p className="text-[9px] text-muted-foreground uppercase tracking-wider mb-1.5">{localText("Spielfeldfarbe", "Couleur du terrain")}</p>
                         <div className="flex gap-1">
                           {THEME_OPTIONS.map(opt => (
                             <button
@@ -1369,7 +1370,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         onClick={() => { setShortcutsOpen(true); setMobileMenuOpen(false); }}
                         className="w-full text-left px-3 py-2.5 text-xs text-foreground hover:bg-secondary transition-colors flex items-center gap-2"
                       >
-                        <HelpCircle className="w-4 h-4" /> Tastaturkürzel und Bedienung
+                        <HelpCircle className="w-4 h-4" /> {localText("Tastaturkürzel und Bedienung", "Raccourcis clavier et mode d’emploi")}
                       </button>
 
                       <button
@@ -1386,7 +1387,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         className="w-full text-left px-3 py-2.5 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
                       >
                         {exportingPDF ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
-                        {exportingPDF ? 'PDF wird erstellt …' : 'Standard drucken · A4'}
+                        {exportingPDF ? localText('PDF wird erstellt …', "Création du PDF…") : localText('Standard drucken · A4', "Imprimer le coup de pied arrêté · A4")}
                       </button>
 
                       <button
@@ -1394,7 +1395,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                         disabled={exportingPDF}
                         className="w-full text-left px-3 py-2.5 text-[11px] text-muted-foreground hover:text-white hover:bg-secondary transition-colors flex items-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
                       >
-                        <FileDown className="w-3.5 h-3.5" /> Rollenvergabe drucken · A4
+                        <FileDown className="w-3.5 h-3.5" /> {localText("Rollenvergabe drucken · A4", "Imprimer la répartition des rôles · A4")}
                       </button>
 
                       {videoExportSupported() && (
@@ -1413,7 +1414,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                           onClick={() => { setMobileMenuOpen(false); setTemplateOpen(true); }}
                           className="w-full text-left px-3 py-2.5 text-[11px] text-primary hover:bg-secondary transition-colors flex items-center gap-2"
                         >
-                          <LayoutTemplate className="w-3.5 h-3.5" /> Als Vorlage speichern
+                          <LayoutTemplate className="w-3.5 h-3.5" /> {localText("Als Vorlage speichern", "Enregistrer comme modèle")}
                         </button>
                       )}
 
@@ -1442,7 +1443,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                           className="w-full text-left px-3 py-2.5 text-[11px] text-primary hover:bg-primary/10 transition-colors flex items-center gap-2 disabled:opacity-50"
                         >
                           <ShieldCheck className="w-3.5 h-3.5" />
-                          {publishing ? 'Wird veröffentlicht …' : 'Für Spieler veröffentlichen'}
+                          {publishing ? localText('Wird veröffentlicht …', "Publication…") : localText('Für Spieler veröffentlichen', "Publier pour les joueurs")}
                         </button>
                       )}
 
@@ -1483,7 +1484,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               variant={{ setPieceId, roles: setPiece.roles, category: aiDraftCategory, beforeSave: prepareVariantImport }}
               onSaved={showImportedVariant} trigger={
                 <Button type="button" size="sm" variant="outline" className="min-h-10 px-3 text-xs">
-                  <ScanLine className="mr-1 size-3.5" /> Variante mit KI importieren
+                  <ScanLine className="mr-1 size-3.5" /> {localText("Variante mit KI importieren", "Importer une variante avec l’IA")}
                 </Button>
               } />
           ) : undefined}
@@ -1503,9 +1504,9 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
           onSetRequired={useEditorStore.getState().setVariantRequired}
           onDelete={async (id) => {
             const remove = await confirm({
-              title: 'Variante entfernen?',
-              description: 'Die Variante wird aus dem Entwurf entfernt. Du kannst sie mit Rückgängig wiederherstellen.',
-              confirmText: 'Entfernen',
+              title: localText('Variante entfernen?', "Retirer la variante ?"),
+              description: localText('Die Variante wird aus dem Entwurf entfernt. Du kannst sie mit Rückgängig wiederherstellen.', "La variante sera retirée du brouillon. Tu peux la restaurer avec la commande Annuler."),
+              confirmText: localText('Entfernen', "Retirer"),
               destructive: true,
             });
             if (remove) {
@@ -1581,7 +1582,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                     <p className="text-sm font-display font-bold text-white mb-1">{t('Empty Board')}</p>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
                       {isMobile
-                        ? 'Wähle Spieler, Lauf oder Pass.'
+                        ? localText('Wähle Spieler, Lauf oder Pass.', "Sélectionne un joueur, une course ou une passe.")
                         : t('Use the toolbar to place players and draw movements. Start with the Team Player tool to add your first role.')
                       }
                     </p>
@@ -1593,7 +1594,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
             <div role="status" aria-live="polite" aria-atomic="true" data-editor-snap-status className="pointer-events-none absolute bottom-3 left-3 z-20">
               {snapTarget && (
                 <span className="inline-block rounded-lg border border-primary/40 bg-card px-2.5 py-1.5 text-xs font-semibold text-primary">
-                  Mit {snapTarget.kind === 'ball' ? 'Ball' : snapTarget.label || 'Spieler'} verknüpft
+                  {localText("Mit", "Lié à")} {snapTarget.kind === 'ball' ? localText('Ball', "Ballon") : snapTarget.label || localText('Spieler', "Joueur")} {localText("verknüpft", "")}
                 </span>
               )}
             </div>
@@ -1607,7 +1608,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-0.5 rounded-xl bg-card/80 backdrop-blur-sm border border-white/[0.08] p-1">
                 <button
                   aria-label={t('Zoom in')}
-                  title="Vergrössern (Mausrad oder zwei Finger)"
+                  title={localText("Vergrössern (Mausrad oder zwei Finger)", "Zoom avant (molette ou deux doigts)")}
                   onClick={() => zoomTo(editorView.scale * 1.25)}
                   disabled={editorView.scale >= 4}
                   className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-colors"
@@ -1617,7 +1618,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                 {editorView.scale > 1 && (
                   <button
                     aria-label={t('Reset zoom')}
-                    title="Zoom zurücksetzen"
+                    title={localText("Zoom zurücksetzen", "Réinitialiser le zoom")}
                     onClick={() => zoomTo(1)}
                     className="w-10 h-10 rounded-lg flex flex-col items-center justify-center text-primary hover:bg-secondary transition-colors"
                   >
@@ -1627,7 +1628,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                 )}
                 <button
                   aria-label={t('Zoom out')}
-                  title="Verkleinern"
+                  title={localText("Verkleinern", "Zoom arrière")}
                   onClick={() => zoomTo(editorView.scale / 1.25)}
                   disabled={editorView.scale <= 1}
                   className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary disabled:opacity-30 transition-colors"
@@ -1649,7 +1650,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                   onClick={() => canvasHandleRef.current?.finishDrawing()}
                   className="absolute z-30 w-10 h-10 rounded-full bg-emerald-500 text-white shadow-lg flex items-center justify-center hover:bg-emerald-400 active:scale-90 transition-all"
                   style={{ left: relX, top: relY }}
-                  title="Zeichnung abschliessen (Enter)"
+                  title={localText("Zeichnung abschliessen (Enter)", "Terminer le tracé (Entrée)")}
                 >
                   <Check className="w-4 h-4" />
                 </button>
@@ -1696,7 +1697,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       {isMobile && (
         <Drawer open={mobileInspectorOpen} onOpenChange={setMobileInspectorOpen}>
           <DrawerContent className="bg-card border-white/[0.08] h-[85vh]">
-            <DrawerTitle className="sr-only">Rollen und Spieler</DrawerTitle>
+            <DrawerTitle className="sr-only">{localText("Rollen und Spieler", "Rôles et joueurs")}</DrawerTitle>
             <div className="flex-1 overflow-y-auto overscroll-contain pb-8">
               {inspectorPanel}
             </div>
@@ -1718,15 +1719,14 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
       <AlertDialog open={conflict}>
         <AlertDialogContent onEscapeKeyDown={event => event.preventDefault()}>
           <AlertDialogHeader>
-            <AlertDialogTitle>An anderer Stelle geändert</AlertDialogTitle>
+            <AlertDialogTitle>{localText("An anderer Stelle geändert", "Modification sur un autre appareil")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Dieser Standard wurde inzwischen gespeichert, zum Beispiel auf einem anderen Gerät oder von deinem Co-Trainer.
-              Welche Version soll gelten? Die Änderungen der anderen gehen verloren.
+              {localText("Dieser Standard wurde inzwischen gespeichert, zum Beispiel auf einem anderen Gerät oder von deinem Co-Trainer.\r\n              Welche Version soll gelten? Die Änderungen der anderen gehen verloren.", "Ce coup de pied arrêté a été modifié entre-temps, par exemple sur un autre appareil ou par ton adjoint. Quelle version veux-tu conserver ? Les modifications de l’autre seront perdues.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:space-x-0">
-            <Button variant="outline" disabled={resolvingConflict} onClick={() => void resolveConflict(false)}>Andere Version laden</Button>
-            <Button disabled={resolvingConflict} onClick={() => void resolveConflict(true)}>Meine Version behalten</Button>
+            <Button variant="outline" disabled={resolvingConflict} onClick={() => void resolveConflict(false)}>{localText("Andere Version laden", "Charger l’autre version")}</Button>
+            <Button disabled={resolvingConflict} onClick={() => void resolveConflict(true)}>{localText("Meine Version behalten", "Garder ma version")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -1744,23 +1744,23 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
 
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
         <DialogContent className="bg-card border-border sm:max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>Tastaturkürzel</DialogTitle></DialogHeader>
-          <p className="text-sm text-muted-foreground">Zeichne mit der Maus oder wähle dein Werkzeug mit der Tastatur. Kürzel bleiben beim Schreiben und in Dialogen aus.</p>
+          <DialogHeader><DialogTitle>{localText("Tastaturkürzel", "Raccourcis clavier")}</DialogTitle></DialogHeader>
+          <p className="text-sm text-muted-foreground">{localText("Zeichne mit der Maus oder wähle dein Werkzeug mit der Tastatur. Kürzel bleiben beim Schreiben und in Dialogen aus.", "Dessine avec la souris ou choisis un outil au clavier. Les raccourcis restent inactifs pendant la saisie et dans les boîtes de dialogue.")}</p>
           <dl className="divide-y divide-border text-sm">
             {[
-              ['V', 'Auswählen und verschieben'],
-              ['R / L', 'Laufweg / Passlinie'],
-              ['P / O / B / G', 'Spieler / Gegner / Ball / Torwart'],
-              ['C / X', 'Gebogener Lauf / gebogener Pass'],
-              ['Z / U / T / E', 'Kreiszone / Rechteckzone / Text / Radierer'],
-              ['Enter / Rücktaste', 'Mehrpunktlinie abschliessen / letzten Punkt entfernen'],
-              ['Esc', 'Zeichnen abbrechen und zur Auswahl wechseln'],
-              ['Pfeile / Umschalt + Pfeile', 'Linien, Spieler, Gegner und Ball fein / gröber verschieben'],
-              ['Strg/Cmd + D', 'Ausgewählte Zeichnung oder Objekt duplizieren'],
-              ['Entf', 'Ausgewählte Zeichnung oder Objekt löschen'],
-              ['Strg/Cmd + Z', 'Rückgängig'],
-              ['Strg/Cmd + Umschalt + Z', 'Wiederholen (unter Windows auch Strg + Y)'],
-              ['Leertaste', 'Animation abspielen oder anhalten'],
+              ['V', localText('Auswählen und verschieben', "Sélectionner et déplacer")],
+              ['R / L', localText('Laufweg / Passlinie', "Course / Passe")],
+              ['P / O / B / G', localText('Spieler / Gegner / Ball / Torwart', "Joueur / Adversaire / Ballon / Gardien")],
+              ['C / X', localText('Gebogener Lauf / gebogener Pass', "Course en courbe / Passe enroulée")],
+              ['Z / U / T / E', localText('Kreiszone / Rechteckzone / Text / Radierer', "Zone circulaire / Zone rectangulaire / Texte / Gomme")],
+              [localText('Enter / Rücktaste', "Entrée / Retour arrière"), localText('Mehrpunktlinie abschliessen / letzten Punkt entfernen', "Terminer le tracé / Supprimer le dernier point")],
+              [localText('Esc', "Échap"), localText('Zeichnen abbrechen und zur Auswahl wechseln', "Annuler le tracé et revenir à la sélection")],
+              [localText('Pfeile / Umschalt + Pfeile', "Flèches / Maj + flèches"), localText('Linien, Spieler, Gegner und Ball fein / gröber verschieben', "Déplacer les lignes, joueurs, adversaires et ballon par petits ou grands pas")],
+              [localText('Strg/Cmd + D', "Ctrl/Cmd + D"), localText('Ausgewählte Zeichnung oder Objekt duplizieren', "Dupliquer le dessin ou l’objet sélectionné")],
+              [localText('Entf', "Suppr"), localText('Ausgewählte Zeichnung oder Objekt löschen', "Supprimer le dessin ou l’objet sélectionné")],
+              [localText('Strg/Cmd + Z', "Ctrl/Cmd + Z"), localText('Rückgängig', "Annuler")],
+              [localText('Strg/Cmd + Umschalt + Z', "Ctrl/Cmd + Maj + Z"), localText('Wiederholen (unter Windows auch Strg + Y)', "Rétablir (également Ctrl + Y sous Windows)")],
+              [localText('Leertaste', "Espace"), localText('Animation abspielen oder anhalten', "Lire l’animation ou la mettre en pause")],
             ].map(([keys, action]) => <div key={keys} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-4 py-2.5"><dt className="font-medium text-foreground">{keys}</dt><dd className="text-muted-foreground">{action}</dd></div>)}
           </dl>
         </DialogContent>
@@ -1795,7 +1795,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               placeholder={t('Label text...')}
               className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm focus:border-primary/40 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
             />
-            <Button type="submit" className="w-full rounded-xl">Beschriftung hinzufügen</Button>
+            <Button type="submit" className="w-full rounded-xl">{localText("Beschriftung hinzufügen", "Ajouter un texte")}</Button>
           </form>
         </DialogContent>
       </Dialog>

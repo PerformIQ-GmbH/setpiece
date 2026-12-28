@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import React from 'react';
 import { hasUnsavedBoard } from '@/lib/boardSync';
 
@@ -34,16 +35,16 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   render() {
     if (this.state.hasError) {
       if (this.props.fallback) return this.props.fallback;
-      const pageFailed = { title: 'Die Seite konnte nicht geladen werden' };
+      const pageFailed = { title: localText("Die Seite konnte nicht geladen werden", "Impossible de charger la page") };
       const message = this.props.resetKey === undefined ? {
-        title: 'Das Spielfeld konnte nicht angezeigt werden', text: 'Deine Zeichnung ist noch da.',
-        label: 'Nochmals versuchen', action: () => this.setState({ hasError: false, error: null }),
+        title: localText("Das Spielfeld konnte nicht angezeigt werden", "Impossible d’afficher le terrain"), text: localText("Deine Zeichnung ist noch da.", "Ton schéma est toujours là."),
+        label: localText("Nochmals versuchen", "Réessayer"), action: () => this.setState({ hasError: false, error: null }),
       } : hasUnsavedBoard() ? {
-        ...pageFailed, text: 'Deine Zeichnung ist noch nicht gespeichert. Prüfe deine Internetverbindung und geh zurück.',
-        label: 'Zurück', action: () => window.history.back(),
+        ...pageFailed, text: localText("Deine Zeichnung ist noch nicht gespeichert. Prüfe deine Internetverbindung und geh zurück.", "Ton schéma n’est pas encore enregistré. Vérifie ta connexion et reviens en arrière."),
+        label: localText("Zurück", "Retour"), action: () => window.history.back(),
       } : {
-        ...pageFailed, text: 'Prüfe deine Internetverbindung und lade die Seite neu.',
-        label: 'Seite neu laden', action: () => window.location.reload(),
+        ...pageFailed, text: localText("Prüfe deine Internetverbindung und lade die Seite neu.", "Vérifie ta connexion et recharge la page."),
+        label: localText("Seite neu laden", "Recharger la page"), action: () => window.location.reload(),
       };
       return (
         <div role="alert" className="flex items-center justify-center h-full min-h-[60vh] w-full bg-background text-foreground p-8">

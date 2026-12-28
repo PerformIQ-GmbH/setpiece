@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CoachLayout } from '@/components/Layout';
@@ -29,7 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 import { describeShareError, findSameLink, isLinkValid, isReleased, releasedContent, resolvePrintLink } from '@/lib/matchdayPack';
 import { ShareLinkList } from '@/components/ShareLinkList';
 
-const NOT_RELEASED = 'Noch nicht für Spieler freigegeben';
+const NOT_RELEASED = localText("Noch nicht für Spieler freigegeben", "Pas encore partagé avec les joueurs");
 
 export default function MatchdayDetail() {
   const [, params] = useRoute('/teams/:teamId/matchdays/:matchdayId');
@@ -120,11 +121,11 @@ export default function MatchdayDetail() {
         return created;
       });
     } catch (err) {
-      return { shareUrl: null, qrDataUrl: null, notice: { title: 'PDF ohne QR-Code erstellt', description: describeShareError(err), variant: 'destructive' as const } };
+      return { shareUrl: null, qrDataUrl: null, notice: { title: localText("PDF ohne QR-Code erstellt", "PDF créé sans code QR"), description: describeShareError(err), variant: 'destructive' as const } };
     }
     const shareUrl = `${window.location.origin}${import.meta.env.BASE_URL}p/${link.token}`;
     const notice = link.expiresAt
-      ? { title: 'QR-Code ist befristet', description: `Der gedruckte QR-Code funktioniert bis ${new Date(link.expiresAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}.` }
+      ? { title: localText("QR-Code ist befristet", "Code QR à durée limitée"), description: `Der gedruckte QR-Code funktioniert bis ${new Date(link.expiresAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}.` }
       : null;
     const qrDataUrl = await QRCode.toDataURL(shareUrl, {
       width: 600,
@@ -193,7 +194,7 @@ export default function MatchdayDetail() {
         ? new Date(matchday.date).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : null;
       buildLockerSheet(pdf, format, {
-        teamName: team?.name || 'Team',
+        teamName: team?.name || localText("Team", "Équipe"),
         matchTitle: matchday.title || '',
         opponent: matchday.opponent,
         dateLabel,
@@ -238,8 +239,8 @@ export default function MatchdayDetail() {
 
       const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4' });
 
-      const teamName = team?.name || 'Team';
-      const matchTitle = matchday.title || 'Match Pack';
+      const teamName = team?.name || localText("Team", "Équipe");
+      const matchTitle = matchday.title || localText("Match Pack", "Dossier de match");
       const matchDate = matchday.date
         ? new Date(matchday.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : '';
@@ -289,7 +290,7 @@ export default function MatchdayDetail() {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(13);
       pdf.setTextColor(110, 110, 110);
-      pdf.text('MATCH PACK', MARGIN, 60);
+      pdf.text(localText("MATCH PACK", "DOSSIER DE MATCH"), MARGIN, 60);
 
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(26);
@@ -325,7 +326,7 @@ export default function MatchdayDetail() {
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-        pdf.text('Scan for player view', qrX + qrSize / 2, qrY + qrSize + 8, { align: 'center' });
+        pdf.text(localText("Scan for player view", "Scanner pour ouvrir la vue joueur"), qrX + qrSize / 2, qrY + qrSize + 8, { align: 'center' });
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(7);
         pdf.setTextColor(120, 120, 120);
@@ -339,7 +340,7 @@ export default function MatchdayDetail() {
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(11);
         pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-        pdf.text('COACHING NOTES', MARGIN, coverNotesY);
+        pdf.text(localText("COACHING NOTES", "CONSIGNES DU COACH"), MARGIN, coverNotesY);
         coverNotesY += 6;
         pdf.setDrawColor(brandGreen[0], brandGreen[1], brandGreen[2]);
         pdf.setLineWidth(0.4);
@@ -384,7 +385,7 @@ export default function MatchdayDetail() {
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-        pdf.text('IN THIS PACK', MARGIN, tocY);
+        pdf.text(localText("IN THIS PACK", "DANS CE DOSSIER"), MARGIN, tocY);
         tocY += 5;
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(10);
@@ -450,7 +451,7 @@ export default function MatchdayDetail() {
           pdf.setFont('helvetica', 'bold');
           pdf.setFontSize(9);
           pdf.setTextColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-          pdf.text('COACHING NOTES', MARGIN + 5, yOff + 6);
+          pdf.text(localText("COACHING NOTES", "CONSIGNES DU COACH"), MARGIN + 5, yOff + 6);
           pdf.setFont('helvetica', 'normal');
           pdf.setFontSize(11);
           pdf.setTextColor(60, 60, 60);
@@ -478,7 +479,7 @@ export default function MatchdayDetail() {
           pdf.setFont('helvetica', 'bold');
           pdf.setFontSize(13);
           pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
-          pdf.text('Roles & Assignments', MARGIN, yOff);
+          pdf.text(localText("Roles & Assignments", "Rôles et attributions"), MARGIN, yOff);
           yOff += 4;
 
           // Header row.
@@ -487,8 +488,8 @@ export default function MatchdayDetail() {
           pdf.setFont('helvetica', 'bold');
           pdf.setFontSize(10);
           pdf.setTextColor(255, 255, 255);
-          pdf.text('ROLE', MARGIN + 4, yOff + 6.5);
-          pdf.text('PLAYER', MARGIN + 70, yOff + 6.5);
+          pdf.text(localText("ROLE", "RÔLE"), MARGIN + 4, yOff + 6.5);
+          pdf.text(localText("PLAYER", "JOUEUR"), MARGIN + 70, yOff + 6.5);
           pdf.text('#', MARGIN + titleW - 12, yOff + 6.5);
           yOff += tableHeaderH;
 
@@ -498,7 +499,7 @@ export default function MatchdayDetail() {
             const role = roles[ri];
             const assignment = spDetail?.assignments?.find((a: RoleAssignment) => a.roleId === role.id);
             const player = assignment ? players?.find((p: Player) => p.id === assignment.playerId) : null;
-            const playerName = player ? `${player.firstName} ${player.lastName}` : 'Unassigned';
+            const playerName = player ? `${player.firstName} ${player.lastName}` : localText("Unassigned", "Non attribué");
             const shirt = player?.shirtNumber != null ? `#${player.shirtNumber}` : '—';
 
             if (ri % 2 === 0) {
@@ -611,7 +612,7 @@ export default function MatchdayDetail() {
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(7);
     pdf.setTextColor(80, 80, 80);
-    pdf.text('LEGEND', x + 3, y + 4.5);
+    pdf.text(localText("LEGEND", "LÉGENDE"), x + 3, y + 4.5);
 
     let cx = x + 22;
     const drawArrow = (sx: number, sy: number, ex: number, ey: number, dashed: boolean) => {
@@ -642,24 +643,24 @@ export default function MatchdayDetail() {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7);
     pdf.setTextColor(60, 60, 60);
-    pdf.text('Pass', cx + 12, midY + 1);
+    pdf.text(localText("Pass", "Passe"), cx + 12, midY + 1);
     cx += 28;
 
     // Run (dashed)
     drawArrow(cx, midY, cx + 10, midY, true);
-    pdf.text('Run', cx + 12, midY + 1);
+    pdf.text(localText("Run", "Course"), cx + 12, midY + 1);
     cx += 28;
 
     // Player
-    drawCircle(cx, midY, [6, 95, 70], 'Player');
+    drawCircle(cx, midY, [6, 95, 70], localText("Player", "Joueur"));
     cx += 22;
 
     // Opponent
-    drawCircle(cx, midY, [127, 29, 29], 'Opponent');
+    drawCircle(cx, midY, [127, 29, 29], localText("Opponent", "Adversaire"));
     cx += 28;
 
     // Goalkeeper
-    drawCircle(cx, midY, [180, 83, 9], 'Goalkeeper');
+    drawCircle(cx, midY, [180, 83, 9], localText("Goalkeeper", "Gardien"));
     cx += 30;
 
     // Ball
@@ -672,7 +673,7 @@ export default function MatchdayDetail() {
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(7);
     pdf.setTextColor(60, 60, 60);
-    pdf.text('Ball', cx + 3, midY + 1);
+    pdf.text(localText("Ball", "Ballon"), cx + 3, midY + 1);
   };
   const [shareLink, setShareLink] = useState('');
   const [copied, setCopied] = useState(false);
@@ -709,7 +710,7 @@ export default function MatchdayDetail() {
   const handleShare = async () => {
     setShareError('');
     if (shareScope === 'selected' && selectedPlayers.length === 0) {
-      setShareError('Please select at least one player, or choose "All Players".');
+      setShareError(localText("Please select at least one player, or choose \"All Players\".", "Sélectionne au moins un joueur ou choisis tous les joueurs."));
       return;
     }
     const body: CreateShareLinkBody = {
@@ -772,11 +773,11 @@ export default function MatchdayDetail() {
   const readinessComplete = hasPieces && notReadyCount === 0;
 
   const packSteps = [
-    { key: 'squad', label: 'Squad selected', done: hasSquad, open: hasSquad ? null : 'Squad not set' },
-    { key: 'pieces', label: 'Set pieces added', done: hasPieces, open: hasPieces ? null : 'No set pieces' },
-    { key: 'roles', label: 'Roles assigned', done: rolesComplete, open: rolesComplete ? null : (totalRolesAll === 0 ? 'No roles yet' : `${openRoles} role${openRoles === 1 ? '' : 's'} open`) },
-    { key: 'shared', label: 'Player pack shared', done: isShared, open: isShared ? null : 'Not shared' },
-    { key: 'readiness', label: 'Readiness', done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? 'No set pieces' : `${notReadyCount} not ready`) },
+    { key: 'squad', label: localText("Squad selected", "Effectif sélectionné"), done: hasSquad, open: hasSquad ? null : localText("Squad not set", "Effectif à définir") },
+    { key: 'pieces', label: localText("Set pieces added", "Combinaisons ajoutées"), done: hasPieces, open: hasPieces ? null : localText("No set pieces", "Aucune combinaison") },
+    { key: 'roles', label: localText("Roles assigned", "Rôles attribués"), done: rolesComplete, open: rolesComplete ? null : (totalRolesAll === 0 ? localText("No roles yet", "Aucun rôle") : `${openRoles} role${openRoles === 1 ? '' : 's'} open`) },
+    { key: 'shared', label: localText("Player pack shared", "Dossier partagé"), done: isShared, open: isShared ? null : localText("Not shared", "Non partagé") },
+    { key: 'readiness', label: localText("Readiness", "Préparation"), done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? localText("No set pieces", "Aucune combinaison") : `${notReadyCount} not ready`) },
   ];
   const completedSteps = packSteps.filter(s => s.done).length;
   const packPercent = Math.round((completedSteps / packSteps.length) * 100);
@@ -786,7 +787,7 @@ export default function MatchdayDetail() {
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <div className="flex items-center gap-4 mb-8">
         <Link href={`/teams/${teamId}/matchdays`}>
-          <Button variant="ghost" size="icon" aria-label="Zurück zu den Spieltagen" className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" aria-label={localText("Zurück zu den Spieltagen", "Retour aux matchs")} className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-display font-bold text-white truncate">{matchday?.title}</h1>
@@ -800,23 +801,23 @@ export default function MatchdayDetail() {
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={exportingPDF} data-tutorial="print" className="rounded-xl">
                 {exportingPDF ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <FileDown className="h-4 w-4 mr-2" />}
-                {exportingPDF ? 'Wird erstellt…' : 'Drucken'}
+                {exportingPDF ? localText("Wird erstellt…", "Création…") : localText("Drucken", "Imprimer")}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => handleExportLockerSheet('a4')}>Garderobe · A4 (bis 6 Varianten)</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => handleExportLockerSheet('a3')}>Garderobe · A3 (bis 12 Varianten)</DropdownMenuItem>
-              <DropdownMenuItem onSelect={handleExportMatchPack}>Detailmappe (mehrseitig)</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => handleExportLockerSheet('a4')}>{localText("Garderobe · A4 (bis 6 Varianten)", "Vestiaire · A4 (6 variantes max.)")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => handleExportLockerSheet('a3')}>{localText("Garderobe · A3 (bis 12 Varianten)", "Vestiaire · A3 (12 variantes max.)")}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={handleExportMatchPack}>{localText("Detailmappe (mehrseitig)", "Dossier détaillé (plusieurs pages)")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
           <Button size="sm" variant="outline" data-tutorial="share" onClick={() => { setShareLink(''); setShareScope('all'); setSelectedPlayers([]); setExpiryHours(''); setShareError(''); void refetchShareLinks(); setShareOpen(true); }} className="border-primary/30 text-primary rounded-xl">
-            <QrCode className="h-4 w-4 mr-2" /> Share
+            <QrCode className="h-4 w-4 mr-2" /> {localText("Share", "Partager")}
           </Button>
           <Button size="sm" onClick={() => setAddOpen(true)} className="rounded-xl">
-            <Plus className="h-4 w-4 mr-2" /> Add Set Piece
+            <Plus className="h-4 w-4 mr-2" /> {localText("Add Set Piece", "Ajouter une combinaison")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={tour.start} aria-label="Tour starten" className="rounded-xl text-muted-foreground hover:text-white">
-            <HelpCircle className="h-4 w-4 mr-1.5" /> Tour
+          <Button size="sm" variant="ghost" onClick={tour.start} aria-label={localText("Tour starten", "Lancer la visite")} className="rounded-xl text-muted-foreground hover:text-white">
+            <HelpCircle className="h-4 w-4 mr-1.5" /> {localText("Tour", "Visite")}
           </Button>
         </div>
       </div>
@@ -827,7 +828,7 @@ export default function MatchdayDetail() {
           <CardContent className="p-5">
             <div className="flex items-end justify-between gap-4 mb-3">
               <div className="min-w-0">
-                <p className="section-label">Matchday Pack Readiness</p>
+                <p className="section-label">{localText("Matchday Pack Readiness", "Préparation du dossier de match")}</p>
                 <p className="text-xs text-muted-foreground mt-1">
                   {completedSteps} of {packSteps.length} steps complete
                   {openItems.length > 0 && (
@@ -898,7 +899,7 @@ export default function MatchdayDetail() {
       )}
 
       <div className="mb-5">
-        <p className="section-label mb-3">Match Pack ({matchday?.setPieces?.length || 0} set pieces)</p>
+        <p className="section-label mb-3">{localText("Match Pack (", "Dossier de match (")}{matchday?.setPieces?.length || 0} {localText('set pieces', 'combinaisons')})</p>
       </div>
 
       {matchday?.setPieces?.length === 0 ? (
@@ -907,9 +908,9 @@ export default function MatchdayDetail() {
             <div className="w-16 h-16 rounded-2xl bg-white/[0.04] flex items-center justify-center mx-auto mb-4">
               <LayoutDashboard className="h-8 w-8 text-muted-foreground/40" />
             </div>
-            <p className="text-muted-foreground text-sm mb-1">No set pieces in this match pack yet.</p>
-            <p className="text-muted-foreground/60 text-xs mb-5">Add set pieces to build your matchday preparation pack.</p>
-            <Button size="sm" onClick={() => setAddOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" /> Add Set Piece</Button>
+            <p className="text-muted-foreground text-sm mb-1">{localText("No set pieces in this match pack yet.", "Ce dossier ne contient encore aucune combinaison.")}</p>
+            <p className="text-muted-foreground/60 text-xs mb-5">{localText("Add set pieces to build your matchday preparation pack.", "Ajoute des combinaisons pour préparer le match.")}</p>
+            <Button size="sm" onClick={() => setAddOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" /> {localText("Add Set Piece", "Ajouter une combinaison")}</Button>
           </CardContent>
         </Card>
       ) : (
@@ -936,14 +937,14 @@ export default function MatchdayDetail() {
                         <span className={cn(
                           'px-1.5 py-0.5 rounded-md text-[9px] font-bold uppercase tracking-wider shrink-0 border',
                           isOffensive ? 'bg-primary/10 text-primary border-primary/25' : 'bg-sky-500/10 text-sky-400 border-sky-500/25'
-                        )}>{isOffensive ? 'Off' : 'Def'}</span>
+                        )}>{isOffensive ? localText("Off", "Att.") : localText("Def", "Déf.")}</span>
                       </div>
                       <p className="text-xs text-muted-foreground capitalize truncate mt-0.5">{sp.category.replace(/_/g, ' ')}</p>
                     </div>
 
                     {/* Assigned roles fraction */}
                     <div className="hidden sm:flex flex-col items-end shrink-0 w-14">
-                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">Roles</span>
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">{localText("Roles", "Rôles")}</span>
                       <span className="text-sm font-bold text-white tabular-nums">{loaded ? `${assignedRoles}/${totalRoles}` : '—'}</span>
                     </div>
 
@@ -952,11 +953,11 @@ export default function MatchdayDetail() {
                       {!loaded ? (
                         <Loader2 className="h-4 w-4 animate-spin text-muted-foreground/40" />
                       ) : ready ? (
-                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /> Ready</span>
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400"><CheckCircle2 className="h-3.5 w-3.5" /> {localText("Ready", "Prêt")}</span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-400 text-right">
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                          {missing > 0 ? `${missing} missing` : (totalRoles === 0 ? 'No roles' : 'In progress')}
+                          {missing > 0 ? `${missing} missing` : (totalRoles === 0 ? localText("No roles", "Aucun rôle") : localText("In progress", "En cours"))}
                         </span>
                       )}
                     </div>
@@ -964,11 +965,11 @@ export default function MatchdayDetail() {
                     {/* Compact edit / delete actions */}
                     <div className="flex items-center gap-1 shrink-0">
                       <Link href={`/teams/${teamId}/set-pieces/${sp.id}/editor`}>
-                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10" title="Edit set piece">
+                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10" title={localText("Edit set piece", "Modifier la combinaison")}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       </Link>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleRemove(sp.id)} title="Remove from pack">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10" onClick={() => handleRemove(sp.id)} title={localText("Remove from pack", "Retirer du dossier")}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -982,15 +983,15 @@ export default function MatchdayDetail() {
 
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
         <DialogContent className="bg-card border-white/[0.08] sm:max-w-md max-h-[70vh] overflow-y-auto rounded-2xl">
-          <DialogHeader><DialogTitle>Add Set Piece to Match Pack</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{localText("Add Set Piece to Match Pack", "Ajouter au dossier de match")}</DialogTitle></DialogHeader>
           {!!collections?.length && (
-            <PlaybookSelect label="Collection" value={selectedCollection?.id ?? 'all'} onChange={setCollectionId} options={[
-              { value: 'all', label: 'All set pieces' },
+            <PlaybookSelect label={localText("Collection", "Collection")} value={selectedCollection?.id ?? 'all'} onChange={setCollectionId} options={[
+              { value: 'all', label: localText("All set pieces", "Toutes les combinaisons") },
               ...[...collections].sort((a, b) => a.name.localeCompare(b.name)).map(item => ({ value: item.id, label: item.name })),
             ]} />
           )}
           {pickerPieces.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-6 text-center">{selectedCollection ? 'No available set pieces in this collection.' : 'No set pieces available to add.'}</p>
+            <p className="text-sm text-muted-foreground py-6 text-center">{selectedCollection ? localText("No available set pieces in this collection.", "Aucune combinaison disponible dans cette collection.") : localText("No set pieces available to add.", "Aucune combinaison à ajouter.")}</p>
           ) : (
             <div className="space-y-2 pt-2">
               {pickerPieces.map(sp => (
@@ -1009,28 +1010,28 @@ export default function MatchdayDetail() {
 
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent className="bg-card border-white/[0.08] sm:max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><Share2 className="h-5 w-5 text-primary" /> Share Match Pack</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Share2 className="h-5 w-5 text-primary" /> {localText("Share Match Pack", "Partager le dossier de match")}</DialogTitle></DialogHeader>
 
           {!shareLink ? (
             <div className="space-y-5 pt-2">
               <div className="space-y-2.5">
                 <label className="section-label flex items-center gap-2">
-                  <Users className="h-3.5 w-3.5" /> Player Scope
+                  <Users className="h-3.5 w-3.5" /> {localText("Player Scope", "Destinataires")}
                 </label>
                 <div className="flex gap-3">
                   <button
                     onClick={() => setShareScope('all')}
                     className={`flex-1 p-4 rounded-2xl border-2 text-sm text-left transition-all ${shareScope === 'all' ? 'bg-primary/[0.08] border-primary/40 text-white' : 'bg-white/[0.02] border-white/[0.06] text-muted-foreground hover:border-white/[0.15]'}`}
                   >
-                    <p className="font-semibold">Team Link</p>
-                    <p className="text-xs opacity-70 mt-1">Players identify themselves when they open</p>
+                    <p className="font-semibold">{localText("Team Link", "Lien de l’équipe")}</p>
+                    <p className="text-xs opacity-70 mt-1">{localText("Players identify themselves when they open", "Les joueurs s’identifient à l’ouverture")}</p>
                   </button>
                   <button
                     onClick={() => setShareScope('selected')}
                     className={`flex-1 p-4 rounded-2xl border-2 text-sm text-left transition-all ${shareScope === 'selected' ? 'bg-primary/[0.08] border-primary/40 text-white' : 'bg-white/[0.02] border-white/[0.06] text-muted-foreground hover:border-white/[0.15]'}`}
                   >
-                    <p className="font-semibold">Selected Players</p>
-                    <p className="text-xs opacity-70 mt-1">Restrict to specific players only</p>
+                    <p className="font-semibold">{localText("Selected Players", "Joueurs sélectionnés")}</p>
+                    <p className="text-xs opacity-70 mt-1">{localText("Restrict to specific players only", "Limiter l’accès aux joueurs choisis")}</p>
                   </button>
                 </div>
               </div>
@@ -1054,14 +1055,14 @@ export default function MatchdayDetail() {
 
               <div className="space-y-2.5">
                 <label className="section-label flex items-center gap-2">
-                  <Clock className="h-3.5 w-3.5" /> Expiry (optional)
+                  <Clock className="h-3.5 w-3.5" /> {localText("Expiry (optional)", "Expiration (facultative)")}
                 </label>
                 <select
                   value={expiryHours}
                   onChange={e => setExpiryHours(e.target.value)}
                   className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm focus:border-primary/40 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                 >
-                  <option value="">No expiry</option>
+                  <option value="">{localText("No expiry", "Sans expiration")}</option>
                   <option value="1">1 hour</option>
                   <option value="6">6 hours</option>
                   <option value="24">24 hours</option>
@@ -1076,7 +1077,7 @@ export default function MatchdayDetail() {
                 </div>
               )}
               <Button className="w-full rounded-xl py-3" onClick={handleShare} disabled={sharing}>
-                {sharing ? 'Generating...' : 'Generate Share Link'}
+                {sharing ? localText("Generating...", "Création…") : localText("Generate Share Link", "Créer le lien de partage")}
               </Button>
               <ShareLinkList teamId={teamId} onShow={showShareLink} />
             </div>
@@ -1086,16 +1087,16 @@ export default function MatchdayDetail() {
                 <QRCodeSVG value={shareLink} size={180} />
               </div>
               <p className="text-xs text-muted-foreground mb-5 text-center max-w-xs">
-                {shareScope === 'all' ? 'Shared team access link — players will identify themselves when they open it' : 'Player-specific link — only the selected player can access'}
+                {shareScope === 'all' ? localText("Shared team access link — players will identify themselves when they open it", "Lien d’équipe partagé avec identification à l’ouverture") : localText("Player-specific link — only the selected player can access", "Lien individuel réservé au joueur sélectionné")}
               </p>
               <div className="flex gap-2 w-full">
                 <input readOnly value={shareLink} className="flex-1 bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-xs text-foreground" />
                 <Button size="sm" variant="outline" onClick={handleCopy} className="min-w-[70px] rounded-xl">
-                  {copied ? <><Check className="h-3 w-3 mr-1" /> Copied</> : <><Copy className="h-3 w-3 mr-1" /> Copy</>}
+                  {copied ? <><Check className="h-3 w-3 mr-1" /> {localText("Copied", "Copié")}</> : <><Copy className="h-3 w-3 mr-1" /> {localText("Copy", "Copier")}</>}
                 </Button>
               </div>
               <Button variant="ghost" size="sm" className="mt-4 text-xs text-muted-foreground" onClick={() => { setShareLink(''); }}>
-                Generate New Link
+                {localText("Generate New Link", "Créer un autre lien")}
               </Button>
             </div>
           )}

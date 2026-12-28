@@ -1,42 +1,48 @@
-// Minimal i18n: `t('English source string')` returns the German translation
-// when the app language is German, otherwise the key itself. English strings
-// double as keys, so untranslated surfaces gracefully stay English.
-//
-// The language is resolved once at load; switching (Settings) reloads the
-// app — language changes are rare enough that a reactive context would be
-// pure overhead.
+import { fr } from './fr.ts';
 
-export type AppLang = 'en' | 'de';
+// Campaign links choose a language for this tab. Explicit preferences persist across visits.
+export type AppLang = 'en' | 'de' | 'fr';
 export type LangSetting = AppLang | 'auto';
-
 const STORAGE_KEY = 'setpiece-lang';
+const TAB_KEY = 'setpiece-visit-lang';
+const isLang = (value: unknown): value is AppLang => value === 'fr' || value === 'de' || value === 'en';
 
 export function getLangSetting(): LangSetting {
   try {
-    const v = localStorage.getItem(STORAGE_KEY);
-    if (v === 'de' || v === 'en') return v;
-  } catch { /* SSR/private mode */ }
+    const value = localStorage.getItem(STORAGE_KEY);
+    if (isLang(value)) return value;
+  } catch { /* Storage may be disabled. */ }
   return 'auto';
 }
 
 function resolveLang(): AppLang {
+  if (typeof window === 'undefined') return 'en';
+  const requested = new URLSearchParams(window.location.search).get('lang');
+  try {
+    if (isLang(requested)) sessionStorage.setItem(TAB_KEY, requested);
+    const visit = sessionStorage.getItem(TAB_KEY);
+    if (isLang(visit)) return visit;
+  } catch { if (isLang(requested)) return requested; }
   const setting = getLangSetting();
   if (setting !== 'auto') return setting;
-  try {
-    return navigator.language?.toLowerCase().startsWith('de') ? 'de' : 'en';
-  } catch {
-    return 'en';
-  }
+  const primary = window.navigator.language?.toLowerCase().split('-')[0];
+  return isLang(primary) ? primary : 'en';
 }
 
 export const LANG: AppLang = resolveLang();
 
 export function setLangSetting(lang: LangSetting): void {
+  const url = new URL(window.location.href);
+  url.searchParams.delete('lang');
   try {
+    sessionStorage.removeItem(TAB_KEY);
     if (lang === 'auto') localStorage.removeItem(STORAGE_KEY);
     else localStorage.setItem(STORAGE_KEY, lang);
-  } catch { /* ignore */ }
-  window.location.reload();
+  } catch {
+    if (lang !== 'auto') url.searchParams.set('lang', lang);
+  }
+  if (url.href === window.location.href) window.location.reload();
+  else window.location.replace(url.href);
 }
 
 const de: Record<string, string> = {
@@ -219,6 +225,7 @@ const de: Record<string, string> = {
 };
 
 export function t(key: string): string {
+  if (LANG === 'fr') return fr[key] ?? key;
   if (LANG === 'de') return de[key] ?? key;
   return key;
 }

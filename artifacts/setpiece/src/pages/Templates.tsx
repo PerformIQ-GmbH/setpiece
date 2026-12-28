@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute, useLocation, useSearch } from 'wouter';
@@ -23,7 +24,7 @@ import { planLimitOf } from '@/lib/apiErrors';
 import { TemplateCard } from '@/components/templates/TemplateCard';
 import { TemplateDetail } from '@/components/templates/TemplateDetail';
 import { TemplateFilterBar } from '@/components/templates/TemplateFilterBar';
-import { NO_FILTERS, categoryLabel, filterTemplates, sortTemplates, type TemplateFilters } from '@/lib/templateFilters';
+import { NO_FILTERS, localTemplate, categoryLabel, filterTemplates, sortTemplates, type TemplateFilters } from '@/lib/templateLabels';
 import { Link } from 'wouter';
 import { useToast } from '@/hooks/use-toast';
 import { useConfirm } from '@/hooks/use-confirm';
@@ -45,7 +46,7 @@ const CATEGORIES = [
 ];
 
 type PieceView = 'active' | 'draft' | 'ready' | 'archived';
-const VIEW_LABELS: Record<PieceView, string> = { active: 'Alle aktiven', draft: 'Entwürfe', ready: 'Freigegeben', archived: 'Archiv' };
+const VIEW_LABELS: Record<PieceView, string> = { active: localText("Alle aktiven", "Toutes les actives"), draft: localText("Entwürfe", "Brouillons"), ready: localText("Freigegeben", "Partagées"), archived: localText("Archiv", "Archives") };
 
 export default function Templates() {
   const [, params] = useRoute('/teams/:teamId/templates');
@@ -58,7 +59,8 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
   const search = useSearch();
   const { data: team } = useGetTeam(teamId);
   const { data: aiDraftStatus } = useAiDraftStatus(teamId);
-  const { data: templates } = useListTemplates();
+  const { data: library } = useListTemplates();
+  const templates = useMemo(() => library?.map(localTemplate), [library]);
   const { data: setPieces, refetch: refetchSP } = useListSetPieces(teamId, undefined, {
     query: { queryKey: getListSetPiecesQueryKey(teamId), refetchOnMount: 'always' },
   });
@@ -146,16 +148,16 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       setPieceCategory('all');
       setCollectionForm(null);
     } catch {
-      setCollectionError('Die Sammlung konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.');
+      setCollectionError(localText("Die Sammlung konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.", "Enregistrement impossible. Vérifiez la connexion et réessayez."));
     }
   };
 
   const removeCollection = async (collection: SetPieceCollection) => {
     if (!await confirm({
-      title: 'Sammlung löschen?',
+      title: localText("Sammlung löschen?", "Supprimer la collection ?"),
       description: `«${collection.name}» wird entfernt. Die Standards darin bleiben im Playbook.`,
-      confirmText: 'Sammlung löschen',
-      cancelText: 'Abbrechen',
+      confirmText: localText("Sammlung löschen", "Supprimer la collection"),
+      cancelText: localText("Abbrechen", "Annuler"),
       destructive: true,
     })) return;
     setCollectionError('');
@@ -166,7 +168,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       setCollectionId('');
       setCollectionForm(null);
     } catch {
-      setCollectionError('Die Sammlung konnte nicht gelöscht werden. Prüfe die Verbindung und versuche es nochmals.');
+      setCollectionError(localText("Die Sammlung konnte nicht gelöscht werden. Prüfe die Verbindung und versuche es nochmals.", "Suppression impossible. Vérifiez la connexion et réessayez."));
     }
   };
 
@@ -175,12 +177,12 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     const limit = planLimitOf(err);
     if (limit) {
       toast({
-        title: 'Limit deines Plans erreicht',
+        title: localText("Limit deines Plans erreicht", "Limite de votre offre atteinte"),
         description: `Dein Team hat ${limit.limit ?? 'die maximale Anzahl'} Standards, archivierte zählen mit. Lösche einen nicht mehr benötigten Standard oder wechsle unter «Preise» auf einen grösseren Plan.`,
         variant: 'destructive',
       });
     } else {
-      toast({ title: fallback, description: 'Bitte versuche es nochmal.', variant: 'destructive' });
+      toast({ title: fallback, description: localText("Bitte versuche es nochmal.", "Veuillez réessayer."), variant: 'destructive' });
     }
   };
 
@@ -190,7 +192,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       const sp = await createSP.mutateAsync({ teamId, data: { title: template.title, category: template.category, templateId: template.id } });
       setLocation(`/teams/${teamId}/set-pieces/${sp.id}/editor`);
     } catch (err) {
-      reportCreateError(err, 'Vorlage konnte nicht übernommen werden');
+      reportCreateError(err, localText("Vorlage konnte nicht übernommen werden", "Impossible d’utiliser le modèle"));
     } finally {
       setUsingId(null);
     }
@@ -201,10 +203,10 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     try {
       const cloned = await cloneSP.mutateAsync({ teamId, setPieceId });
       refetchSP();
-      toast({ title: 'Standard dupliziert', description: `«${cloned.title}» ist bereit zum Bearbeiten.` });
+      toast({ title: localText("Standard dupliziert", "Combinaison dupliquée"), description: `«${cloned.title}» ist bereit zum Bearbeiten.` });
       setLocation(`/teams/${teamId}/set-pieces/${cloned.id}/editor`);
     } catch (err) {
-      reportCreateError(err, 'Duplizieren fehlgeschlagen');
+      reportCreateError(err, localText("Duplizieren fehlgeschlagen", "Échec de la duplication"));
     } finally {
       setBusyId(null);
     }
@@ -214,8 +216,8 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
   const reportManageError = (err: unknown, fallback: string) => {
     const forbidden = (err as { status?: number })?.status === 403;
     toast({
-      title: forbidden ? 'Dafür fehlt dir die Berechtigung' : fallback,
-      description: forbidden ? 'Standards archivieren oder löschen dürfen nur die Haupttrainer des Teams.' : 'Bitte versuche es nochmal.',
+      title: forbidden ? localText("Dafür fehlt dir die Berechtigung", "Accès refusé") : fallback,
+      description: forbidden ? localText("Standards archivieren oder löschen dürfen nur die Haupttrainer des Teams.", "Seuls les entraîneurs principaux peuvent archiver ou supprimer les combinaisons.") : localText("Bitte versuche es nochmal.", "Veuillez réessayer."),
       variant: 'destructive',
     });
   };
@@ -226,10 +228,10 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       await updateStatus.mutateAsync({ teamId, setPieceId: piece.id, data: { status } });
       await refetchSP();
       toast(status === 'archived'
-        ? { title: 'Standard archiviert', description: `«${piece.title}» liegt jetzt im Archiv. Er zählt weiter zum Limit deines Plans.` }
-        : { title: 'Standard wiederhergestellt', description: `«${piece.title}» ist wieder ein Entwurf. Veröffentliche ihn im Editor erneut für deine Spieler.` });
+        ? { title: localText("Standard archiviert", "Combinaison archivée"), description: `«${piece.title}» liegt jetzt im Archiv. Er zählt weiter zum Limit deines Plans.` }
+        : { title: localText("Standard wiederhergestellt", "Combinaison restaurée"), description: `«${piece.title}» ist wieder ein Entwurf. Veröffentliche ihn im Editor erneut für deine Spieler.` });
     } catch (err) {
-      reportManageError(err, status === 'archived' ? 'Archivieren fehlgeschlagen' : 'Wiederherstellen fehlgeschlagen');
+      reportManageError(err, status === 'archived' ? localText("Archivieren fehlgeschlagen", "Échec de l’archivage") : localText("Wiederherstellen fehlgeschlagen", "Échec de la restauration"));
     } finally {
       setBusyId(null);
     }
@@ -238,21 +240,21 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
   const removePiece = async (piece: { id: string; title: string; status: string }) => {
     const shared = piece.status !== 'draft';
     if (!await confirm({
-      title: shared ? 'Freigegebenen Standard löschen?' : 'Entwurf löschen?',
+      title: shared ? localText("Freigegebenen Standard löschen?", "Supprimer la combinaison partagée ?") : localText("Entwurf löschen?", "Supprimer le brouillon ?"),
       description: shared
         ? `«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht, ebenso die Rückmeldungen der Spieler dazu und die Verknüpfung mit Spieltagen. Willst du ihn nur ausblenden, wähle «Archivieren».`
         : `«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht. Das lässt sich nicht rückgängig machen.`,
-      confirmText: 'Endgültig löschen',
-      cancelText: 'Abbrechen',
+      confirmText: localText("Endgültig löschen", "Supprimer définitivement"),
+      cancelText: localText("Abbrechen", "Annuler"),
       destructive: true,
     })) return;
     setBusyId(piece.id);
     try {
       await deleteSP.mutateAsync({ teamId, setPieceId: piece.id });
       await refetchSP();
-      toast({ title: 'Standard gelöscht', description: `«${piece.title}» wurde entfernt.` });
+      toast({ title: localText("Standard gelöscht", "Combinaison supprimée"), description: `«${piece.title}» wurde entfernt.` });
     } catch (err) {
-      reportManageError(err, 'Löschen fehlgeschlagen');
+      reportManageError(err, localText("Löschen fehlgeschlagen", "Échec de la suppression"));
     } finally {
       setBusyId(null);
     }
@@ -266,7 +268,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       setLocation(`/teams/${teamId}/set-pieces/${sp.id}/editor`);
     } catch (err) {
       setBlankOpen(false);
-      reportCreateError(err, 'Standard konnte nicht erstellt werden');
+      reportCreateError(err, localText("Standard konnte nicht erstellt werden", "Création impossible"));
     }
   };
 
@@ -275,26 +277,26 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="font-display text-2xl font-bold text-white">Playbook</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Deine Standards und die Vorlagenbibliothek</p>
+          <p className="mt-1 text-sm text-muted-foreground">{localText("Deine Standards und die Vorlagenbibliothek", "Vos combinaisons et la bibliothèque de modèles")}</p>
         </div>
         <div className="flex w-full flex-wrap gap-2 md:w-auto md:justify-end">
           {aiDraftStatus?.enabled && (aiDraftStatus.photoEnabled || aiDraftStatus.textEnabled) && (
             <AiDraftImport teamId={teamId} status={aiDraftStatus} onSaved={result => {
               void queryClient.invalidateQueries({ queryKey: getListSetPiecesQueryKey(teamId) });
               setLocation(result.editorPath);
-            }} trigger={<Button variant="outline" size="sm" className="min-h-11"><ScanLine className="mr-2 size-4" /> Mit KI importieren</Button>} />
+            }} trigger={<Button variant="outline" size="sm" className="min-h-11"><ScanLine className="mr-2 size-4" /> {localText("Mit KI importieren", "Importer avec l’IA")}</Button>} />
           )}
           <Button size="sm" className="min-h-11" onClick={() => setBlankOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Leeren Standard anlegen
+            <Plus className="mr-2 h-4 w-4" /> {localText("Leeren Standard anlegen", "Créer une combinaison")}
           </Button>
         </div>
       </div>
 
       {setPieces && (pieces.length > 0 || collections.length > 0) && (
         <section className="mb-10" aria-labelledby="your-set-pieces">
-          <h2 id="your-set-pieces" className="mb-3 font-display text-base font-bold text-white">Deine Standards ({viewCount('active')})</h2>
+          <h2 id="your-set-pieces" className="mb-3 font-display text-base font-bold text-white">{localText("Deine Standards (", "Vos combinaisons (")}{viewCount('active')})</h2>
 
-          <div role="group" aria-label="Anzeigen" className="mb-4 flex flex-wrap items-center gap-1.5">
+          <div role="group" aria-label={localText("Anzeigen", "Afficher")} className="mb-4 flex flex-wrap items-center gap-1.5">
             {(Object.keys(VIEW_LABELS) as PieceView[]).map(view => (
               <button
                 key={view} type="button" aria-pressed={pieceView === view} onClick={() => setPieceView(view)}
@@ -304,38 +306,38 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
               </button>
             ))}
             {collectionsQuery.data && collections.length === 0 && !collectionForm && (
-              <Button type="button" variant="ghost" className="min-h-10 text-muted-foreground" onClick={() => editCollection()}>Neue Sammlung</Button>
+              <Button type="button" variant="ghost" className="min-h-10 text-muted-foreground" onClick={() => editCollection()}>{localText("Neue Sammlung", "Nouvelle collection")}</Button>
             )}
           </div>
           {pieceView === 'archived' && (
-            <p className="mb-3 text-sm text-muted-foreground">Archivierte Standards sind für Spieler und Spieltage ausgeblendet, zählen aber weiter zum Limit deines Plans. Lösche sie, wenn du Platz brauchst.</p>
+            <p className="mb-3 text-sm text-muted-foreground">{localText("Archivierte Standards sind für Spieler und Spieltage ausgeblendet, zählen aber weiter zum Limit deines Plans. Lösche sie, wenn du Platz brauchst.", "Les archives sont masquées pour les joueurs et les matchs, mais comptent dans la limite de votre offre. Supprimez-les pour libérer de la place.")}</p>
           )}
 
-          {collectionsQuery.isError && <p role="status" className="mb-3 text-sm text-muted-foreground">Die Sammlungen konnten nicht geladen werden. <button type="button" className="underline" onClick={() => void collectionsQuery.refetch()}>Nochmals versuchen</button></p>}
+          {collectionsQuery.isError && <p role="status" className="mb-3 text-sm text-muted-foreground">{localText("Die Sammlungen konnten nicht geladen werden.", "Chargement des collections impossible.")} <button type="button" className="underline" onClick={() => void collectionsQuery.refetch()}>{localText("Nochmals versuchen", "Réessayer")}</button></p>}
           {collectionsQuery.data && (collections.length > 0 || collectionForm) && (
             <div className="mb-4 flex flex-wrap items-end gap-2">
               <div className="w-full min-w-0 sm:max-w-xs">
-                <PlaybookSelect label="Sammlung" value={activeCollection?.id ?? 'all'} disabled={collectionBusy || !!collectionForm} onChange={value => {
+                <PlaybookSelect label={localText("Sammlung", "Collection")} value={activeCollection?.id ?? 'all'} disabled={collectionBusy || !!collectionForm} onChange={value => {
                   setCollectionId(value === 'all' ? '' : value);
                   setCollectionError('');
                   setPieceSearch('');
                   setPieceCategory('all');
-                }} options={[{ value: 'all', label: 'Alle Standards' }, ...collections.map(item => ({ value: item.id, label: item.name }))]} />
+                }} options={[{ value: 'all', label: localText("Alle Standards", "Toutes les combinaisons") }, ...collections.map(item => ({ value: item.id, label: item.name }))]} />
               </div>
-              <Button type="button" variant="outline" className="min-h-10" disabled={collectionBusy || !!collectionForm} onClick={() => editCollection()}>Neue Sammlung</Button>
-              {activeCollection && <Button type="button" variant="ghost" className="min-h-10" disabled={collectionBusy || !!collectionForm} onClick={() => editCollection(activeCollection)}>Sammlung bearbeiten</Button>}
+              <Button type="button" variant="outline" className="min-h-10" disabled={collectionBusy || !!collectionForm} onClick={() => editCollection()}>{localText("Neue Sammlung", "Nouvelle collection")}</Button>
+              {activeCollection && <Button type="button" variant="ghost" className="min-h-10" disabled={collectionBusy || !!collectionForm} onClick={() => editCollection(activeCollection)}>{localText("Sammlung bearbeiten", "Modifier la collection")}</Button>}
             </div>
           )}
           {collectionForm && (
             <form onSubmit={saveCollection} className="mb-4 space-y-3 rounded-xl border border-border p-4">
-              <h3 className="text-sm font-semibold">{collectionForm.id ? 'Sammlung bearbeiten' : 'Neue Sammlung'}</h3>
+              <h3 className="text-sm font-semibold">{collectionForm.id ? localText("Sammlung bearbeiten", "Modifier la collection") : localText("Neue Sammlung", "Nouvelle collection")}</h3>
               <fieldset disabled={collectionBusy} className="min-w-0 space-y-3">
                 <label className="block max-w-sm space-y-1">
-                  <span className="text-sm font-medium">Name der Sammlung</span>
-                  <Input required maxLength={80} autoFocus placeholder="z. B. Ecken gegen Raumdeckung" value={collectionForm.name} onChange={event => setCollectionForm({ ...collectionForm, name: event.target.value })} />
+                  <span className="text-sm font-medium">{localText("Name der Sammlung", "Nom de la collection")}</span>
+                  <Input required maxLength={80} autoFocus placeholder={localText("z. B. Ecken gegen Raumdeckung", "Ex. Corners contre une défense de zone")} value={collectionForm.name} onChange={event => setCollectionForm({ ...collectionForm, name: event.target.value })} />
                 </label>
                 <fieldset className="min-w-0">
-                  <legend className="mb-1 text-sm font-medium">Standards in dieser Sammlung</legend>
+                  <legend className="mb-1 text-sm font-medium">{localText("Standards in dieser Sammlung", "Combinaisons de la collection")}</legend>
                   <div className="max-h-52 divide-y divide-border overflow-y-auto rounded-lg border border-border">
                     {pieces.map(piece => {
                       const checked = collectionForm.setPieceIds.includes(piece.id);
@@ -347,15 +349,15 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
                         <span className="min-w-0 break-words">{piece.title}</span>
                       </label>;
                     })}
-                    {pieces.length === 0 && <p className="p-3 text-sm text-muted-foreground">Im Playbook gibt es noch keine Standards.</p>}
+                    {pieces.length === 0 && <p className="p-3 text-sm text-muted-foreground">{localText("Im Playbook gibt es noch keine Standards.", "Votre playbook est encore vide.")}</p>}
                   </div>
-                  {collectionForm.setPieceIds.length >= 100 && <p className="mt-1 text-sm text-muted-foreground">Eine Sammlung fasst höchstens 100 Standards.</p>}
+                  {collectionForm.setPieceIds.length >= 100 && <p className="mt-1 text-sm text-muted-foreground">{localText("Eine Sammlung fasst höchstens 100 Standards.", "Une collection peut contenir jusqu’à 100 combinaisons.")}</p>}
                 </fieldset>
                 <div className="flex flex-wrap gap-2">
-                  <Button type="submit" size="sm" disabled={!collectionForm.name.trim()}>{collectionBusy ? 'Wird gespeichert …' : 'Sammlung speichern'}</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => { setCollectionForm(null); setCollectionError(''); }}>Abbrechen</Button>
+                  <Button type="submit" size="sm" disabled={!collectionForm.name.trim()}>{collectionBusy ? localText("Wird gespeichert …", "Enregistrement…") : localText("Sammlung speichern", "Enregistrer la collection")}</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => { setCollectionForm(null); setCollectionError(''); }}>{localText("Abbrechen", "Annuler")}</Button>
                   {activeCollection && collectionForm.id === activeCollection.id && (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => void removeCollection(activeCollection)}>Sammlung löschen</Button>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => void removeCollection(activeCollection)}>{localText("Sammlung löschen", "Supprimer la collection")}</Button>
                   )}
                 </div>
               </fieldset>
@@ -365,12 +367,12 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
 
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
             <label className="block w-full space-y-1 sm:max-w-xs">
-              <span className="text-sm font-medium">Deine Standards durchsuchen</span>
-              <Input type="search" value={pieceSearch} onChange={e => setPieceSearch(e.target.value)} placeholder="Nach Titel suchen" />
+              <span className="text-sm font-medium">{localText("Deine Standards durchsuchen", "Rechercher une combinaison")}</span>
+              <Input type="search" value={pieceSearch} onChange={e => setPieceSearch(e.target.value)} placeholder={localText("Nach Titel suchen", "Rechercher par titre")} />
             </label>
             <div className="w-full min-w-0 sm:w-56">
-              <PlaybookSelect label="Art" value={pieceCategory} onChange={setPieceCategory} options={[
-                { value: 'all', label: 'Alle Arten' },
+              <PlaybookSelect label={localText("Art", "Type")} value={pieceCategory} onChange={setPieceCategory} options={[
+                { value: 'all', label: localText("Alle Arten", "Tous les types") },
                 ...pieceCategories.map(value => ({ value, label: categoryLabel(value) })),
               ]} />
             </div>
@@ -378,13 +380,13 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
           <div className="mb-3 flex min-h-8 flex-wrap items-center gap-x-3">
             <p role="status" className="text-sm text-muted-foreground">
               {filteredPieces.length === 0
-                ? pieceView === 'archived' && !pieceSearch && pieceCategory === 'all' && !activeCollection ? 'Das Archiv ist leer.'
-                  : activeCollection && !pieces.some(piece => activeCollection.setPieceIds.includes(piece.id)) ? 'Diese Sammlung enthält noch keine Standards.'
-                  : 'Keine Standards passen zu deinen Filtern.'
+                ? pieceView === 'archived' && !pieceSearch && pieceCategory === 'all' && !activeCollection ? localText("Das Archiv ist leer.", "Les archives sont vides.")
+                  : activeCollection && !pieces.some(piece => activeCollection.setPieceIds.includes(piece.id)) ? localText("Diese Sammlung enthält noch keine Standards.", "Cette collection est vide.")
+                  : localText("Keine Standards passen zu deinen Filtern.", "Aucune combinaison ne correspond à vos filtres.")
                 : `${filteredPieces.length} von ${pieces.length} angezeigt`}
             </p>
             {(pieceSearch || pieceCategory !== 'all') && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => { setPieceSearch(''); setPieceCategory('all'); }}>Filter zurücksetzen</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setPieceSearch(''); setPieceCategory('all'); }}>{localText("Filter zurücksetzen", "Réinitialiser les filtres")}</Button>
             )}
           </div>
           <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 2xl:grid-cols-3">
@@ -405,12 +407,12 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuItem className="min-h-11" onSelect={() => void handleClone(sp.id)}><Copy className="mr-2 size-4" /> Duplizieren</DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11" onSelect={() => void handleClone(sp.id)}><Copy className="mr-2 size-4" /> {localText("Duplizieren", "Dupliquer")}</DropdownMenuItem>
                     {sp.status === 'archived'
-                      ? <DropdownMenuItem className="min-h-11" onSelect={() => void setStatus(sp, 'draft')}><ArchiveRestore className="mr-2 size-4" /> Als Entwurf wiederherstellen</DropdownMenuItem>
-                      : <DropdownMenuItem className="min-h-11" onSelect={() => void setStatus(sp, 'archived')}><Archive className="mr-2 size-4" /> Archivieren</DropdownMenuItem>}
+                      ? <DropdownMenuItem className="min-h-11" onSelect={() => void setStatus(sp, 'draft')}><ArchiveRestore className="mr-2 size-4" /> {localText("Als Entwurf wiederherstellen", "Restaurer en brouillon")}</DropdownMenuItem>
+                      : <DropdownMenuItem className="min-h-11" onSelect={() => void setStatus(sp, 'archived')}><Archive className="mr-2 size-4" /> {localText("Archivieren", "Archiver")}</DropdownMenuItem>}
                     <DropdownMenuSeparator />
-                    <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => void removePiece(sp)}><Trash2 className="mr-2 size-4" /> Löschen …</DropdownMenuItem>
+                    <DropdownMenuItem className="min-h-11 text-destructive focus:text-destructive" onSelect={() => void removePiece(sp)}><Trash2 className="mr-2 size-4" /> {localText("Löschen …", "Supprimer…")}</DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               </Card>
@@ -421,12 +423,12 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
 
       <section aria-labelledby="library">
         <h2 id="library" className="mb-1 flex items-center gap-2 font-display text-lg font-bold text-white">
-          <Sparkles className="h-4 w-4 text-primary" /> Vorlagenbibliothek
+          <Sparkles className="h-4 w-4 text-primary" /> {localText("Vorlagenbibliothek", "Bibliothèque de modèles")}
         </h2>
-        <p className="mb-4 text-sm text-muted-foreground">Bewährte Varianten mit echter Szene und Zeichnung. Übernimm eine und passe sie an dein Team an.</p>
+        <p className="mb-4 text-sm text-muted-foreground">{localText("Bewährte Varianten mit echter Szene und Zeichnung. Übernimm eine und passe sie an dein Team an.", "Étudiez la vidéo du match et le schéma, puis adaptez la combinaison à votre équipe.")}</p>
 
         {templates === undefined ? (
-          <p role="status" className="py-8 text-center text-sm text-muted-foreground">Vorlagen werden geladen …</p>
+          <p role="status" className="py-8 text-center text-sm text-muted-foreground">{localText("Vorlagen werden geladen …", "Chargement des modèles…")}</p>
         ) : (
           <>
             <TemplateFilterBar templates={allTemplates} filters={filters} onChange={setFilters} shown={shownTemplates.length} />
@@ -443,15 +445,15 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
 
       <Dialog open={blankOpen} onOpenChange={setBlankOpen}>
         <DialogContent className="bg-card border-border sm:max-w-md">
-          <DialogHeader><DialogTitle>Leeren Standard anlegen</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{localText("Leeren Standard anlegen", "Créer une combinaison")}</DialogTitle></DialogHeader>
           <form onSubmit={createBlank} className="space-y-4 pt-2">
             <div className="space-y-1">
-              <label htmlFor="blank-title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Titel</label>
-              <input id="blank-title" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="z. B. Kurze Ecke A" className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
+              <label htmlFor="blank-title" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{localText("Titel", "Titre")}</label>
+              <input id="blank-title" required value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder={localText("z. B. Kurze Ecke A", "Ex. Corner court A")} className="min-h-11 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary" />
             </div>
-            <PlaybookSelect label="Art" value={form.category} onChange={category => setForm({ ...form, category })}
+            <PlaybookSelect label={localText("Art", "Type")} value={form.category} onChange={category => setForm({ ...form, category })}
               options={CATEGORIES.map(value => ({ value, label: categoryLabel(value) }))} />
-            <Button type="submit" className="min-h-11 w-full" disabled={createSP.isPending}>Anlegen und Editor öffnen</Button>
+            <Button type="submit" className="min-h-11 w-full" disabled={createSP.isPending}>{localText("Anlegen und Editor öffnen", "Créer et ouvrir dans l’éditeur")}</Button>
           </form>
         </DialogContent>
       </Dialog>

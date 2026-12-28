@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 // Records the board animation into a shareable video file — the artifact
 // coaches drop into the team's WhatsApp group.
 //
@@ -36,7 +37,7 @@ export interface RecordResult {
  */
 export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult> {
   const mimeType = pickMimeType();
-  if (!mimeType) throw new Error('Video recording is not supported in this browser.');
+  if (!mimeType) throw new Error(localText('Video recording is not supported in this browser.', "Ce navigateur ne permet pas d’enregistrer des vidéos."));
 
   const store = useEditorStore.getState();
   const prevView = store.view;
@@ -56,7 +57,7 @@ export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas 2D context unavailable.');
+  if (!ctx) throw new Error(localText('Canvas 2D context unavailable.', "Surface de dessin 2D indisponible."));
 
   const layerCanvases = stage.getLayers().map(
     (l) => (l.getCanvas() as unknown as { _canvas: HTMLCanvasElement })._canvas,
@@ -88,11 +89,11 @@ export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult
   const maxMs = ((stepCount * SECONDS_PER_STEP) / speed) * 1000 + 4000;
 
   const result = new Promise<RecordResult>((resolve, reject) => {
-    recorder.onerror = () => reject(new Error('Video encoding failed.'));
+    recorder.onerror = () => reject(new Error(localText('Video encoding failed.', "Échec de l’encodage vidéo.")));
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: mimeType });
       if (blob.size === 0) {
-        reject(new Error('Video encoding produced no data.'));
+        reject(new Error(localText('Video encoding produced no data.', "L’encodage n’a produit aucune donnée vidéo.")));
         return;
       }
       resolve({ blob, mimeType, extension: mimeType.startsWith('video/mp4') ? 'mp4' : 'webm' });

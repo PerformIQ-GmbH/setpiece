@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useRef, useMemo, useCallback, useState, useEffect, useLayoutEffect, useImperativeHandle, forwardRef } from 'react';
 import { Stage, Layer, Group, Line, Arrow, Circle as KonvaCircle } from 'react-konva';
 import type Konva from 'konva';
@@ -135,7 +136,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const container = stageRef.current?.container();
     if (!container || readOnly) return;
     container.tabIndex = 0;
-    container.setAttribute('aria-label', 'Taktikfeld');
+    container.setAttribute('aria-label', localText('Taktikfeld', 'Tableau tactique'));
   }, [readOnly]);
 
   const geometry = useMemo(() => buildPitchGeometry({ width, height, pad: PAD, orientation }), [width, height, PAD, orientation]);

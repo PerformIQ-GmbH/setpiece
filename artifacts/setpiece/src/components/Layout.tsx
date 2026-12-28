@@ -8,7 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { t } from '@/lib/i18n';
+import { LANG, t } from '@/lib/i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { clearClientSession } from '@/lib/session-cleanup';
 import { hasUnsavedBoard, ownsBoards } from '@/lib/boardSync';
@@ -118,11 +118,11 @@ export function CoachLayout({ children, teamId, teamName }: CoachLayoutProps) {
     <div className="min-h-screen bg-background text-foreground flex flex-col md:flex-row">
       <div className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-40">
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" aria-label="Teamübersicht"><BrandLogo /></Link>
+          <Link href="/dashboard" aria-label={LANG === 'fr' ? 'Vue d’ensemble de l’équipe' : 'Teamübersicht'}><BrandLogo /></Link>
         </div>
         <Sheet>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" aria-label="Menü öffnen"><Menu className="h-6 w-6" /></Button>
+            <Button variant="ghost" size="icon" aria-label={LANG === 'fr' ? 'Ouvrir le menu' : 'Menü öffnen'}><Menu className="h-6 w-6" /></Button>
           </SheetTrigger>
           <SheetContent side="left" className="bg-card border-r-border w-[280px]">
             <div className="py-6 flex flex-col h-full">
@@ -138,7 +138,7 @@ export function CoachLayout({ children, teamId, teamName }: CoachLayoutProps) {
       </div>
 
       <aside className="hidden md:flex flex-col w-[260px] border-r border-white/[0.06] bg-card/30 backdrop-blur-xl h-screen sticky top-0">
-        <Link href="/dashboard" aria-label="Teamübersicht" className="p-5"><BrandLogo /></Link>
+        <Link href="/dashboard" aria-label={LANG === 'fr' ? 'Vue d’ensemble de l’équipe' : 'Teamübersicht'} className="p-5"><BrandLogo /></Link>
         
         <nav className="flex-1 px-3 mt-4 overflow-y-auto">
           <NavLinks />

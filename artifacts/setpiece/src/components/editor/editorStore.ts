@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { create } from 'zustand';
 import type { EditorTool, EditorMode, PitchTheme, Annotation, EntityMarker, Point, AnimationStep, BoardData, BoardVariant, RolePositionSource, StepPositions, VariantBoardData, VariantRoleTask } from './types';
 import { BASIC_TOOLS } from './types';
@@ -485,7 +486,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
     const maxOrder = s.steps.reduce((max, st) => Math.max(max, st.sortOrder), -1);
     const newStep: AnimationStep = {
       id: crypto.randomUUID(),
-      label: `Phase ${s.steps.length + 1}`,
+      label: `${localText('Phase', 'Étape')} ${s.steps.length + 1}`,
       sortOrder: maxOrder + 1,
     };
     const previousStepId = s.steps[s.steps.length - 1]?.id;

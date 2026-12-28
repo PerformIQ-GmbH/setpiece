@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { useEditorStore } from './editorStore';
 import { ANNOTATION_COLORS, ACTION_SEMANTICS } from './types';
@@ -10,35 +11,35 @@ import { Pencil, Play, Pause, RotateCcw, Trash2, ArrowRight, Minus, ChevronLeft,
 const WIDTHS = [1.5, 2.5, 4, 6];
 
 const TOOL_LABELS: Record<string, string> = {
-  select: 'Auswahl',
-  team_player: 'Spieler platzieren',
-  opponent: 'Gegner platzieren',
-  goalkeeper: 'Torwart platzieren',
-  ball: 'Ball platzieren',
-  run_path: 'Lauf zeichnen',
-  curved_run: 'Gebogenen Lauf zeichnen',
-  pass_line: 'Pass zeichnen',
-  curved_cross: 'Gebogenen Pass zeichnen',
-  zone_circle: 'Kreiszone',
-  zone_rect: 'Rechteckzone',
-  label: 'Text platzieren',
-  erase: 'Radierer',
+  select: localText('Auswahl', "Sélection"),
+  team_player: localText('Spieler platzieren', "Placer un joueur"),
+  opponent: localText('Gegner platzieren', "Placer un adversaire"),
+  goalkeeper: localText('Torwart platzieren', "Placer un gardien"),
+  ball: localText('Ball platzieren', "Placer le ballon"),
+  run_path: localText('Lauf zeichnen', "Tracer une course"),
+  curved_run: localText('Gebogenen Lauf zeichnen', "Tracer une course en courbe"),
+  pass_line: localText('Pass zeichnen', "Tracer une passe"),
+  curved_cross: localText('Gebogenen Pass zeichnen', "Tracer une passe enroulée"),
+  zone_circle: localText('Kreiszone', "Zone circulaire"),
+  zone_rect: localText('Rechteckzone', "Zone rectangulaire"),
+  label: localText('Text platzieren', "Placer un texte"),
+  erase: localText('Radierer', "Gomme"),
 };
 
 const ANNOTATION_TYPE_LABELS: Record<string, string> = {
-  run_path: 'Laufweg',
-  curved_run: 'Gebogener Lauf',
-  pass_line: 'Pass',
-  curved_cross: 'Gebogener Pass',
-  zone_circle: 'Kreiszone',
-  zone_rect: 'Rechteckzone',
-  label: 'Text',
+  run_path: localText('Laufweg', "Course"),
+  curved_run: localText('Gebogener Lauf', "Course en courbe"),
+  pass_line: localText('Pass', "Passe"),
+  curved_cross: localText('Gebogener Pass', "Passe enroulée"),
+  zone_circle: localText('Kreiszone', "Zone circulaire"),
+  zone_rect: localText('Rechteckzone', "Zone rectangulaire"),
+  label: localText('Text', "Texte"),
 };
 
 const ENTITY_TYPE_LABELS: Record<string, string> = {
-  opponent: 'Gegner',
-  goalkeeper: 'Torwart',
-  ball: 'Ball',
+  opponent: localText('Gegner', "Adversaire"),
+  goalkeeper: localText('Torwart', "Gardien"),
+  ball: localText('Ball', "Ballon"),
 };
 
 const SEMANTIC_TOOLS = new Set(['run_path', 'curved_run', 'pass_line', 'curved_cross']);
@@ -97,7 +98,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
   const semanticLocked = isSemanticTool || isSemanticSelection;
 
   const selectionSummary = selectedAnn
-    ? `${ANNOTATION_TYPE_LABELS[selectedAnn.type] || selectedAnn.type}${selectedAnn.linkedRoleId ? ' (verknüpft)' : ''}`
+    ? localText(`${ANNOTATION_TYPE_LABELS[selectedAnn.type] || selectedAnn.type}${selectedAnn.linkedRoleId ? ' (verknüpft)' : ''}`, `${ANNOTATION_TYPE_LABELS[selectedAnn.type] || selectedAnn.type}${selectedAnn.linkedRoleId ? ' (lié)' : ''}`)
     : selectedEnt
     ? `${ENTITY_TYPE_LABELS[selectedEnt.type] || selectedEnt.type}${selectedEnt.shirtNumber ? ` #${selectedEnt.shirtNumber}` : ''}`
     : null;
@@ -121,10 +122,10 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
     if (!activeStep || steps.length < 2) return;
     setEditingStepId(null);
     const ok = await confirm({
-      title: 'Phase löschen?',
-      description: `«${activeStep.label}» und die zugehörigen Zeichnungen werden entfernt.`,
-      confirmText: 'Löschen',
-      cancelText: 'Abbrechen',
+      title: localText('Phase löschen?', "Supprimer l’étape ?"),
+      description: localText(`«${activeStep.label}» und die zugehörigen Zeichnungen werden entfernt.`, `« ${activeStep.label} » et les dessins associés seront supprimés.`),
+      confirmText: localText('Löschen', "Supprimer"),
+      cancelText: localText('Abbrechen', "Annuler"),
       destructive: true,
     });
     if (ok) deleteStep(activeStep.id);
@@ -148,7 +149,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
     const touchAction = 'flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary hover:text-white disabled:opacity-35';
     return (
       <div className="editor-mobile-bar shrink-0 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-        <div aria-label="Phasen" role="group" className="col-span-full flex min-w-0 items-center gap-1 border-b border-border px-2">
+        <div aria-label={localText("Phasen", "Étapes")} role="group" className="col-span-full flex min-w-0 items-center gap-1 border-b border-border px-2">
           <div ref={stepListRef} className="hide-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
             {steps.map((step, index) => (
               <button key={step.id} type="button" onClick={() => setActiveStepIndex(index)}
@@ -167,17 +168,17 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
               setEditingStepId(open ? activeStep.id : null);
             }}>
               <DialogTrigger asChild>
-                <button type="button" aria-label="Phase bearbeiten" className={touchAction + ' min-w-11'}>
+                <button type="button" aria-label={localText("Phase bearbeiten", "Modifier l’étape")} className={touchAction + ' min-w-11'}>
                   <Pencil className="size-4" aria-hidden="true" />
                 </button>
               </DialogTrigger>
-              <DialogContent closeLabel="Schliessen" aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto"
+              <DialogContent closeLabel={localText("Schliessen", "Fermer")} aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto"
                 onOpenAutoFocus={event => {
                   // Keep the touch keyboard closed while choosing a phase action.
                   event.preventDefault();
                   phaseDialogTitle.current?.focus();
                 }}>
-                <DialogTitle ref={phaseDialogTitle} tabIndex={-1}>Phase bearbeiten</DialogTitle>
+                <DialogTitle ref={phaseDialogTitle} tabIndex={-1}>{localText("Phase bearbeiten", "Modifier l’étape")}</DialogTitle>
                 <form className="flex items-end gap-2" onSubmit={event => {
                   event.preventDefault();
                   if (editLabel.trim() && editLabel.trim() !== activeStep.label) {
@@ -186,39 +187,39 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                   setEditingStepId(null);
                 }}>
                   <label className="grid flex-1 min-w-0 gap-1 text-sm">
-                    Phasenname
+                    {localText("Phasenname", "Nom de l’étape")}
                     <input value={editLabel} onChange={e => setEditLabel(e.target.value)}
                       className="min-w-0 h-11 rounded-lg bg-secondary px-3 text-base" />
                   </label>
-                  <button disabled={!editLabel.trim()} className={cn(touchAction, 'bg-primary text-primary-foreground hover:bg-primary/90')}>Speichern</button>
+                  <button disabled={!editLabel.trim()} className={cn(touchAction, 'bg-primary text-primary-foreground hover:bg-primary/90')}>{localText("Speichern", "Enregistrer")}</button>
                 </form>
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className={cn(touchAction, 'border border-border')} disabled={animation.activeStepIndex === 0}
                     onClick={() => reorderStep(activeStep.id, 'up')}>
-                    <ChevronLeft className="size-4" /> Nach vorne
+                    <ChevronLeft className="size-4" /> {localText("Nach vorne", "Avancer")}
                   </button>
                   <button type="button" className={cn(touchAction, 'border border-border')} disabled={animation.activeStepIndex === steps.length - 1}
                     onClick={() => reorderStep(activeStep.id, 'down')}>
-                    Nach hinten <ChevronRight className="size-4" />
+                    {localText("Nach hinten", "Reculer")} <ChevronRight className="size-4" />
                   </button>
                 </div>
                 <button type="button" disabled={steps.length < 2} onClick={confirmDeleteStep} className={cn(touchAction, 'text-red-400')}>
-                  <Trash2 className="size-4" /> Phase löschen
+                  <Trash2 className="size-4" /> {localText("Phase löschen", "Supprimer l’étape")}
                 </button>
               </DialogContent>
             </Dialog>
           )}
-          <button type="button" onClick={addStep} aria-label="Phase hinzufügen" className={touchAction + ' min-w-11'}>
+          <button type="button" onClick={addStep} aria-label={localText("Phase hinzufügen", "Ajouter une étape")} className={touchAction + ' min-w-11'}>
             <Plus className="size-4" aria-hidden="true" />
           </button>
           <button type="button" onClick={() => setPlaying(!animation.playing)}
-            aria-label={animation.playing ? 'Pausieren' : 'Abspielen'} className={touchAction + ' min-w-11'}>
+            aria-label={animation.playing ? localText('Pausieren', "Pause") : localText('Abspielen', "Lecture")} className={touchAction + ' min-w-11'}>
             {animation.playing ? <Pause className="size-4" /> : <Play className="size-4" />}
           </button>
           <button type="button" onClick={() => setPlayMode(animation.playMode === 'step' ? 'all' : 'step')}
-            aria-label={animation.playMode === 'all' ? 'Alle Phasen werden abgespielt' : 'Aktuelle Phase wird abgespielt'}
+            aria-label={animation.playMode === 'all' ? localText('Alle Phasen werden abgespielt', "Lecture de toutes les étapes") : localText('Aktuelle Phase wird abgespielt', "Lecture de l’étape actuelle")}
             className={touchAction + ' min-w-11'}>
-            {animation.playMode === 'all' ? 'Alle' : 'Einzeln'}
+            {animation.playMode === 'all' ? localText('Alle', "Toutes") : localText('Einzeln', "Une seule")}
           </button>
         </div>
         <div data-tutorial="mobile-tools" className="grid grid-cols-5 gap-1 px-2 py-1">
@@ -226,15 +227,15 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
         </div>
         <div className="editor-mobile-actions flex items-center justify-between border-t border-border px-2">
           <button type="button" onClick={onUndo} disabled={!canUndo} className={touchAction}>
-            <Undo2 className="size-4" aria-hidden="true" /> Rückgängig
+            <Undo2 className="size-4" aria-hidden="true" /> {localText("Rückgängig", "Annuler")}
           </button>
           {onOpenInspector && (
             <button type="button" onClick={onOpenInspector} data-tutorial="mobile-roles" className={touchAction}>
-              <Users className="size-4" aria-hidden="true" /> Rollen
+              <Users className="size-4" aria-hidden="true" /> {localText("Rollen", "Rôles")}
             </button>
           )}
           <button type="button" onClick={() => setPresentationMode(true)} className={touchAction}>
-            <Presentation className="size-4" aria-hidden="true" /> Vorschau
+            <Presentation className="size-4" aria-hidden="true" /> {localText("Vorschau", "Aperçu")}
           </button>
         </div>
       </div>
@@ -242,9 +243,9 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
   }
   return (
     <div className="bg-card/95 backdrop-blur-xl rounded-2xl shadow-2xl border border-white/[0.08] shrink-0">
-      <div role="group" aria-label="Phasen" className="h-9 flex items-center px-2 gap-1 border-b border-white/[0.06] overflow-x-auto rounded-t-2xl">
+      <div role="group" aria-label={localText("Phasen", "Étapes")} className="h-9 flex items-center px-2 gap-1 border-b border-white/[0.06] overflow-x-auto rounded-t-2xl">
         <button
-          aria-label="Vorherige Phase" onClick={goToPrevStep}
+          aria-label={localText("Vorherige Phase", "Étape précédente")} onClick={goToPrevStep}
           disabled={animation.activeStepIndex === 0}
           className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-white disabled:opacity-30 transition-colors shrink-0"
         >
@@ -266,7 +267,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                 {editingStepId === step.id ? (
                   <div className="flex items-center gap-0.5">
                     <input
-                      aria-label="Phasenname" autoFocus
+                      aria-label={localText("Phasenname", "Nom de l’étape")} autoFocus
                       value={editLabel}
                       onChange={(e) => setEditLabel(e.target.value)}
                       onKeyDown={(e) => {
@@ -283,7 +284,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                         updateStep(step.id, { label: editLabel.trim() || step.label });
                         setEditingStepId(null);
                       }}
-                      aria-label="Speichern" className="w-4 h-4 text-primary"
+                      aria-label={localText("Speichern", "Enregistrer")} className="w-4 h-4 text-primary"
                     >
                       <Check className="w-3 h-3" />
                     </button>
@@ -297,7 +298,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                         setEditLabel(step.label);
                         setEditingStepId(step.id);
                       }}
-                      title={actionList || 'Keine Aktionen'}
+                      title={actionList || localText('Keine Aktionen', "Aucune action")}
                       className={cn(
                         "px-2.5 py-1 rounded-l text-[10px] font-semibold transition-all flex items-center gap-1",
                         idx === animation.activeStepIndex
@@ -320,14 +321,14 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                     {idx === animation.activeStepIndex && steps.length > 1 && (
                       <div className="flex flex-col border border-primary/30 border-l-0 rounded-r overflow-hidden">
                         <button
-                          aria-label="Nach vorne" onClick={() => reorderStep(step.id, 'up')}
+                          aria-label={localText("Nach vorne", "Avancer")} onClick={() => reorderStep(step.id, 'up')}
                           disabled={idx === 0}
                           className="h-[14px] w-4 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30 transition-colors bg-primary/10"
                         >
                           <ChevronUp className="w-2.5 h-2.5" />
                         </button>
                         <button
-                          aria-label="Nach hinten" onClick={() => reorderStep(step.id, 'down')}
+                          aria-label={localText("Nach hinten", "Reculer")} onClick={() => reorderStep(step.id, 'down')}
                           disabled={idx === steps.length - 1}
                           className="h-[14px] w-4 flex items-center justify-center text-muted-foreground hover:text-primary disabled:opacity-30 transition-colors bg-primary/10"
                         >
@@ -343,7 +344,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
         </div>
 
         <button
-          aria-label="Nächste Phase" onClick={goToNextStep}
+          aria-label={localText("Nächste Phase", "Étape suivante")} onClick={goToNextStep}
           disabled={animation.activeStepIndex >= steps.length - 1}
           className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-white disabled:opacity-30 transition-colors shrink-0"
         >
@@ -354,7 +355,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
 
         <button
           onClick={addStep}
-          title="Phase hinzufügen"
+          title={localText("Phase hinzufügen", "Ajouter une étape")}
           className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors shrink-0"
         >
           <Plus className="w-3 h-3" />
@@ -363,7 +364,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
         {steps.length > 1 && activeStep && (
           <button
             onClick={confirmDeleteStep}
-            title="Phase löschen"
+            title={localText("Phase löschen", "Supprimer l’étape")}
             className="w-6 h-6 rounded flex items-center justify-center text-muted-foreground hover:text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
           >
             <X className="w-3 h-3" />
@@ -380,7 +381,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
               animation.playMode === 'step' ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
             )}
           >
-            Einzeln
+            {localText("Einzeln", "Une seule")}
           </button>
           <button
             onClick={() => setPlayMode('all')}
@@ -389,7 +390,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
               animation.playMode === 'all' ? "bg-primary/20 text-primary" : "text-muted-foreground hover:text-white"
             )}
           >
-            Alle
+            {localText("Alle", "Toutes")}
           </button>
         </div>
       </div>
@@ -421,8 +422,8 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
               {ANNOTATION_COLORS.map((c, index) => (
                 <button
                   key={c}
-                title={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
-                aria-label={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
+                title={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
+                aria-label={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
                   onClick={() => { if (!selectedAnn) setStrokeColor(c); else if (selectedAnn.color !== c) { useEditorStore.getState().snapshotBoard(); updateAnnotation(selectedAnn.id, { color: c }); } }}
                   className={cn(
                     "w-7 h-7 rounded-full border-2 transition-all",
@@ -441,7 +442,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
                     <button
                       key={w}
                       onClick={() => { if (!selectedAnn) setStrokeWidth(w); else if (selectedAnn.strokeWidth !== w) { useEditorStore.getState().snapshotBoard(); updateAnnotation(selectedAnn.id, { strokeWidth: w }); } }}
-                      title={`Linienstärke ${w}`} aria-label={`Linienstärke ${w}`}
+                      title={localText(`Linienstärke ${w}`, `Épaisseur ${w}`)} aria-label={localText(`Linienstärke ${w}`, `Épaisseur ${w}`)}
                       className={cn(
                         "w-7 h-7 rounded flex items-center justify-center transition-all",
                         (selectedAnn?.strokeWidth ?? strokeWidth) === w ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-secondary"
@@ -456,7 +457,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
 
                 <button
                   onClick={() => setShowArrowhead(!showArrowhead)}
-                  title="Pfeilspitze umschalten"
+                  title={localText("Pfeilspitze umschalten", "Afficher ou masquer la pointe de flèche")}
                   className={cn(
                     "w-7 h-7 rounded flex items-center justify-center transition-all",
                     showArrowhead ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-secondary"
@@ -467,7 +468,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
 
                 <button
                   onClick={() => setForceDashed(!forceDashed)}
-                  title="Gestrichelt oder durchgezogen"
+                  title={localText("Gestrichelt oder durchgezogen", "Pointillés ou trait plein")}
                   className={cn(
                     "w-7 h-7 rounded flex items-center justify-center transition-all",
                     forceDashed ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-secondary"
@@ -481,7 +482,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
             {semanticLocked && (
               <>
                 <div className="w-px h-5 bg-border shrink-0" />
-                <span className="text-[9px] text-muted-foreground/60 italic shrink-0">Linienstil durch Lauf oder Pass bestimmt</span>
+                <span className="text-[9px] text-muted-foreground/60 italic shrink-0">{localText("Linienstil durch Lauf oder Pass bestimmt", "Le style du trait dépend de la course ou de la passe")}</span>
               </>
             )}
           </>
@@ -497,7 +498,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
             }}
             className="flex items-center gap-1 px-2 py-1 rounded text-xs text-red-400 hover:bg-red-500/10 transition-colors shrink-0"
           >
-            <Trash2 className="w-3 h-3" /> Auswahl löschen
+            <Trash2 className="w-3 h-3" /> {localText("Auswahl löschen", "Supprimer la sélection")}
           </button>
         )}
 
@@ -506,7 +507,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => setPlaying(!animation.playing)}
-            title={animation.playing ? 'Pausieren' : animation.playMode === 'all' ? 'Alle Phasen abspielen' : `Phase ${animation.activeStepIndex + 1} abspielen`}
+            title={animation.playing ? localText('Pausieren', "Pause") : animation.playMode === 'all' ? localText('Alle Phasen abspielen', "Lire toutes les étapes") : localText(`Phase ${animation.activeStepIndex + 1} abspielen`, `Lire l’étape ${animation.activeStepIndex + 1}`)}
             className={cn("w-8 h-8 rounded-lg flex items-center justify-center transition-all",
               animation.playing ? "bg-amber-500/20 text-amber-400" : "text-muted-foreground hover:bg-secondary hover:text-white")}
           >
@@ -514,13 +515,13 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
           </button>
           <button
             onClick={handleReset}
-            title="Zurück zu Phase 1"
+            title={localText("Zurück zu Phase 1", "Revenir à l’étape 1")}
             className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white transition-all"
           >
             <RotateCcw className="w-4 h-4" />
           </button>
           <input
-            type="range" aria-label="Fortschritt der Phase"
+            type="range" aria-label={localText("Fortschritt der Phase", "Progression de l’étape")}
             min={0}
             max={1}
             step={0.01}
@@ -529,7 +530,7 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
             className="w-24 h-1.5 accent-primary"
           />
           <select
-            aria-label="Geschwindigkeit" value={animation.speed}
+            aria-label={localText("Geschwindigkeit", "Vitesse")} value={animation.speed}
             onChange={(e) => setSpeed(Number(e.target.value))}
             className="bg-secondary border border-border rounded-md px-1.5 py-1 text-[10px] text-muted-foreground"
           >
@@ -545,17 +546,17 @@ export function BottomBar({ mobile = false, onUndo, canUndo, onOpenInspector, to
         <button
           onClick={async () => {
             const ok = await confirm({
-              title: 'Alle Zeichnungen löschen?',
-              description: 'Alle Linien, Zonen und Texte dieser Variante werden gelöscht.',
-              confirmText: 'Löschen',
-              cancelText: 'Abbrechen',
+              title: localText('Alle Zeichnungen löschen?', "Supprimer tous les dessins ?"),
+              description: localText('Alle Linien, Zonen und Texte dieser Variante werden gelöscht.', "Toutes les lignes, zones et étiquettes de cette variante seront supprimées."),
+              confirmText: localText('Löschen', "Supprimer"),
+              cancelText: localText('Abbrechen', "Annuler"),
               destructive: true,
             });
             if (ok) clearAnnotations();
           }}
           className="text-[10px] text-muted-foreground hover:text-red-400 transition-colors shrink-0 px-1"
         >
-          Alles löschen
+          {localText("Alles löschen", "Tout supprimer")}
         </button>
       </div>
     </div>

@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { categoryLabel, sortTemplates } from '@/lib/templateFilters';
+import { categoryLabel, sortTemplates } from '@/lib/templateLabels';
 import { AiDraftRequestError, aiDraftCategories, analyzeAiDraft, prepareAiDraftImage, saveAiDraft } from '@/lib/aiDraft';
 import type { AiDraft, AiDraftCategory, AiDraftCrop, AiDraftImage, AiDraftResult, AiDraftStatus } from '@/lib/aiDraft';
 import { DraftReview } from './DraftReview';

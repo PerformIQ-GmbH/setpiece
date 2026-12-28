@@ -1,22 +1,23 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useState, useEffect } from 'react';
 import { X, Lightbulb } from 'lucide-react';
 import { useEditorStore } from './editorStore';
 import { cn } from '@/lib/utils';
 
 const TOOL_TIPS: Record<string, { text: string; accent?: string }> = {
-  select: { text: 'Click to select markers and annotations. Drag to reposition.' },
-  team_player: { text: 'Click on the pitch to place a team player role.', accent: 'text-emerald-400' },
-  opponent: { text: 'Click on the pitch to place an opponent marker.', accent: 'text-red-400' },
-  goalkeeper: { text: 'Click on the pitch to place a goalkeeper.', accent: 'text-amber-400' },
-  ball: { text: 'Click on the pitch to place the ball.' },
-  run_path: { text: 'Click to draw a player run path (dashed line). Double-click or Enter to finish.' },
-  curved_run: { text: 'Click points to create a curved run. Double-click or Enter to finish.' },
-  pass_line: { text: 'Click to draw a pass line (solid). Double-click or Enter to finish.' },
-  curved_cross: { text: 'Click points to create a curved cross/delivery. Double-click or Enter to finish.' },
-  zone_circle: { text: 'Click on the pitch to place a tactical zone circle.' },
-  zone_rect: { text: 'Click two points to create a rectangular zone.' },
-  label: { text: 'Click on the pitch to place a text label.' },
-  erase: { text: 'Click on any marker or annotation to delete it.' },
+  select: { text: localText('Click to select markers and annotations. Drag to reposition.', "Clique pour sélectionner les repères et les dessins. Fais-les glisser pour les déplacer.") },
+  team_player: { text: localText('Click on the pitch to place a team player role.', "Clique sur le terrain pour placer un joueur de ton équipe."), accent: 'text-emerald-400' },
+  opponent: { text: localText('Click on the pitch to place an opponent marker.', "Clique sur le terrain pour placer un adversaire."), accent: 'text-red-400' },
+  goalkeeper: { text: localText('Click on the pitch to place a goalkeeper.', "Clique sur le terrain pour placer un gardien."), accent: 'text-amber-400' },
+  ball: { text: localText('Click on the pitch to place the ball.', "Clique sur le terrain pour placer le ballon.") },
+  run_path: { text: localText('Click to draw a player run path (dashed line). Double-click or Enter to finish.', "Clique pour tracer une course en pointillés. Double-clique ou appuie sur Entrée pour terminer.") },
+  curved_run: { text: localText('Click points to create a curved run. Double-click or Enter to finish.', "Place des points pour tracer une course en courbe. Double-clique ou appuie sur Entrée pour terminer.") },
+  pass_line: { text: localText('Click to draw a pass line (solid). Double-click or Enter to finish.', "Clique pour tracer une passe en trait plein. Double-clique ou appuie sur Entrée pour terminer.") },
+  curved_cross: { text: localText('Click points to create a curved cross/delivery. Double-click or Enter to finish.', "Place des points pour tracer un centre enroulé. Double-clique ou appuie sur Entrée pour terminer.") },
+  zone_circle: { text: localText('Click on the pitch to place a tactical zone circle.', "Clique sur le terrain pour placer une zone circulaire.") },
+  zone_rect: { text: localText('Click two points to create a rectangular zone.', "Clique sur deux points pour créer une zone rectangulaire.") },
+  label: { text: localText('Click on the pitch to place a text label.', "Clique sur le terrain pour ajouter un texte.") },
+  erase: { text: localText('Click on any marker or annotation to delete it.', "Clique sur un repère ou un dessin pour le supprimer.") },
 };
 
 const STORAGE_KEY = 'setpiece-dismissed-tips';
@@ -64,7 +65,7 @@ export function ContextualTip() {
             dismissTip(activeTool);
             setDismissed(new Set(dismissed).add(activeTool));
           }}
-          aria-label="Hinweis schliessen"
+          aria-label={localText("Hinweis schliessen", "Fermer l’astuce")}
           className="w-5 h-5 rounded-full flex items-center justify-center text-muted-foreground/50 hover:text-white hover:bg-secondary transition-colors shrink-0"
         >
           <X className="w-3 h-3" />

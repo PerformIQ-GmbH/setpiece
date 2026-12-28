@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useState } from 'react';
 import { useRoute } from 'wouter';
 import { useGetJoinInfo, useJoinTeam, getGetJoinInfoQueryKey } from '@workspace/api-client-react';
@@ -6,7 +7,7 @@ import { CheckCircle2, AlertCircle, Loader2, Shield } from 'lucide-react';
 import { STANDARD_PROFILE_TAG_OPTIONS } from '@/lib/roleSuitability';
 
 const FOOT_OPTIONS = [
-  { value: 'left', label: 'Links' }, { value: 'right', label: 'Rechts' }, { value: 'both', label: 'Beide' },
+  { value: 'left', label: localText("Links", "Gauche") }, { value: 'right', label: localText("Rechts", "Droit") }, { value: 'both', label: localText("Beide", "Les deux") },
 ] as const;
 type Foot = (typeof FOOT_OPTIONS)[number]['value'];
 type ProfileTag = (typeof STANDARD_PROFILE_TAG_OPTIONS)[number]['key'];
@@ -98,12 +99,12 @@ function JoinTeamForm({ token }: { token: string }) {
             <AlertCircle className="w-8 h-8 text-red-400" />
           </div>
           <h1 className="text-xl font-bold text-white mb-2">
-            {isGone ? 'Einladung abgelaufen' : 'Einladung ungültig'}
+            {isGone ? localText("Einladung abgelaufen", "Invitation expirée") : localText("Einladung ungültig", "Invitation non valide")}
           </h1>
           <p className="text-sm text-gray-400">
             {isGone
-              ? 'Dieser Einladungslink ist nicht mehr gültig. Bitte frage deinen Trainer nach einem neuen Link.'
-              : 'Dieser Link existiert nicht. Bitte prüfe den Link oder frage deinen Trainer.'}
+              ? localText("Dieser Einladungslink ist nicht mehr gültig. Bitte frage deinen Trainer nach einem neuen Link.", "Ce lien a expiré. Demande une nouvelle invitation à ton entraîneur.")
+              : localText("Dieser Link existiert nicht. Bitte prüfe den Link oder frage deinen Trainer.", "Ce lien n’existe pas. Vérifie-le ou contacte ton entraîneur.")}
           </p>
         </div>
       </div>
@@ -119,12 +120,12 @@ function JoinTeamForm({ token }: { token: string }) {
             <CheckCircle2 className="w-8 h-8 text-emerald-400" />
           </div>
           <h1 className="text-xl font-bold text-white mb-2">
-            {alreadyJoined ? 'Dein Profil ist bereits angelegt' : 'Erfolgreich beigetreten!'}
+            {alreadyJoined ? localText("Dein Profil ist bereits angelegt", "Ton profil existe déjà") : localText("Erfolgreich beigetreten!", "Bienvenue dans l’équipe !")}
           </h1>
           <p className="text-sm text-gray-400">
-            {alreadyJoined ? 'Du bist bereits im Kader von ' : 'Du wurdest zum Kader von '}
+            {alreadyJoined ? localText("Du bist bereits im Kader von", "Tu fais déjà partie de l’effectif de") : localText("Du wurdest zum Kader von", "Tu as rejoint l’effectif de")}
             <span className="text-emerald-400 font-semibold">{teamInfo?.teamName}</span>
-            {alreadyJoined ? '. Die Links zu deinen Standards bekommst du vom Trainer.' : ' hinzugefügt. Dein Trainer kann dich jetzt den Standardsituationen zuweisen.'}
+            {alreadyJoined ? '. Die Links zu deinen Standards bekommst du vom Trainer.' : localText("hinzugefügt. Dein Trainer kann dich jetzt den Standardsituationen zuweisen.", ". Ton entraîneur peut maintenant t’attribuer des rôles sur les coups de pied arrêtés.")}
           </p>
         </div>
       </div>
@@ -135,8 +136,8 @@ function JoinTeamForm({ token }: { token: string }) {
     return (
       <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center p-4">
         <div className="max-w-sm w-full text-center">
-          <h1 className="mb-2 text-xl font-bold text-white">Einladung konnte nicht geladen werden</h1>
-          <Button type="button" onClick={() => void refetch()}>Erneut versuchen</Button>
+          <h1 className="mb-2 text-xl font-bold text-white">{localText("Einladung konnte nicht geladen werden", "Impossible de charger l’invitation")}</h1>
+          <Button type="button" onClick={() => void refetch()}>{localText("Erneut versuchen", "Réessayer")}</Button>
         </div>
       </div>
     );
@@ -144,12 +145,12 @@ function JoinTeamForm({ token }: { token: string }) {
 
   const joinError = joinTeam.error as { status?: number; data?: { code?: string } } | null;
   const joinErrorMessage = joinError?.status === 409
-    ? 'Bitte lass deinen Trainer die Anmeldung prüfen. Er kann ein bestehendes Profil bestätigen oder dich bei gleichem Namen im Kader hinzufügen.'
+    ? localText("Bitte lass deinen Trainer die Anmeldung prüfen. Er kann ein bestehendes Profil bestätigen oder dich bei gleichem Namen im Kader hinzufügen.", "Demande à ton entraîneur de vérifier ton inscription et ton éventuel profil existant.")
     : joinError?.data?.code === 'JOIN_BROWSER_REQUIRED'
-      ? 'Erlaube Cookies für diese Website und lade den Einladungslink erneut.'
+      ? localText("Erlaube Cookies für diese Website und lade den Einladungslink erneut.", "Autorise les cookies de ce site et recharge le lien d’invitation.")
       : joinError?.status === 403
-        ? 'Der Kader ist voll. Bitte sag deinem Trainer Bescheid. Sobald er Platz schafft, klappt es mit diesem Link.'
-      : 'Fehler beim Beitreten. Bitte versuche es nochmal.';
+        ? localText("Der Kader ist voll. Bitte sag deinem Trainer Bescheid. Sobald er Platz schafft, klappt es mit diesem Link.", "L’effectif est complet. Préviens ton entraîneur et réessaie quand une place se libère.")
+      : localText("Fehler beim Beitreten. Bitte versuche es nochmal.", "Impossible de rejoindre l’équipe. Réessaie.");
 
   return (
     <div className="min-h-screen bg-[#0a0e17] flex items-center justify-center p-4">
@@ -158,7 +159,7 @@ function JoinTeamForm({ token }: { token: string }) {
           <div className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center mx-auto mb-4">
             <Shield className="w-7 h-7 text-emerald-400" />
           </div>
-          <p className="text-xs text-emerald-400 font-semibold uppercase tracking-wider mb-1">Team beitreten</p>
+          <p className="text-xs text-emerald-400 font-semibold uppercase tracking-wider mb-1">{localText("Team beitreten", "Rejoindre l’équipe")}</p>
           <h1 className="text-2xl font-bold text-white font-display">{teamInfo?.teamName}</h1>
           {teamInfo?.clubName && (
             <p className="text-sm text-gray-400 mt-1">{teamInfo.clubName}</p>
@@ -166,11 +167,11 @@ function JoinTeamForm({ token }: { token: string }) {
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
-          <p className="text-xs text-gray-500 text-center">Schritt {step} von 2</p>
+          <p className="text-xs text-gray-500 text-center">{localText("Schritt", "Étape")} {step} von 2</p>
           {step === 1 ? (<>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="join-first" className="text-xs text-gray-400 uppercase font-bold tracking-wider">Vorname</label>
+              <label htmlFor="join-first" className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Vorname", "Prénom")}</label>
               <input
                 id="join-first" required autoFocus
                 value={form.firstName}
@@ -180,19 +181,19 @@ function JoinTeamForm({ token }: { token: string }) {
               />
             </div>
             <div className="space-y-1">
-              <label htmlFor="join-last" className="text-xs text-gray-400 uppercase font-bold tracking-wider">Nachname</label>
+              <label htmlFor="join-last" className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Nachname", "Nom")}</label>
               <input
                 id="join-last" required
                 value={form.lastName}
                 onChange={e => setForm({ ...form, lastName: e.target.value })}
                 className="w-full bg-[#141b2d] border border-gray-700 rounded-lg px-3 py-2.5 text-sm text-white focus:border-emerald-500 outline-none"
-                placeholder="Muster"
+                placeholder={localText("Muster", "Martin")}
               />
             </div>
           </div>
 
           <div className="space-y-1">
-            <label htmlFor="join-number" className="text-xs text-gray-400 uppercase font-bold tracking-wider">Trikotnummer</label>
+            <label htmlFor="join-number" className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Trikotnummer", "Numéro de maillot")}</label>
             <input
               id="join-number" type="number" inputMode="numeric" min={1} max={99}
               value={form.shirtNumber}
@@ -203,13 +204,13 @@ function JoinTeamForm({ token }: { token: string }) {
           </div>
           </>) : (<>
           <div>
-            <h2 className="text-base font-bold text-white">Dein Standard-Profil</h2>
-            <p className="text-xs text-gray-400">Damit dein Trainer dir die passende Rolle bei Ecken und Freistössen geben kann. Dauert etwa 30 Sekunden.</p>
+            <h2 className="text-base font-bold text-white">{localText("Dein Standard-Profil", "Ton profil sur coups de pied arrêtés")}</h2>
+            <p className="text-xs text-gray-400">{localText("Damit dein Trainer dir die passende Rolle bei Ecken und Freistössen geben kann. Dauert etwa 30 Sekunden.", "Aide ton entraîneur à choisir ton rôle sur les corners et les coups francs.")}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label htmlFor="join-height" className="text-xs text-gray-400 uppercase font-bold tracking-wider">Grösse (cm)</label>
+              <label htmlFor="join-height" className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Grösse (cm)", "Taille (cm)")}</label>
               <input
                 id="join-height" required type="number" inputMode="numeric" min={100} max={230} autoFocus
                 value={form.height}
@@ -219,7 +220,7 @@ function JoinTeamForm({ token }: { token: string }) {
               />
             </div>
             <fieldset className="space-y-1">
-              <legend className="text-xs text-gray-400 uppercase font-bold tracking-wider">Starker Fuss</legend>
+              <legend className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Starker Fuss", "Pied fort")}</legend>
               <div className="grid grid-cols-3 gap-1">
                 {FOOT_OPTIONS.map(f => (
                   <button key={f.value} type="button" aria-pressed={form.dominantFoot === f.value} onClick={() => setForm({ ...form, dominantFoot: f.value })} className={`${choiceClass(form.dominantFoot === f.value)} px-1 text-xs`}>
@@ -230,12 +231,12 @@ function JoinTeamForm({ token }: { token: string }) {
             </fieldset>
           </div>
 
-          <Rating label="Kopfball" hint="1 = schwach, 5 = sehr stark" value={form.heading} onChange={v => setForm({ ...form, heading: v })} />
-          <Rating label="Tempo" hint="1 = langsam, 5 = sehr schnell" value={form.speed} onChange={v => setForm({ ...form, speed: v })} />
+          <Rating label={localText("Kopfball", "Jeu de tête")} hint="1 = schwach, 5 = sehr stark" value={form.heading} onChange={v => setForm({ ...form, heading: v })} />
+          <Rating label={localText("Tempo", "Vitesse")} hint="1 = langsam, 5 = sehr schnell" value={form.speed} onChange={v => setForm({ ...form, speed: v })} />
 
           <fieldset className="space-y-1">
-            <legend className="text-xs text-gray-400 uppercase font-bold tracking-wider">Was machst du bei Standards gern?</legend>
-            <p className="text-[11px] text-gray-500">Mindestens eine Rolle wählen, mehrere möglich.</p>
+            <legend className="text-xs text-gray-400 uppercase font-bold tracking-wider">{localText("Was machst du bei Standards gern?", "Quels rôles préfères-tu sur coups de pied arrêtés ?")}</legend>
+            <p className="text-[11px] text-gray-500">{localText("Mindestens eine Rolle wählen, mehrere möglich.", "Choisis un ou plusieurs rôles.")}</p>
             <div className="flex flex-wrap gap-2">
               {STANDARD_PROFILE_TAG_OPTIONS.map(o => (
                 <button key={o.key} type="button" aria-pressed={form.tags.includes(o.key)} onClick={() => toggleTag(o.key)} className={choiceClass(form.tags.includes(o.key))}>
@@ -254,16 +255,16 @@ function JoinTeamForm({ token }: { token: string }) {
 
           <Button type="submit" className="w-full min-h-11 bg-emerald-600 hover:bg-emerald-700 text-white" disabled={joinTeam.isPending || (step === 2 && !profileComplete)}>
             {joinTeam.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            {step === 1 ? 'Weiter' : 'Dem Kader beitreten'}
+            {step === 1 ? localText("Weiter", "Continuer") : localText("Dem Kader beitreten", "Rejoindre l’effectif")}
           </Button>
           {step === 2 && (
             <button type="button" onClick={() => setStep(1)} className="w-full min-h-11 text-sm text-gray-400 hover:text-white">
-              Zurück
+              {localText("Zurück", "Retour")}
             </button>
           )}
 
           <p className="text-[10px] text-gray-500 text-center leading-relaxed">
-            Deine Daten werden nur für die Kaderverwaltung deines Teams verwendet.
+            {localText("Deine Daten werden nur für die Kaderverwaltung deines Teams verwendet.", "Tes données servent uniquement à gérer l’effectif de ton équipe.")}
           </p>
         </form>
       </div>

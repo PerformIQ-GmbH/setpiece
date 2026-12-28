@@ -1,10 +1,11 @@
+import { localPlan } from '@/lib/frPublic';
 import { useState, useEffect } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useListTeams, useUpdateTeam, useGetCurrentAuthUser } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Settings as SettingsIcon, Palette, User, CreditCard, Loader2, ExternalLink, Download, Smartphone, CheckCircle2, Languages } from 'lucide-react';
-import { t, getLangSetting, setLangSetting } from '@/lib/i18n';
+import { LANG, t, getLangSetting, setLangSetting } from '@/lib/i18n';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { motion } from 'framer-motion';
 import { PilotAccessPanel } from '@/components/PilotAccessPanel';
@@ -60,7 +61,7 @@ export default function Settings() {
       <div className="max-w-2xl mx-auto">
         <div className="mb-8">
           <h1 className="text-2xl font-display font-bold text-white flex items-center gap-2">
-            <SettingsIcon className="h-6 w-6 text-primary" /> Settings
+            <SettingsIcon className="h-6 w-6 text-primary" /> {t('Settings')}
           </h1>
         </div>
 
@@ -71,10 +72,11 @@ export default function Settings() {
                 <Languages className="h-4 w-4 text-primary" /> {t('Language')}
               </h2>
               <p className="text-xs text-muted-foreground mb-3">{t('Choose the app language.')}</p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {([
                   { value: 'auto' as const, label: t('Automatic (browser)') },
                   { value: 'de' as const, label: t('German') },
+                  { value: 'fr' as const, label: 'Français' },
                   { value: 'en' as const, label: t('English') },
                 ]).map(opt => (
                   <button
@@ -98,7 +100,7 @@ export default function Settings() {
           <Card className="bg-card border-border mb-6">
             <CardContent className="p-6">
               <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                <User className="h-4 w-4 text-primary" /> Account
+                <User className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Compte' : 'Account'}
               </h2>
               <div className="flex items-center gap-4">
                 {auth?.user?.profileImageUrl
@@ -120,15 +122,15 @@ export default function Settings() {
             <Card className="bg-card border-border mb-6">
               <CardContent className="p-6">
                 <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                  <CreditCard className="h-4 w-4 text-primary" /> Subscription
+                  <CreditCard className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Abonnement' : 'Subscription'}
                 </h2>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm text-muted-foreground">Current Plan</p>
-                    <p className="text-lg font-bold text-white">{teamPlanLabel(team)}</p>
+                    <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Offre actuelle' : 'Current Plan'}</p>
+                    <p className="text-lg font-bold text-white">{localPlan(teamPlanLabel(team))}</p>
                     {team.complimentaryAccess?.active && <p className="text-sm text-muted-foreground">
-                      Gratiszugang {tierLabel(team.complimentaryAccess.tier)} {team.complimentaryAccess.expiresAt
-                        ? `bis ${new Date(team.complimentaryAccess.expiresAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}`
+                      {LANG === 'fr' ? 'Accès gratuit' : 'Gratiszugang'} {localPlan(tierLabel(team.complimentaryAccess.tier))} {team.complimentaryAccess.expiresAt
+                        ? (LANG === 'fr' ? `jusqu’au ${new Date(team.complimentaryAccess.expiresAt).toLocaleString('fr-CH', { dateStyle: 'medium', timeStyle: 'short' })}` : `bis ${new Date(team.complimentaryAccess.expiresAt).toLocaleString('de-CH', { dateStyle: 'medium', timeStyle: 'short' })}`)
                         : 'unbefristet'}
                     </p>}
                   </div>
@@ -159,17 +161,17 @@ export default function Settings() {
                         }}
                       >
                         {portalLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-1" />}
-                        Manage Subscription
+                        {LANG === 'fr' ? 'Gérer l’abonnement' : 'Manage Subscription'}
                       </Button>
                     )}
                     {(team.tier === 'free' || !team.stripeCustomerId) && (
                       <Button variant="outline" onClick={() => { window.location.href = `${BASE}pricing`; }}>
-                        Upgrade Plan
+                        {LANG === 'fr' ? 'Changer d’offre' : 'Upgrade Plan'}
                       </Button>
                     )}
                   </div>
                 </div>
-                {portalError && <p role="alert" className="mt-3 text-sm text-red-300">Die Abo-Verwaltung konnte nicht geöffnet werden. Versuche es erneut oder kontaktiere uns.</p>}
+                {portalError && <p role="alert" className="mt-3 text-sm text-red-300">{LANG === 'fr' ? 'Impossible d’ouvrir la gestion de l’abonnement. Réessaie ou contacte-nous.' : 'Die Abo-Verwaltung konnte nicht geöffnet werden. Versuche es erneut oder kontaktiere uns.'}</p>}
               </CardContent>
             </Card>
           </motion.div>
@@ -179,34 +181,34 @@ export default function Settings() {
           <Card className="bg-card border-border mb-6">
             <CardContent className="p-6">
               <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                <Smartphone className="h-4 w-4 text-primary" /> Install App
+                <Smartphone className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Installer l’application' : 'Install App'}
               </h2>
               {isInstalled ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">SETPIECE is installed on this device.</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'SETPIECE est installé sur cet appareil.' : 'SETPIECE is installed on this device.'}</p>
                   <Button className="w-full" disabled>
-                    <CheckCircle2 className="h-4 w-4 mr-2" /> App Installed
+                    <CheckCircle2 className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Application installée' : 'App Installed'}
                   </Button>
                 </div>
               ) : canInstall ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">Install SETPIECE on your device for quick access and an app-like experience.</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Installe SETPIECE sur ton appareil pour y accéder directement comme à une application.' : 'Install SETPIECE on your device for quick access and an app-like experience.'}</p>
                   <Button className="w-full" onClick={triggerInstall}>
-                    <Download className="h-4 w-4 mr-2" /> Install SETPIECE
+                    <Download className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Installer SETPIECE' : 'Install SETPIECE'}
                   </Button>
                 </div>
               ) : isSafari ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">To install SETPIECE on your device:</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE sur ton appareil :' : 'To install SETPIECE on your device:'}</p>
                   <ol className="text-sm text-muted-foreground space-y-1.5 list-decimal list-inside">
-                    <li>Tap the <span className="text-white font-medium">Share</span> button in Safari's toolbar</li>
-                    <li>Scroll down and tap <span className="text-white font-medium">Add to Home Screen</span></li>
-                    <li>Tap <span className="text-white font-medium">Add</span> to confirm</li>
+                    <li>{LANG === 'fr' ? 'Appuie sur le bouton' : 'Tap the'} <span className="text-white font-medium">{LANG === 'fr' ? 'Partager' : 'Share'}</span> {LANG === 'fr' ? 'dans la barre d’outils de Safari' : "button in Safari's toolbar"}</li>
+                    <li>{LANG === 'fr' ? 'Fais défiler et choisis' : 'Scroll down and tap'} <span className="text-white font-medium">{LANG === 'fr' ? 'Sur l’écran d’accueil' : 'Add to Home Screen'}</span></li>
+                    <li>{LANG === 'fr' ? 'Appuie sur' : 'Tap'} <span className="text-white font-medium">{LANG === 'fr' ? 'Ajouter' : 'Add'}</span> {LANG === 'fr' ? 'pour confirmer' : 'to confirm'}</li>
                   </ol>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">To install SETPIECE, open this site in Chrome or Edge, then look for the install option in your browser's menu or address bar.</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE, ouvre ce site dans Chrome ou Edge et cherche l’option d’installation dans le menu du navigateur ou la barre d’adresse.' : "To install SETPIECE, open this site in Chrome or Edge, then look for the install option in your browser's menu or address bar."}</p>
                 </div>
               )}
             </CardContent>
@@ -218,39 +220,39 @@ export default function Settings() {
             <Card className="bg-card border-border">
               <CardContent className="p-6">
                 <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                  <Palette className="h-4 w-4 text-primary" /> Team Branding
+                  <Palette className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Identité visuelle de l’équipe' : 'Team Branding'}
                 </h2>
                 <form onSubmit={handleSave} className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Team Name</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’équipe' : 'Team Name'}</label>
                       <input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Club Name</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom du club' : 'Club Name'}</label>
                       <input value={form.clubName} onChange={e => setForm({...form, clubName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Coach Name</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’entraîneur' : 'Coach Name'}</label>
                       <input value={form.coachName} onChange={e => setForm({...form, coachName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Logo URL</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'URL du logo' : 'Logo URL'}</label>
                       <input value={form.logoUrl} onChange={e => setForm({...form, logoUrl: e.target.value})} placeholder="https://..." className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Primary Color</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur principale' : 'Primary Color'}</label>
                       <div className="flex gap-2">
                         <input type="color" value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
                         <input value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Secondary Color</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur secondaire' : 'Secondary Color'}</label>
                       <div className="flex gap-2">
                         <input type="color" value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
                         <input value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
@@ -258,7 +260,7 @@ export default function Settings() {
                     </div>
                   </div>
                   <Button type="submit" className="w-full" disabled={updateTeam.isPending}>
-                    {saved ? 'Saved!' : updateTeam.isPending ? 'Saving...' : 'Save Changes'}
+                    {saved ? (LANG === 'fr' ? 'Enregistré !' : 'Saved!') : updateTeam.isPending ? (LANG === 'fr' ? 'Enregistrement…' : 'Saving...') : (LANG === 'fr' ? 'Enregistrer les modifications' : 'Save Changes')}
                   </Button>
                 </form>
               </CardContent>

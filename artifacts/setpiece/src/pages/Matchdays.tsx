@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute, Link } from 'wouter';
@@ -32,7 +33,7 @@ export default function Matchdays() {
     try {
       await createMatchday.mutateAsync({ teamId, data: { ...form, date: form.date || undefined, notes: form.notes || undefined } });
     } catch (err) {
-      setCreateError(describeError(err, 'Der Spieltag konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.', 'Lösche einen nicht mehr benötigten Spieltag oder wechsle unter «Preise» auf einen grösseren Plan.'));
+      setCreateError(describeError(err, localText("Der Spieltag konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.", "Impossible d’enregistrer le match. Vérifie ta connexion et réessaie."), localText("Lösche einen nicht mehr benötigten Spieltag oder wechsle unter «Preise» auf einen grösseren Plan.", "Supprime un ancien match ou change d’offre dans les tarifs.")));
       return;
     }
     setOpen(false);
@@ -44,11 +45,11 @@ export default function Matchdays() {
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-display font-bold text-white">Matchdays</h1>
-          <p className="text-muted-foreground text-sm mt-1">Manage your match packs</p>
+          <h1 className="text-2xl font-display font-bold text-white">{localText("Matchdays", "Matchs")}</h1>
+          <p className="text-muted-foreground text-sm mt-1">{localText("Manage your match packs", "Gère tes dossiers de match")}</p>
         </div>
         <Button size="sm" onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4 mr-2" /> New Matchday
+          <Plus className="h-4 w-4 mr-2" /> {localText("New Matchday", "Nouveau match")}
         </Button>
       </div>
 
@@ -56,8 +57,8 @@ export default function Matchdays() {
         <Card className="bg-card border-border border-dashed">
           <CardContent className="p-8 text-center">
             <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground text-sm">No matchdays yet. Create one to start building your match pack.</p>
-            <Button size="sm" className="mt-4" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" /> Create Matchday</Button>
+            <p className="text-muted-foreground text-sm">{localText("No matchdays yet. Create one to start building your match pack.", "Aucun match pour le moment. Crée un match pour préparer ton dossier.")}</p>
+            <Button size="sm" className="mt-4" onClick={() => setOpen(true)}><Plus className="h-4 w-4 mr-2" /> {localText("Create Matchday", "Créer un match")}</Button>
           </CardContent>
         </Card>
       ) : (
@@ -70,21 +71,21 @@ export default function Matchdays() {
                     <div className="cursor-pointer">
                       <h3 className="font-bold text-base text-white group-hover:text-primary transition-colors">{m.title}</h3>
                       <p className="text-sm text-muted-foreground mt-1">
-                        {m.opponent ? `vs ${m.opponent}` : 'Opponent TBD'}
+                        {m.opponent ? `vs ${m.opponent}` : localText("Opponent TBD", "Adversaire à définir")}
                         {m.date && ` · ${new Date(m.date).toLocaleDateString()}`}
                       </p>
                     </div>
                   </Link>
                   <div className="flex items-center gap-2">
                     <Link href={`/teams/${teamId}/matchdays/${m.id}`}>
-                      <Button variant="outline" size="sm" className="text-xs">Manage <ArrowRight className="h-3 w-3 ml-1" /></Button>
+                      <Button variant="outline" size="sm" className="text-xs">{localText("Manage", "Gérer")} <ArrowRight className="h-3 w-3 ml-1" /></Button>
                     </Link>
                     <Button variant="ghost" size="icon" aria-label={`«${m.title}» löschen`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                       const ok = await confirm({
-                        title: 'Spieltag löschen?',
+                        title: localText("Spieltag löschen?", "Supprimer le match ?"),
                         description: `«${m.title}» wird endgültig gelöscht. Spielerlinks und QR-Codes dieses Spieltags funktionieren danach nicht mehr.`,
-                        confirmText: 'Löschen',
-                        cancelText: 'Abbrechen',
+                        confirmText: localText("Löschen", "Supprimer"),
+                        cancelText: localText("Abbrechen", "Annuler"),
                         destructive: true,
                       });
                       if (!ok) return;
@@ -106,19 +107,19 @@ export default function Matchdays() {
 
       <Dialog open={open} onOpenChange={next => { setOpen(next); setCreateError(''); }}>
         <DialogContent className="bg-card border-border sm:max-w-md">
-          <DialogHeader><DialogTitle>Create Matchday</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{localText("Create Matchday", "Créer un match")}</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Match Title</label>
+              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Match Title", "Titre du match")}</label>
               <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="e.g. Round 12 vs City" className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Opponent</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Opponent", "Adversaire")}</label>
                 <input value={form.opponent} onChange={e => setForm({...form, opponent: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Date</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Date", "Date")}</label>
                 <input type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
@@ -127,7 +128,7 @@ export default function Matchdays() {
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {createError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{createError}</p>}
-            <Button type="submit" className="w-full" disabled={createMatchday.isPending}>Create Matchday</Button>
+            <Button type="submit" className="w-full" disabled={createMatchday.isPending}>{localText("Create Matchday", "Créer un match")}</Button>
           </form>
         </DialogContent>
       </Dialog>

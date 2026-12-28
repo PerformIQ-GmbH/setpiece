@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { cn } from '@/lib/utils';
 import { useEditorStore } from './editorStore';
 import type { EditorTool } from './types';
@@ -22,31 +23,31 @@ export interface ToolDef {
 }
 
 export const SELECT_TOOLS: ToolDef[] = [
-  { tool: 'select', icon: MousePointer2, label: 'Auswählen / verschieben (V)' },
+  { tool: 'select', icon: MousePointer2, label: localText('Auswählen / verschieben (V)', "Sélectionner / déplacer (V)") },
 ];
 
 export const ENTITY_TOOLS: ToolDef[] = [
-  { tool: 'team_player', icon: UserRound, label: 'Spieler (P)' },
-  { tool: 'opponent', icon: UserX, label: 'Gegner (O)' },
-  { tool: 'ball', icon: Circle, label: 'Ball (B)' },
+  { tool: 'team_player', icon: UserRound, label: localText('Spieler (P)', "Joueur (P)") },
+  { tool: 'opponent', icon: UserX, label: localText('Gegner (O)', "Adversaire (O)") },
+  { tool: 'ball', icon: Circle, label: localText('Ball (B)', "Ballon (B)") },
 ];
 
 export const ACTION_TOOLS: ToolDef[] = [
-  { tool: 'run_path', icon: Minus, label: 'Lauf (R)' },
-  { tool: 'pass_line', icon: MoveRight, label: 'Pass (L)' },
+  { tool: 'run_path', icon: Minus, label: localText('Lauf (R)', "Course (R)") },
+  { tool: 'pass_line', icon: MoveRight, label: localText('Pass (L)', "Passe (L)") },
 ];
 
 export const ADVANCED_ENTITY_TOOLS: ToolDef[] = [
-  { tool: 'goalkeeper', icon: Shield, label: 'Torwart (G)' },
+  { tool: 'goalkeeper', icon: Shield, label: localText('Torwart (G)', "Gardien (G)") },
 ];
 
 export const ADVANCED_ACTION_TOOLS: ToolDef[] = [
-  { tool: 'curved_run', icon: Spline, label: 'Gebogener Lauf (C)' },
-  { tool: 'curved_cross', icon: CornerDownRight, label: 'Gebogener Pass (X)' },
-  { tool: 'zone_circle', icon: Circle, label: 'Kreiszone (Z)' },
-  { tool: 'zone_rect', icon: Square, label: 'Rechteckzone (U)' },
-  { tool: 'label', icon: Type, label: 'Text (T)' },
-  { tool: 'erase', icon: Eraser, label: 'Radierer (E)' },
+  { tool: 'curved_run', icon: Spline, label: localText('Gebogener Lauf (C)', "Course en courbe (C)") },
+  { tool: 'curved_cross', icon: CornerDownRight, label: localText('Gebogener Pass (X)', "Passe enroulée (X)") },
+  { tool: 'zone_circle', icon: Circle, label: localText('Kreiszone (Z)', "Zone circulaire (Z)") },
+  { tool: 'zone_rect', icon: Square, label: localText('Rechteckzone (U)', "Zone rectangulaire (U)") },
+  { tool: 'label', icon: Type, label: localText('Text (T)', "Texte (T)") },
+  { tool: 'erase', icon: Eraser, label: localText('Radierer (E)', "Gomme (E)") },
 ];
 
 function ToolButton({ tool, icon: Icon, label, compact }: ToolDef & { compact?: boolean }) {
@@ -153,14 +154,14 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       </div>
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Auswahl" />
+        <ToolGroupLabel text={localText("Auswahl", "Sélection")} />
         {SELECT_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
       </div>
 
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Figuren" />
+        <ToolGroupLabel text={localText("Figuren", "Repères")} />
         {ENTITY_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
         {isAdvanced && ADVANCED_ENTITY_TOOLS.map((t) => <ToolButton key={t.tool} {...t} compact />)}
       </div>
@@ -168,7 +169,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Zeichnen" />
+        <ToolGroupLabel text={localText("Zeichnen", "Dessiner")} />
         {ACTION_TOOLS.map((t) => <ToolButton key={t.tool} {...t} />)}
         {isAdvanced && ADVANCED_ACTION_TOOLS.map((t) => <ToolButton key={t.tool} {...t} compact />)}
       </div>
@@ -186,13 +187,13 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
         )}
       >
         {isAdvanced ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-        <span>{isAdvanced ? 'Weniger' : 'Mehr'}</span>
+        <span>{isAdvanced ? localText('Weniger', "Moins") : localText('Mehr', "Plus")}</span>
       </button>
 
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Hilfen" />
+        <ToolGroupLabel text={localText("Hilfen", "Aides")} />
         <button
           onClick={() => setSnapEnabled(!snapEnabled)}
           title={snapEnabled ? t('Disable Snap') : t('Enable Snap')}
@@ -239,7 +240,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
                 className="fixed w-52 max-h-[calc(100dvh-16px)] overflow-y-auto bg-card border border-border rounded-xl shadow-2xl z-[9999] p-2"
                 style={layerPanelPos ? { top: layerPanelPos.top, left: layerPanelPos.left } : undefined}
               >
-                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 mb-1">Ebenen</div>
+                <div className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-2 py-1 mb-1">{localText("Ebenen", "Calques")}</div>
                 <LayerPanel />
               </div>
             </>,
@@ -253,8 +254,8 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       {showPreview && (
         <button
           onClick={() => setPresentationMode(true)}
-          title="Vorschau"
-          aria-label="Vorschau"
+          title={localText("Vorschau", "Aperçu")}
+          aria-label={localText("Vorschau", "Aperçu")}
           className="w-10 h-10 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-secondary hover:text-white transition-all"
         >
           <Presentation className="w-4 h-4" />
@@ -264,7 +265,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
       <Divider />
 
       <div className="flex flex-col items-center gap-0.5">
-        <ToolGroupLabel text="Ablauf" />
+        <ToolGroupLabel text={localText("Ablauf", "Séquence")} />
         <button
           onClick={() => setPlaying(!animation.playing)}
           title={animation.playing ? t('Pause Animation') : t('Play Animation')}
@@ -296,7 +297,7 @@ export function EditorToolbar({ onUndo, onRedo, canUndo, canRedo, onMirror, onOp
             setInspectorCollapsed(!inspectorCollapsed);
           }
         }}
-        title={useSheetInspector ? 'Details öffnen' : (inspectorCollapsed ? 'Details anzeigen' : 'Details ausblenden')}
+        title={useSheetInspector ? localText('Details öffnen', "Ouvrir les détails") : (inspectorCollapsed ? localText('Details anzeigen', "Afficher les détails") : localText('Details ausblenden', "Masquer les détails"))}
         className={cn(
           "w-10 h-9 rounded-lg flex items-center justify-center transition-all",
           !useSheetInspector && !inspectorCollapsed ? "bg-primary/20 text-primary" : "text-muted-foreground hover:bg-secondary hover:text-white"
@@ -319,10 +320,10 @@ interface MobileToolDrawerProps {
 }
 
 const QUICK_TOOLS: ToolDef[] = [
-  { tool: 'select', icon: MousePointer2, label: 'Auswahl' },
-  { tool: 'team_player', icon: UserRound, label: 'Spieler' },
-  { tool: 'run_path', icon: Minus, label: 'Lauf' },
-  { tool: 'pass_line', icon: MoveRight, label: 'Pass' },
+  { tool: 'select', icon: MousePointer2, label: localText('Auswahl', "Sélection") },
+  { tool: 'team_player', icon: UserRound, label: localText('Spieler', "Joueur") },
+  { tool: 'run_path', icon: Minus, label: localText('Lauf', "Course") },
+  { tool: 'pass_line', icon: MoveRight, label: localText('Pass', "Passe") },
 ];
 const touchToolClass = 'flex min-h-12 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-[11px] font-semibold leading-none focus-visible:ring-2 focus-visible:ring-primary';
 
@@ -377,23 +378,23 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
               extraToolActive ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-secondary'
             )}
           >
-            <Ellipsis className="size-4" aria-hidden="true" /> Mehr
+            <Ellipsis className="size-4" aria-hidden="true" /> {localText("Mehr", "Plus")}
           </button>
         </DrawerTrigger>
         <DrawerContent className="bg-card border-border max-h-[70vh]">
-          <DrawerTitle className="sr-only">Werkzeuge</DrawerTitle>
+          <DrawerTitle className="sr-only">{localText("Werkzeuge", "Outils")}</DrawerTitle>
           <div className="p-4 pb-6 overflow-y-auto">
             <div className="grid grid-cols-1 gap-1">
-              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Auswahl</p>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">{localText("Auswahl", "Sélection")}</p>
               {SELECT_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
 
               <div className="h-px bg-border my-2" />
-              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Platzieren</p>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">{localText("Platzieren", "Placer")}</p>
               {ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
               {isAdvanced && ADVANCED_ENTITY_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
 
               <div className="h-px bg-border my-2" />
-              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">Zeichnen</p>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1">{localText("Zeichnen", "Dessiner")}</p>
               {ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
               {isAdvanced && ADVANCED_ACTION_TOOLS.map(t => <MobileToolBtn key={t.tool} {...t} />)}
 
@@ -409,7 +410,7 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
                       : "border-border text-muted-foreground hover:bg-secondary"
                   )}
                 >
-                  {isAdvanced ? 'Grundwerkzeuge' : 'Erweiterte Werkzeuge'}
+                  {isAdvanced ? localText('Grundwerkzeuge', "Outils de base") : localText('Erweiterte Werkzeuge', "Outils avancés")}
                 </button>
                 <button
                   onClick={() => setSnapEnabled(!snapEnabled)}
@@ -419,12 +420,12 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
                     snapEnabled ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
                   )}
                 >
-                  <Magnet className="w-4 h-4" /> Magnet
+                  <Magnet className="w-4 h-4" /> {localText("Magnet", "Aimant")}
                 </button>
                 {onToggleHaptics && (
                   <button type="button" aria-pressed={hapticsEnabled} onClick={onToggleHaptics}
                     className={cn('min-h-11 rounded-xl border border-border px-4 text-xs font-semibold', hapticsEnabled && 'bg-primary/15 text-primary')}>
-                    Haptik
+                    {localText("Haptik", "Vibrations")}
                   </button>
                 )}
                 <button
@@ -435,13 +436,13 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
                     showGrid ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
                   )}
                 >
-                  <Grid3x3 className="w-4 h-4" /> Raster
+                  <Grid3x3 className="w-4 h-4" /> {localText("Raster", "Grille")}
                 </button>
                 <button
                   onClick={() => { onMirror?.(); setOpen(false); }}
                   className="min-h-11 px-4 rounded-xl text-xs font-semibold transition-all border border-border text-muted-foreground flex items-center gap-2"
                 >
-                  <FlipHorizontal2 className="w-4 h-4" /> Spiegeln
+                  <FlipHorizontal2 className="w-4 h-4" /> {localText("Spiegeln", "Inverser")}
                 </button>
                 <button
                   onClick={() => { setShowLayers(!showLayers); }}
@@ -450,7 +451,7 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
                     showLayers ? "bg-primary/15 text-primary border-primary/30" : "border-border text-muted-foreground"
                   )}
                 >
-                  <Layers className="w-4 h-4" /> Ebenen
+                  <Layers className="w-4 h-4" /> {localText("Ebenen", "Calques")}
                 </button>
               </div>
 
@@ -468,14 +469,14 @@ export function MobileToolDrawer({ onUndo, onRedo, canUndo, canRedo, onMirror, h
                   disabled={!canUndo}
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
                 >
-                  <Undo2 className="w-4 h-4" /> Rückgängig
+                  <Undo2 className="w-4 h-4" /> {localText("Rückgängig", "Annuler")}
                 </button>
                 <button
                   onClick={onRedo}
                   disabled={!canRedo}
                   className="flex-1 py-2.5 rounded-xl text-xs font-semibold border border-border text-muted-foreground disabled:opacity-25 flex items-center justify-center gap-2"
                 >
-                  <Redo2 className="w-4 h-4" /> Wiederholen
+                  <Redo2 className="w-4 h-4" /> {localText("Wiederholen", "Rétablir")}
                 </button>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { localText } from '../lib/frEditor.ts';
 import { DemoLayout } from '@/components/DemoLayout';
 import { useDemoMode } from '@/contexts/DemoContext';
 import { useDemoMatchdays } from '@/hooks/useDemoData';
@@ -13,8 +14,8 @@ export default function DemoMatchdays() {
   return (
     <DemoLayout teamName={demoTeam?.name}>
       <div className="mb-8">
-        <h1 className="text-3xl font-display font-bold text-white">Spieltage</h1>
-        <p className="text-muted-foreground mt-1">{matchdays?.length || 0} vorbereitete Spieltage</p>
+        <h1 className="text-3xl font-display font-bold text-white">{localText("Spieltage", "Jours de match")}</h1>
+        <p className="text-muted-foreground mt-1">{matchdays?.length || 0} {localText("vorbereitete Spieltage", "matchs préparés")}</p>
       </div>
 
       {isLoading ? (
@@ -25,7 +26,7 @@ export default function DemoMatchdays() {
         <Card className="bg-card border-border border-dashed">
           <CardContent className="p-8 text-center">
             <Calendar className="h-10 w-10 text-muted-foreground mx-auto mb-3" />
-            <p className="text-muted-foreground text-sm">Keine Spieltage in der Demo.</p>
+            <p className="text-muted-foreground text-sm">{localText("Keine Spieltage in der Demo.", "Aucun match dans la démo.")}</p>
           </CardContent>
         </Card>
       ) : (
@@ -42,8 +43,8 @@ export default function DemoMatchdays() {
                       <div>
                         <h3 className="font-bold text-white group-hover:text-primary transition-colors">{md.title}</h3>
                         <p className="text-xs text-muted-foreground">
-                          {md.date ? new Date(md.date).toLocaleDateString('de-CH', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Noch offen'}
-                          {md.opponent && ` · gegen ${md.opponent}`}
+                          {md.date ? new Date(md.date).toLocaleDateString(localText('de-CH', "fr-CH"), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : localText('Noch offen', "À confirmer")}
+                          {md.opponent && localText(` · gegen ${md.opponent}`, ` · contre ${md.opponent}`)}
                         </p>
                       </div>
                     </div>
