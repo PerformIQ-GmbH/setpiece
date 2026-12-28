@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute } from 'wouter';
@@ -25,9 +26,9 @@ const TAG_OPTIONS = [
 const withoutSelfReport = (tags?: string[] | null) => (tags ?? []).filter(t => t !== SELF_REPORTED_TAG);
 type ProfileField = 'height' | 'headingStrength' | 'speed';
 const QUICK_FIELDS: Array<{ field: ProfileField; label: string; min: number; max: number }> = [
-  { field: 'height', label: 'Height (cm)', min: 100, max: 230 },
-  { field: 'headingStrength', label: 'Heading 1-10', min: 1, max: 10 },
-  { field: 'speed', label: 'Speed 1-10', min: 1, max: 10 },
+  { field: 'height', label: localText("Height (cm)", "Taille (cm)"), min: 100, max: 230 },
+  { field: 'headingStrength', label: localText("Heading 1-10", "Jeu de tête de 1 à 10"), min: 1, max: 10 },
+  { field: 'speed', label: localText("Speed 1-10", "Vitesse de 1 à 10"), min: 1, max: 10 },
 ];
 
 function getAppBaseUrl() {
@@ -123,7 +124,7 @@ export default function Players() {
         await createPlayer.mutateAsync({ teamId, data });
       }
     } catch (err) {
-      setSaveError(describeError(err, 'Der Spieler konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.', 'Entferne einen Spieler, der nicht mehr zum Kader gehört, oder wechsle unter «Preise» auf einen grösseren Plan.'));
+      setSaveError(describeError(err, localText("Der Spieler konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.", "Impossible d’enregistrer le joueur. Vérifie ta connexion et réessaie."), localText("Entferne einen Spieler, der nicht mehr zum Kader gehört, oder wechsle unter «Preise» auf einen grösseren Plan.", "Retire un joueur qui ne fait plus partie de l’équipe ou change d’offre dans les tarifs.")));
       return;
     }
     setDialogOpen(false);
@@ -195,18 +196,18 @@ export default function Players() {
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
         <div>
-          <h1 className="text-2xl font-display font-bold text-white">Squad Roster</h1>
+          <h1 className="text-2xl font-display font-bold text-white">{localText("Squad Roster", "Effectif")}</h1>
           <p className="text-muted-foreground text-sm mt-1">{filtered.length} player{filtered.length !== 1 ? 's' : ''}</p>
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={handleOpenInvite} data-tutorial="invite" className="border-primary/30 text-primary hover:bg-primary/10">
-            <QrCode className="h-4 w-4 mr-2" /> Invite Players
+            <QrCode className="h-4 w-4 mr-2" /> {localText("Invite Players", "Inviter des joueurs")}
           </Button>
           <Button size="sm" onClick={openNew} data-tutorial="add-player">
-            <UserPlus className="h-4 w-4 mr-2" /> Add Player
+            <UserPlus className="h-4 w-4 mr-2" /> {localText("Add Player", "Ajouter un joueur")}
           </Button>
-          <Button size="sm" variant="ghost" onClick={tour.start} aria-label="Tour starten" className="text-muted-foreground hover:text-white">
-            <HelpCircle className="h-4 w-4 mr-1.5" /> Tour
+          <Button size="sm" variant="ghost" onClick={tour.start} aria-label={localText("Tour starten", "Lancer la visite")} className="text-muted-foreground hover:text-white">
+            <HelpCircle className="h-4 w-4 mr-1.5" /> {localText("Tour", "Visite")}
           </Button>
         </div>
       </div>
@@ -216,7 +217,7 @@ export default function Players() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             value={search} onChange={e => setSearch(e.target.value)}
-            placeholder="Search players..."
+            placeholder={localText("Search players...", "Rechercher un joueur…")}
             className="w-full pl-10 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:border-primary outline-none"
           />
         </div>
@@ -224,7 +225,7 @@ export default function Players() {
           value={filterTag} onChange={e => setFilterTag(e.target.value)}
           className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground w-full sm:w-auto"
         >
-          <option value="">All Tags</option>
+          <option value="">{localText("All Tags", "Toutes les étiquettes")}</option>
           {[...TAG_OPTIONS, SELF_REPORTED_TAG].map(t => <option key={t} value={t}>{tagLabel(t)}</option>)}
         </select>
       </div>
@@ -235,12 +236,12 @@ export default function Players() {
           <table className="w-full text-sm text-left">
             <thead className="bg-secondary/50 text-muted-foreground text-xs uppercase font-bold">
               <tr>
-                <th className="px-4 py-3">No.</th>
+                <th className="px-4 py-3">{localText("No.", "Nº")}</th>
                 <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Foot</th>
+                <th className="px-4 py-3">{localText("Foot", "Pied")}</th>
                 {QUICK_FIELDS.map(q => <th key={q.field} className="px-2 py-3 whitespace-nowrap">{q.label}</th>)}
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Tags</th>
+                <th className="px-4 py-3">{localText("Status", "Statut")}</th>
+                <th className="px-4 py-3">{localText("Tags", "Étiquettes")}</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -281,7 +282,7 @@ export default function Players() {
                       {p.tags?.map(t => (
                         <span
                           key={t}
-                          title={t === SELF_REPORTED_TAG ? 'Vom Spieler beim Beitritt angegeben. Speichern bestätigt die Werte.' : undefined}
+                          title={t === SELF_REPORTED_TAG ? localText("Vom Spieler beim Beitritt angegeben. Speichern bestätigt die Werte.", "Données saisies par le joueur à son arrivée. Enregistre pour confirmer.") : undefined}
                           className={`px-1.5 py-0.5 text-[9px] rounded border font-medium ${t === SELF_REPORTED_TAG ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' : 'bg-primary/10 text-primary border-primary/20'}`}
                         >
                           {tagLabel(t)}
@@ -296,9 +297,9 @@ export default function Players() {
                       </Button>
                       <Button variant="ghost" size="icon" aria-label={`Remove ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                         const ok = await confirm({
-                          title: 'Remove player?',
+                          title: localText("Remove player?", "Retirer ce joueur ?"),
                           description: `${p.firstName} ${p.lastName} will be removed from this team.`,
-                          confirmText: 'Remove',
+                          confirmText: localText("Remove", "Retirer"),
                           destructive: true,
                         });
                         if (!ok) return;
@@ -306,7 +307,7 @@ export default function Players() {
                           await deletePlayer.mutateAsync({ teamId, playerId: p.id });
                           refetch();
                         } catch (err) {
-                          toast({ title: `${p.firstName} ${p.lastName} wurde nicht gelöscht`, description: describeError(err, 'Prüfe die Verbindung und versuche es nochmals.'), variant: 'destructive' });
+                          toast({ title: `${p.firstName} ${p.lastName} wurde nicht gelöscht`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
                         }
                       }}>
                         <Trash2 className="h-3.5 w-3.5" />
@@ -316,7 +317,7 @@ export default function Players() {
                 </motion.tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No players found.</td></tr>
+                <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">{localText("No players found.", "Aucun joueur trouvé.")}</td></tr>
               )}
             </tbody>
           </table>
@@ -325,47 +326,47 @@ export default function Players() {
 
       <Dialog open={dialogOpen} onOpenChange={open => { setDialogOpen(open); setSaveError(''); }}>
         <DialogContent className="bg-card border-border sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editingId ? 'Edit Player' : 'Add Player'}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editingId ? localText("Edit Player", "Modifier le joueur") : localText("Add Player", "Ajouter un joueur")}</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">First Name</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("First Name", "Prénom")}</label>
                 <input required value={form.firstName} onChange={e => setForm({...form, firstName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Last Name</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Last Name", "Nom")}</label>
                 <input required value={form.lastName} onChange={e => setForm({...form, lastName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Shirt No.</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Shirt No.", "Nº de maillot")}</label>
                 <input type="number" value={form.shirtNumber} onChange={e => setForm({...form, shirtNumber: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Foot</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
                 <select value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
                   <option value="">-</option>
                   {FOOT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Height (cm)</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Height (cm)", "Taille (cm)")}</label>
                 <input type="number" value={form.height} onChange={e => setForm({...form, height: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Heading (1-10)</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Heading (1-10)", "Jeu de tête (1–10)")}</label>
                 <input type="number" min={1} max={10} value={form.headingStrength} onChange={e => setForm({...form, headingStrength: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Speed (1-10)</label>
+                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Speed (1-10)", "Vitesse (1–10)")}</label>
                 <input type="number" min={1} max={10} value={form.speed} onChange={e => setForm({...form, speed: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Tags</label>
+              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Tags", "Étiquettes")}</label>
               <div className="flex flex-wrap gap-1.5">
                 {[...new Set([...TAG_OPTIONS, ...withoutSelfReport(form.tags)])].map(tag => (
                   <button key={tag} type="button" aria-pressed={form.tags.includes(tag)} onClick={() => toggleTag(tag)} className={`px-2 py-1 text-xs rounded-md border transition-all ${form.tags.includes(tag) ? 'bg-primary/20 text-primary border-primary/30' : 'bg-secondary text-muted-foreground border-border hover:border-muted-foreground'}`}>
@@ -380,7 +381,7 @@ export default function Players() {
             </div>
             {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}
             <Button type="submit" className="w-full" disabled={createPlayer.isPending || updatePlayer.isPending}>
-              {editingId ? 'Save Changes' : 'Add Player'}
+              {editingId ? localText("Save Changes", "Enregistrer") : localText("Add Player", "Ajouter un joueur")}
             </Button>
           </form>
         </DialogContent>
@@ -390,23 +391,23 @@ export default function Players() {
         <DialogContent className="bg-card border-border sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <QrCode className="w-5 h-5 text-primary" /> Spieler einladen
+              <QrCode className="w-5 h-5 text-primary" /> {localText("Spieler einladen", "Inviter des joueurs")}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-5 pt-2">
             <p className="text-sm text-muted-foreground">
-              Teile diesen Link oder QR-Code mit deinen Spielern. Sie tragen sich selbst in deinen Kader ein.
+              {localText("Teile diesen Link oder QR-Code mit deinen Spielern. Sie tragen sich selbst in deinen Kader ein.", "Partage ce lien ou ce code QR pour que les joueurs rejoignent eux-mêmes l’effectif.")}
             </p>
 
             <div className="space-y-1">
-              <label htmlFor="invite-expiry" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Link gültig</label>
+              <label htmlFor="invite-expiry" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Link gültig", "Validité du lien")}</label>
               <select
                 id="invite-expiry"
                 value={inviteExpiryHours}
                 onChange={e => setInviteExpiryHours(e.target.value)}
                 className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
               >
-                <option value="">Unbegrenzt</option>
+                <option value="">{localText("Unbegrenzt", "Illimitée")}</option>
                 <option value="24">24 Stunden</option>
                 <option value="48">48 Stunden</option>
                 <option value="168">1 Woche</option>
@@ -427,7 +428,7 @@ export default function Players() {
                     <Link2 className="w-3.5 h-3.5 shrink-0 text-primary" />
                     <span className="truncate">{joinUrl}</span>
                   </div>
-                  <Button size="sm" variant="outline" onClick={handleCopy} aria-label="Link kopieren" className="shrink-0 border-border h-9 w-9 p-0">
+                  <Button size="sm" variant="outline" onClick={handleCopy} aria-label={localText("Link kopieren", "Copier le lien")} className="shrink-0 border-border h-9 w-9 p-0">
                     {copied ? <Check className="w-4 h-4 text-green-400" /> : <Copy className="w-4 h-4" />}
                   </Button>
                 </div>
@@ -436,7 +437,7 @@ export default function Players() {
                   <div className="flex items-center justify-between text-xs text-muted-foreground bg-background rounded-lg px-3 py-2 border border-border">
                     <span>{activeInvite.useCount}× verwendet</span>
                     {activeInvite.expiresAt && (
-                      <span>Läuft ab am {new Date(activeInvite.expiresAt).toLocaleDateString('de-CH')}</span>
+                      <span>{localText("Läuft ab am", "Expire le")} {new Date(activeInvite.expiresAt).toLocaleDateString('de-CH')}</span>
                     )}
                   </div>
                 )}
@@ -450,7 +451,7 @@ export default function Players() {
                     className="flex-1 text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-4 h-4 mr-2" />
-                    Sperren
+                    {localText("Sperren", "Désactiver")}
                   </Button>
                   <Button
                     size="sm"
@@ -460,7 +461,7 @@ export default function Players() {
                     className="flex-1 text-muted-foreground hover:text-white"
                   >
                     {createInvite.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
-                    Neuer Link
+                    {localText("Neuer Link", "Nouveau lien")}
                   </Button>
                 </div>
               </>
@@ -471,7 +472,7 @@ export default function Players() {
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
               >
                 {createInvite.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Link2 className="w-4 h-4 mr-2" />}
-                Einladungslink erstellen
+                {localText("Einladungslink erstellen", "Créer une invitation")}
               </Button>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRoute } from 'wouter';
 import { getGetPlayerSpecificViewQueryKey, getGetPlayerViewQueryKey, getGetQuizQuestionsQueryKey, useGetPlayerView, useGetQuizQuestions, useSubmitQuiz } from '@workspace/api-client-react';
@@ -54,7 +55,7 @@ export default function PlayerQuiz() {
         <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
           <Loader2 className="w-6 h-6 text-primary animate-spin" />
         </div>
-        <p className="text-sm text-muted-foreground">Quiz wird geladen …</p>
+        <p className="text-sm text-muted-foreground">{localText("Quiz wird geladen …", "Chargement du quiz…")}</p>
       </div>
     );
   }
@@ -65,12 +66,12 @@ export default function PlayerQuiz() {
         <div className="w-20 h-20 rounded-full bg-destructive/10 flex items-center justify-center mb-6">
           <XCircle className="w-10 h-10 text-destructive" />
         </div>
-        <h1 className="text-2xl font-display font-bold mb-3">Quiz nicht verfügbar</h1>
+        <h1 className="text-2xl font-display font-bold mb-3">{localText("Quiz nicht verfügbar", "Quiz indisponible")}</h1>
         <p className="text-muted-foreground mb-8 text-sm max-w-xs">{(error as { data?: { error?: string } } | null)?.data?.error === 'Quiz not included in plan'
-          ? 'Zu diesem Standard gibt es kein Quiz. Öffne die Aufgabe und bestätige sie mit «Angesehen».'
-          : 'Öffne die Aufgabe erneut. Falls das Quiz weiter fehlt, melde dich bei deinem Trainer.'}</p>
+          ? localText("Zu diesem Standard gibt es kein Quiz. Öffne die Aufgabe und bestätige sie mit «Angesehen».", "Cette combinaison n’a pas de quiz. Ouvre la mission et confirme-la.")
+          : localText("Öffne die Aufgabe erneut. Falls das Quiz weiter fehlt, melde dich bei deinem Trainer.", "Rouvre la mission. Si le quiz manque toujours, préviens ton entraîneur.")}</p>
         <Button asChild variant="outline">
-          <Link href={`/p/${shareToken}`}><ArrowLeft aria-hidden="true" /> Zurück zu den Aufgaben</Link>
+          <Link href={`/p/${shareToken}`}><ArrowLeft aria-hidden="true" /> {localText("Zurück zu den Aufgaben", "Retour aux missions")}</Link>
         </Button>
       </div>
     );
@@ -78,9 +79,9 @@ export default function PlayerQuiz() {
 
   if (taskChanged) {
     return <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center p-6 text-center gap-4">
-      <h1 className="text-xl font-bold">Aufgabe wurde geändert</h1>
-      <p>Bitte öffne die aktuelle Aufgabe erneut, bevor du das Quiz startest.</p>
-      <Button asChild variant="outline"><Link href={`/p/${shareToken}`}>Zurück zu den Aufgaben</Link></Button>
+      <h1 className="text-xl font-bold">{localText("Aufgabe wurde geändert", "Mission modifiée")}</h1>
+      <p>{localText("Bitte öffne die aktuelle Aufgabe erneut, bevor du das Quiz startest.", "Rouvre la mission actuelle avant de commencer le quiz.")}</p>
+      <Button asChild variant="outline"><Link href={`/p/${shareToken}`}>{localText("Zurück zu den Aufgaben", "Retour aux missions")}</Link></Button>
     </div>;
   }
 
@@ -140,7 +141,7 @@ export default function PlayerQuiz() {
       console.error(e);
       forgetTasks();
       toast({
-        title: 'Quiz konnte nicht gespeichert werden. Bitte öffne die Aufgabe erneut und versuche es nochmals.',
+        title: localText("Quiz konnte nicht gespeichert werden. Bitte öffne die Aufgabe erneut und versuche es nochmals.", "Impossible d’enregistrer le quiz. Rouvre la mission et réessaie."),
         variant: 'destructive',
       });
     }
@@ -178,33 +179,33 @@ export default function PlayerQuiz() {
             transition={{ delay: 0.2 }}
           >
             <h1 className="text-3xl font-display font-bold mb-3">
-              {isPassed ? 'Quiz bestanden' : 'Quiz noch nicht bestanden'}
+              {isPassed ? localText("Quiz bestanden", "Quiz réussi") : localText("Quiz noch nicht bestanden", "Quiz à refaire")}
             </h1>
 
             <div className="flex items-center justify-center gap-6 mb-4">
               <div className="text-center">
                 <p className="text-4xl font-display font-bold text-primary">{result.score}%</p>
-                <p className="text-xs text-muted-foreground mt-1">Ergebnis</p>
+                <p className="text-xs text-muted-foreground mt-1">{localText("Ergebnis", "Résultat")}</p>
               </div>
               <div className="w-px h-10 bg-white/10" />
               <div className="text-center">
                 <p className="text-4xl font-display font-bold text-white">{correctCount}<span className="text-muted-foreground text-lg">/{result.total}</span></p>
-                <p className="text-xs text-muted-foreground mt-1">Richtig</p>
+                <p className="text-xs text-muted-foreground mt-1">{localText("Richtig", "Correct")}</p>
               </div>
             </div>
 
             <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold mb-8 ${isPassed ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-destructive/10 text-destructive border border-destructive/20'}`}>
               {isPassed ? (
-                <><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> Dein Trainer sieht das Ergebnis</>
+                <><CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {localText("Dein Trainer sieht das Ergebnis", "Ton entraîneur voit le résultat")}</>
               ) : (
-                <><RotateCcw className="w-4 h-4" aria-hidden="true" /> Schau dir den Ablauf nochmals an</>
+                <><RotateCcw className="w-4 h-4" aria-hidden="true" /> {localText("Schau dir den Ablauf nochmals an", "Revois le déroulement")}</>
               )}
             </div>
           </motion.div>
 
           <div className="w-full space-y-3">
             <Button asChild className="w-full min-h-12 text-base">
-              <Link href={`/p/${shareToken}`}>Zurück zu den Aufgaben</Link>
+              <Link href={`/p/${shareToken}`}>{localText("Zurück zu den Aufgaben", "Retour aux missions")}</Link>
             </Button>
             {!isPassed && (
               <Button
@@ -216,7 +217,7 @@ export default function PlayerQuiz() {
                   setAnswers({});
                 }}
               >
-                <RotateCcw className="w-4 h-4" aria-hidden="true" /> Quiz wiederholen
+                <RotateCcw className="w-4 h-4" aria-hidden="true" /> {localText("Quiz wiederholen", "Refaire le quiz")}
               </Button>
             )}
           </div>
@@ -232,11 +233,11 @@ export default function PlayerQuiz() {
       <div className="max-w-md mx-auto min-h-screen bg-[var(--surface-1)] flex flex-col">
         <header className="p-4 border-b border-white/[0.06] bg-[var(--surface-2)] flex items-center gap-4 sticky top-0 z-10 backdrop-blur-xl">
           <Button asChild variant="ghost" size="icon" className="size-11 shrink-0">
-            <Link href={`/p/${shareToken}`} aria-label="Zurück zu den Aufgaben"><ArrowLeft aria-hidden="true" /></Link>
+            <Link href={`/p/${shareToken}`} aria-label={localText("Zurück zu den Aufgaben", "Retour aux missions")}><ArrowLeft aria-hidden="true" /></Link>
           </Button>
           <div className="flex-1">
             <h1 className="font-display font-bold text-lg">Quiz</h1>
-            <p className="text-xs text-muted-foreground">Frage {currentIdx + 1} von {questions.length}</p>
+            <p className="text-xs text-muted-foreground">{localText("Frage", "Question")} {currentIdx + 1} {localText("von", "sur")} {questions.length}</p>
           </div>
         </header>
 
@@ -259,7 +260,7 @@ export default function PlayerQuiz() {
               className="flex-1 flex flex-col"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/20 text-primary text-xs font-bold uppercase tracking-wider mb-6 self-start">
-                {{ tap_zone: 'Position antippen', yes_no: 'Ja oder Nein', choice: 'Eine Antwort wählen' }[currentQ.type]}
+                {{ tap_zone: localText("Position antippen", "Touche la position"), yes_no: localText("Ja oder Nein", "Oui ou non"), choice: localText("Eine Antwort wählen", "Choisis une réponse") }[currentQ.type]}
               </div>
 
               <h2 className="text-xl font-display font-bold mb-8 leading-snug">{currentQ.prompt}</h2>
@@ -278,7 +279,7 @@ export default function PlayerQuiz() {
                           : 'bg-white/[0.03] border-white/[0.08] hover:border-white/20 text-white/80'
                       }`}
                     >
-                      {val === 'yes' ? 'Ja' : 'Nein'}
+                      {val === 'yes' ? localText("Ja", "Oui") : localText("Nein", "Non")}
                     </button>
                   ))}
                 </div>
@@ -306,14 +307,14 @@ export default function PlayerQuiz() {
 
               {currentQ.type === 'tap_zone' && (
                 <div className="bg-white/[0.03] border border-white/[0.08] rounded-2xl p-5">
-                  <p id="tap-hint" className="text-sm text-muted-foreground mb-4">Tippe auf den passenden Bereich im Spielfeld.<span className="pointer-coarse:hidden"> Mit den Pfeiltasten verschiebst du den Punkt.</span></p>
+                  <p id="tap-hint" className="text-sm text-muted-foreground mb-4">{localText("Tippe auf den passenden Bereich im Spielfeld.", "Touche la bonne zone sur le terrain.")}<span className="pointer-coarse:hidden"> {localText("Mit den Pfeiltasten verschiebst du den Punkt.", "Déplace le point avec les flèches du clavier.")}</span></p>
                   <div className="relative aspect-[2/3] bg-emerald-900/80 rounded-xl overflow-hidden border border-white/15">
                     <svg
                       viewBox={`0 0 ${SVG_PITCH_WIDTH} ${SVG_PITCH_HEIGHT}`}
                       preserveAspectRatio="xMidYMid meet"
                       role="application"
                       tabIndex={0}
-                      aria-label="Spielfeld"
+                      aria-label={localText("Spielfeld", "Terrain")}
                       aria-describedby="tap-hint"
                       className="w-full h-full cursor-crosshair focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                       onClick={(e) => placeAnswer(clientToSvgPoint(e.currentTarget, e.clientX, e.clientY))}
@@ -362,11 +363,11 @@ export default function PlayerQuiz() {
             className="w-full py-5 text-base rounded-2xl premium-glow"
           >
             {submitQuiz.isPending ? (
-              <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Wird gespeichert …</>
+              <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {localText("Wird gespeichert …", "Enregistrement…")}</>
             ) : isLast ? (
-              'Antworten abschicken'
+              localText("Antworten abschicken", "Envoyer les réponses")
             ) : (
-              <>Nächste Frage <ChevronRight aria-hidden="true" /></>
+              <>{localText("Nächste Frage", "Question suivante")} <ChevronRight aria-hidden="true" /></>
             )}
           </Button>
         </div>

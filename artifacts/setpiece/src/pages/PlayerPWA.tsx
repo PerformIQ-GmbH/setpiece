@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import { useRoute, Link } from 'wouter';
 import { useGetPlayerView, useGetPlayerSpecificView, useMarkPlayerReady, getGetPlayerSpecificViewQueryKey } from '@workspace/api-client-react';
@@ -16,10 +17,10 @@ type Screen = 'identify' | 'overview' | 'detail';
 type PlayerTask = PlayerVariantTask;
 const getTasks = (piece: PlayerSpecificViewDataSetPiecesItem) => piece.tasks;
 const statusLabel = (status: string | undefined, quizWasSubmitted: boolean) => {
-  if (status === 'passed') return 'Quiz bestanden';
-  if (status === 'opened') return 'Angesehen';
-  if (status === 'needs_review') return quizWasSubmitted ? 'Quiz noch nicht bestanden' : 'Rückfrage gemeldet';
-  return 'Offen';
+  if (status === 'passed') return localText("Quiz bestanden", "Quiz réussi");
+  if (status === 'opened') return localText("Angesehen", "Consulté");
+  if (status === 'needs_review') return quizWasSubmitted ? localText("Quiz noch nicht bestanden", "Quiz à refaire") : localText("Rückfrage gemeldet", "Question signalée");
+  return localText("Offen", "À faire");
 };
 
 /** Nur 403 und 404 heissen, dass Link oder Profil nicht mehr gelten. Alles andere ist eine Störung. */
@@ -107,7 +108,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
   }
 
   if (teamError && isGone(teamError)) {
-    return <Problem title="Link nicht verfügbar" text="Bitte deinen Trainer um einen aktuellen Link zu den Aufgaben." />;
+    return <Problem title={localText("Link nicht verfügbar", "Lien indisponible")} text={localText("Bitte deinen Trainer um einen aktuellen Link zu den Aufgaben.", "Demande un nouveau lien à ton entraîneur pour accéder à tes missions.")} />;
   }
   if (!teamData) {
     return <LoadFailed onRetry={() => void refetchTeam()} />;
@@ -130,8 +131,8 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                 <p className="text-xl font-display font-bold leading-tight">{teamData.team.name}</p>
               </div>
             </div>
-            <h1 ref={screenHeading} tabIndex={-1} className="text-2xl font-display mb-2">Wer bist du?</h1>
-            <p className="text-sm text-muted-foreground">Wähle deinen Namen, um deine Aufgaben zu öffnen.</p>
+            <h1 ref={screenHeading} tabIndex={-1} className="text-2xl font-display mb-2">{localText("Wer bist du?", "Qui es-tu ?")}</h1>
+            <p className="text-sm text-muted-foreground">{localText("Wähle deinen Namen, um deine Aufgaben zu öffnen.", "Sélectionne ton nom pour ouvrir tes missions.")}</p>
           </header>
 
           <div className="px-5 pb-3">
@@ -141,8 +142,8 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 type="search"
-                aria-label="Name oder Trikotnummer suchen"
-                placeholder="Name oder Trikotnummer"
+                aria-label={localText("Name oder Trikotnummer suchen", "Rechercher par nom ou numéro de maillot")}
+                placeholder={localText("Name oder Trikotnummer", "Nom ou numéro de maillot")}
                 className="w-full bg-white/[0.04] border border-white/[0.08] rounded-xl pl-11 pr-4 py-3.5 text-base text-white placeholder:text-muted-foreground focus:outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20 transition-colors"
               />
             </div>
@@ -171,7 +172,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                 </button>
               ))}
               {filteredPlayers.length === 0 && (
-                <p className="text-center text-muted-foreground text-sm py-12">Keine Spieler gefunden.</p>
+                <p className="text-center text-muted-foreground text-sm py-12">{localText("Keine Spieler gefunden.", "Aucun joueur trouvé.")}</p>
               )}
             </div>
           </div>
@@ -181,9 +182,9 @@ function PlayerView({ shareToken }: { shareToken: string }) {
   }
 
   if (playerError) {
-    const switchPlayer = <Button variant="outline" onClick={handleSwitchPlayer}><ArrowLeft aria-hidden="true" /> Zur Spielerauswahl</Button>;
+    const switchPlayer = <Button variant="outline" onClick={handleSwitchPlayer}><ArrowLeft aria-hidden="true" /> {localText("Zur Spielerauswahl", "Choisir un autre joueur")}</Button>;
     return isGone(playerError)
-      ? <Problem headingRef={screenHeading} title="Profil konnte nicht geladen werden" text="Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.">{switchPlayer}</Problem>
+      ? <Problem headingRef={screenHeading} title={localText("Profil konnte nicht geladen werden", "Impossible de charger le profil")} text={localText("Wähle deinen Namen erneut, um deine Aufgaben zu öffnen.", "Sélectionne à nouveau ton nom pour ouvrir tes missions.")}>{switchPlayer}</Problem>
       : <LoadFailed headingRef={screenHeading} onRetry={() => void refetchPlayer()}>{switchPlayer}</LoadFailed>;
   }
 
@@ -209,7 +210,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
       refetchPlayer();
     } catch (e) {
       console.error(e);
-      toast({ title: 'Aufgabe konnte nicht gespeichert werden. Bitte öffne die aktuelle Aufgabenliste erneut.', variant: 'destructive' });
+      toast({ title: localText("Aufgabe konnte nicht gespeichert werden. Bitte öffne die aktuelle Aufgabenliste erneut.", "Impossible d’enregistrer la mission. Rouvre la mission actuelle."), variant: 'destructive' });
       void refetchPlayer();
     }
   };
@@ -224,7 +225,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
       refetchPlayer();
     } catch (e) {
       console.error(e);
-      toast({ title: 'Aufgabe konnte nicht gespeichert werden. Bitte öffne die aktuelle Aufgabenliste erneut.', variant: 'destructive' });
+      toast({ title: localText("Aufgabe konnte nicht gespeichert werden. Bitte öffne die aktuelle Aufgabenliste erneut.", "Impossible d’enregistrer la mission. Rouvre la mission actuelle."), variant: 'destructive' });
       void refetchPlayer();
     }
   };
@@ -245,8 +246,8 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
   if (screen === 'detail' && (!activeSetPiece || (activeTaskKey && !activeTask))) {
     return <div className="min-h-screen bg-[var(--surface-0)] text-white flex flex-col items-center justify-center gap-4 p-6 text-center">
-      <p>Diese Aufgabe ist nicht mehr verfügbar. Bitte öffne die aktuelle Aufgabenliste.</p>
-      <Button onClick={showOverview}>Zurück zu den Aufgaben</Button>
+      <p>{localText("Diese Aufgabe ist nicht mehr verfügbar. Bitte öffne die aktuelle Aufgabenliste.", "Cette mission n’est plus disponible. Rouvre la mission actuelle.")}</p>
+      <Button onClick={showOverview}>{localText("Zurück zu den Aufgaben", "Retour aux missions")}</Button>
     </div>;
   }
 
@@ -273,7 +274,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
           <TutorialOverlay open={taskTour.open} onClose={taskTour.close} tour={hasQuiz ? PLAYER_TASK_TOUR : PLAYER_TASK_TOUR_NO_QUIZ} mobile />
           <header className="border-b border-white/10 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
             <Button variant="ghost" className="min-h-12 px-2 text-muted-foreground" onClick={showOverview}>
-              <ArrowLeft aria-hidden="true" /> Deine Aufgaben
+              <ArrowLeft aria-hidden="true" /> {localText("Deine Aufgaben", "Tes missions")}
             </Button>
           </header>
 
@@ -282,7 +283,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
               <h1 ref={screenHeading} tabIndex={-1} className="break-words text-3xl leading-tight">{activeSetPiece.title}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {activeTask
-                  ? `${activeTask.variantName} · ${activeTask.required ? 'Erforderlich' : 'Optional'}`
+                  ? `${activeTask.variantName} · ${activeTask.required ? localText("Erforderlich", "Obligatoire") : localText("Optional", "Facultatif")}`
                   : categoryLabel(activeSetPiece.category)}
               </p>
             </div>
@@ -290,13 +291,13 @@ function PlayerView({ shareToken }: { shareToken: string }) {
             {activeRole && (
               <section data-tutorial="player-role" className="rounded-xl border border-primary/25 bg-primary/[0.07] p-4">
                 <h2 className="flex items-center gap-2 text-sm text-primary">
-                  <Crosshair className="size-4 shrink-0" aria-hidden="true" /> Deine Rolle
+                  <Crosshair className="size-4 shrink-0" aria-hidden="true" /> {localText("Deine Rolle", "Ton rôle")}
                 </h2>
                 <p className="mt-1 break-words font-display text-xl">{activeRole.name}</p>
                 {activeRole.description && <p className="mt-2 whitespace-pre-line text-base leading-relaxed text-foreground">{activeRole.description}</p>}
                 {myAssignment?.notes && (
                   <div className="mt-3 border-t border-primary/20 pt-3">
-                    <h3 className="text-sm text-primary">Hinweis für dich</h3>
+                    <h3 className="text-sm text-primary">{localText("Hinweis für dich", "Conseil pour toi")}</h3>
                     <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground">{myAssignment.notes}</p>
                   </div>
                 )}
@@ -305,8 +306,8 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
             <section aria-labelledby="player-board-heading">
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 id="player-board-heading" className="text-lg">Ablauf auf dem Spielfeld</h2>
-                {activeRole && <p className="text-xs font-medium text-cyan-300">Türkis markiert dich</p>}
+                <h2 id="player-board-heading" className="text-lg">{localText("Ablauf auf dem Spielfeld", "Déroulement sur le terrain")}</h2>
+                {activeRole && <p className="text-xs font-medium text-cyan-300">{localText("Türkis markiert dich", "Tu es en turquoise")}</p>}
               </div>
               <PlayerBoardViewer
                 roles={activeSetPiece.roles || []}
@@ -322,17 +323,17 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
             {((typeof recognitionCue === 'string' && recognitionCue.trim()) || (typeof teamSignal === 'string' && teamSignal.trim())) && (
               <section data-tutorial="player-cues">
-                <h2 className="mb-2 text-lg">Worauf du achtest</h2>
+                <h2 className="mb-2 text-lg">{localText("Worauf du achtest", "Points à surveiller")}</h2>
                 <dl className="divide-y divide-white/10 border-y border-white/10">
                   {typeof recognitionCue === 'string' && recognitionCue.trim() && (
                     <div className="py-3">
-                      <dt className="text-sm font-semibold text-primary">Gegner erkennen</dt>
+                      <dt className="text-sm font-semibold text-primary">{localText("Gegner erkennen", "Reconnaître la défense")}</dt>
                       <dd className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{recognitionCue}</dd>
                     </div>
                   )}
                   {typeof teamSignal === 'string' && teamSignal.trim() && (
                     <div className="py-3">
-                      <dt className="text-sm font-semibold text-primary">Teamsignal</dt>
+                      <dt className="text-sm font-semibold text-primary">{localText("Teamsignal", "Signal de l’équipe")}</dt>
                       <dd className="mt-1 whitespace-pre-line text-base leading-relaxed text-foreground">{teamSignal}</dd>
                     </div>
                   )}
@@ -342,17 +343,17 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
             {(activeRole?.coachingPoint || activeSetPiece.coachingNotes) && (
               <section>
-                <h2 className="mb-2 text-lg">Trainerhinweise</h2>
+                <h2 className="mb-2 text-lg">{localText("Trainerhinweise", "Consignes du coach")}</h2>
                 <dl className="space-y-3 border-t border-white/10 pt-3">
                   {activeRole?.coachingPoint && (
                     <div>
-                      <dt className="text-sm font-semibold text-muted-foreground">Für deine Rolle</dt>
+                      <dt className="text-sm font-semibold text-muted-foreground">{localText("Für deine Rolle", "Pour ton rôle")}</dt>
                       <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground">{activeRole.coachingPoint}</dd>
                     </div>
                   )}
                   {activeSetPiece.coachingNotes && (
                     <div>
-                      <dt className="text-sm font-semibold text-muted-foreground">Für das Team</dt>
+                      <dt className="text-sm font-semibold text-muted-foreground">{localText("Für das Team", "Pour l’équipe")}</dt>
                       <dd className="mt-1 whitespace-pre-line text-sm leading-relaxed text-foreground">{activeSetPiece.coachingNotes}</dd>
                     </div>
                   )}
@@ -362,7 +363,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
             {activeSetPiece.media && activeSetPiece.media.length > 0 && (
               <section>
-                <h2 className="mb-2 text-lg">Videoszene</h2>
+                <h2 className="mb-2 text-lg">{localText("Videoszene", "Vidéo du match")}</h2>
                 <VideoClipList clips={activeSetPiece.media} />
               </section>
             )}
@@ -378,27 +379,27 @@ function PlayerView({ shareToken }: { shareToken: string }) {
             {hasQuiz ? <div data-tutorial="player-quiz">
               <Button asChild size="lg" className="w-full justify-between shadow-none">
                 <Link href={`/p/${shareToken}/quiz?${quizParams}`}>
-                  {readinessStatus === 'passed' || quizWasSubmitted ? 'Quiz wiederholen' : 'Quiz starten'}
+                  {readinessStatus === 'passed' || quizWasSubmitted ? localText("Quiz wiederholen", "Refaire le quiz") : localText("Quiz starten", "Commencer le quiz")}
                   <ChevronRight aria-hidden="true" />
                 </Link>
               </Button>
             </div> : !isReady && activeRole && (
               <div data-tutorial="player-quiz">
                 <Button size="lg" className="w-full shadow-none" onClick={() => handleMarkReady(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
-                  <Eye aria-hidden="true" /> Angesehen
+                  <Eye aria-hidden="true" /> {localText("Angesehen", "Consulté")}
                 </Button>
                 {!isUnsure && <Button variant="ghost" className="mt-1 min-h-11 w-full text-muted-foreground" onClick={() => handleMarkUnsure(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
-                  <HelpCircle aria-hidden="true" /> Ich bin unsicher
+                  <HelpCircle aria-hidden="true" /> {localText("Ich bin unsicher", "J’ai un doute")}
                 </Button>}
               </div>
             )}
             {hasQuiz && !isReady && activeRole && (
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <Button variant="ghost" className="min-h-11 px-1 text-muted-foreground" onClick={() => handleMarkReady(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending}>
-                  <Eye aria-hidden="true" /> Angesehen
+                  <Eye aria-hidden="true" /> {localText("Angesehen", "Consulté")}
                 </Button>
                 <Button variant="ghost" className="min-h-11 px-1 text-muted-foreground" onClick={() => handleMarkUnsure(activeSetPiece.id, activeRole.id)} disabled={markReady.isPending || (isUnsure && !quizWasSubmitted)}>
-                  <HelpCircle aria-hidden="true" /> Ich bin unsicher
+                  <HelpCircle aria-hidden="true" /> {localText("Ich bin unsicher", "J’ai un doute")}
                 </Button>
               </div>
             )}
@@ -424,10 +425,10 @@ function PlayerView({ shareToken }: { shareToken: string }) {
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <Button variant="ghost" className="min-h-11 px-2 text-xs text-muted-foreground" onClick={() => { resetTutorial(PLAYER_TASK_TOUR.key); listTour.start(); }}>
-              Hilfe
+              {localText("Hilfe", "Aide")}
             </Button>
             <Button variant="ghost" className="min-h-11 px-2 text-xs text-muted-foreground" onClick={handleSwitchPlayer}>
-              Spieler wechseln
+              {localText("Spieler wechseln", "Changer de joueur")}
             </Button>
           </div>
         </header>
@@ -435,7 +436,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
         <main className="flex-1 px-4 pb-12 pt-6 sm:px-6">
           <div className="mb-5">
-            <h1 ref={screenHeading} tabIndex={-1} className="text-3xl leading-tight">Deine Aufgaben</h1>
+            <h1 ref={screenHeading} tabIndex={-1} className="text-3xl leading-tight">{localText("Deine Aufgaben", "Tes missions")}</h1>
             <p className="mt-1 break-words text-sm text-muted-foreground">
               {playerData.player.firstName} {playerData.player.lastName}
               {playerData.player.shirtNumber != null && <span className="ml-2 font-semibold text-primary">#{playerData.player.shirtNumber}</span>}
@@ -444,13 +445,13 @@ function PlayerView({ shareToken }: { shareToken: string }) {
 
           <div data-tutorial="player-progress" className="mb-7 border-y border-white/10 py-3.5">
             <p className="text-sm font-medium text-foreground">
-              {totalCount > 0 ? `${readyCount} von ${totalCount} erforderlichen Aufgaben angesehen` : 'Keine erforderlichen Aufgaben'}
+              {totalCount > 0 ? `${readyCount} von ${totalCount} erforderlichen Aufgaben angesehen` : localText("Keine erforderlichen Aufgaben", "Aucune mission obligatoire")}
             </p>
-            {totalCount > 0 && <Progress aria-label="Fortschritt für erforderliche Aufgaben" value={progressPct} className="mt-2 h-1.5" />}
+            {totalCount > 0 && <Progress aria-label={localText("Fortschritt für erforderliche Aufgaben", "Progression des missions obligatoires")} value={progressPct} className="mt-2 h-1.5" />}
           </div>
 
           <div data-tutorial="player-tasks" className="space-y-2.5">
-            {entries.length === 0 && <p className="text-base text-muted-foreground">Dir sind in diesem Paket noch keine Aufgaben zugewiesen.</p>}
+            {entries.length === 0 && <p className="text-base text-muted-foreground">{localText("Dir sind in diesem Paket noch keine Aufgaben zugewiesen.", "Tu n’as pas encore de mission dans ce dossier.")}</p>}
             {orderedEntries.map(({ piece: sp, task }, idx) => {
               const readinessStatus = task?.status ?? sp.readiness?.status;
               const isReady = readinessStatus === 'opened' || readinessStatus === 'passed';
@@ -461,7 +462,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
               return (
                 <Fragment key={`${sp.id}:${task ? taskKey(task) : 'legacy'}`}>
                   {(idx === 0 || idx === requiredEntries.length) && (
-                    <h2 className="pb-1 pt-2 text-base text-foreground">{idx < requiredEntries.length ? 'Erforderlich' : 'Optional'}</h2>
+                    <h2 className="pb-1 pt-2 text-base text-foreground">{idx < requiredEntries.length ? localText("Erforderlich", "Obligatoire") : localText("Optional", "Facultatif")}</h2>
                   )}
                   <button type="button"
                     onClick={() => {
@@ -482,7 +483,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                       </span>
                       <span className="mt-0.5 block break-words font-display text-lg group-hover:text-primary">{sp.title}</span>
                       {task?.variantName && <span className="block break-words text-xs text-muted-foreground">{task.variantName}</span>}
-                      <span className="mt-1.5 block break-words text-sm font-semibold text-primary">{roleName ? `Deine Rolle · ${roleName}` : 'Teamübersicht'}</span>
+                      <span className="mt-1.5 block break-words text-sm font-semibold text-primary">{roleName ? `Deine Rolle · ${roleName}` : localText("Teamübersicht", "Vue d’ensemble de l’équipe")}</span>
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
                   </button>
@@ -511,8 +512,8 @@ function Problem({ title, text, headingRef, children }: { title: string; text: s
 
 function LoadFailed({ onRetry, headingRef, children }: { onRetry: () => void; headingRef?: React.Ref<HTMLHeadingElement>; children?: React.ReactNode }) {
   return (
-    <Problem headingRef={headingRef} title="Aufgaben nicht geladen" text="Prüfe deine Internetverbindung und versuche es nochmals. Dein Link bleibt gültig.">
-      <Button onClick={onRetry}>Erneut versuchen</Button>
+    <Problem headingRef={headingRef} title={localText("Aufgaben nicht geladen", "Missions indisponibles")} text={localText("Prüfe deine Internetverbindung und versuche es nochmals. Dein Link bleibt gültig.", "Vérifie ta connexion et réessaie. Ton lien reste valable.")}>
+      <Button onClick={onRetry}>{localText("Erneut versuchen", "Réessayer")}</Button>
       {children}
     </Problem>
   );
@@ -524,7 +525,7 @@ function LoadingScreen() {
       <div className="w-12 h-12 rounded-2xl bg-primary/15 flex items-center justify-center">
         <Loader2 className="w-6 h-6 text-primary animate-spin" />
       </div>
-      <p className="text-sm text-muted-foreground">Deine Aufgaben werden geladen …</p>
+      <p className="text-sm text-muted-foreground">{localText("Deine Aufgaben werden geladen …", "Chargement de tes missions…")}</p>
     </div>
   );
 }

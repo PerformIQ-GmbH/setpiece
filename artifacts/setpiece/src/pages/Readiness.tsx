@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { PlanNotice, usePdfGate } from '@/components/PlanNotice';
@@ -35,7 +36,7 @@ export default function Readiness() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState<ReadinessDashboardPlayersItem | null>(null);
 
-  const setPieceTitleById = (id: string) => setPieces?.find(sp => sp.id === id)?.title || 'Untitled set piece';
+  const setPieceTitleById = (id: string) => setPieces?.find(sp => sp.id === id)?.title || localText("Untitled set piece", "Combinaison sans titre");
 
   const { data: selectedMatchday } = useGetMatchday(teamId, matchdayFilter !== 'all' ? matchdayFilter : '__none__');
 
@@ -88,7 +89,7 @@ export default function Readiness() {
 
       const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
 
-      const teamName = team?.name || 'Team';
+      const teamName = team?.name || localText("Team", "Équipe");
       const generatedStamp = new Date().toLocaleString();
       const dateLabel = new Date().toLocaleDateString('en-GB', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
@@ -113,17 +114,17 @@ export default function Readiness() {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(12);
       pdf.setTextColor(110, 110, 110);
-      pdf.text('Readiness Overview', MARGIN, 38);
+      pdf.text(localText("Readiness Overview", "Bilan de préparation"), MARGIN, 38);
       pdf.setFontSize(10);
       pdf.text(dateLabel, MARGIN, 45);
 
       // Table columns.
       const cols = [
-        { label: 'Player', x: MARGIN, w: 90 },
-        { label: 'Status', x: MARGIN + 90, w: 45 },
-        { label: 'Ready', x: MARGIN + 135, w: 35 },
-        { label: 'Last Opened', x: MARGIN + 170, w: 45 },
-        { label: 'Views', x: MARGIN + 215, w: 30 },
+        { label: localText("Player", "Joueur"), x: MARGIN, w: 90 },
+        { label: localText("Status", "Statut"), x: MARGIN + 90, w: 45 },
+        { label: localText("Ready", "Prêt"), x: MARGIN + 135, w: 35 },
+        { label: localText("Last Opened", "Dernière consultation"), x: MARGIN + 170, w: 45 },
+        { label: localText("Views", "Vues"), x: MARGIN + 215, w: 30 },
       ];
 
       let y = 56;
@@ -170,14 +171,14 @@ export default function Readiness() {
         pdf.setTextColor(60, 60, 60);
         pdf.text(worstStatus.replace(/_/g, ' '), cols[1].x + 2, y);
         pdf.text(r.length ? `${readyCount}/${r.length} ready` : '—', cols[2].x + 2, y);
-        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString() : r.length ? 'Never' : '—', cols[3].x + 2, y);
+        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString() : r.length ? localText("Never", "Jamais") : '—', cols[3].x + 2, y);
         pdf.text(r.length ? String(totalViews) : '—', cols[4].x + 2, y);
         y += 8;
       });
 
       if (filteredPlayers.length === 0) {
         pdf.setTextColor(120, 120, 120);
-        pdf.text('No readiness data available.', MARGIN + 2, y);
+        pdf.text(localText("No readiness data available.", "Aucune donnée de préparation disponible."), MARGIN + 2, y);
       }
 
       // Footer on every page.
@@ -196,7 +197,7 @@ export default function Readiness() {
 
       pdf.save(`${teamName.replace(/\s+/g, '-')}-readiness.pdf`);
     } catch (err) {
-      console.error('Failed to export readiness PDF', err);
+      console.error(localText("Failed to export readiness PDF", "Échec de l’export PDF"), err);
     } finally {
       setIsExporting(false);
     }
@@ -206,8 +207,8 @@ export default function Readiness() {
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <PlanNotice team={team} setPieces={setPieces} />
       <div className="mb-6">
-        <h1 className="text-2xl font-display font-bold text-white">Readiness Dashboard</h1>
-        <p className="text-muted-foreground text-sm mt-1">Track player preparation across set pieces</p>
+        <h1 className="text-2xl font-display font-bold text-white">{localText("Readiness Dashboard", "Préparation")}</h1>
+        <p className="text-muted-foreground text-sm mt-1">{localText("Track player preparation across set pieces", "Suis la préparation des joueurs pour chaque combinaison")}</p>
       </div>
 
       {isLoading ? (
@@ -217,11 +218,11 @@ export default function Readiness() {
       ) : summary && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
           {[
-            { label: 'With tasks', value: summary.total, icon: Users, color: 'text-foreground', bg: 'bg-secondary/30', filter: 'all' },
-            { label: 'Not Opened', value: summary.notOpened, icon: EyeOff, color: 'text-zinc-400', bg: 'bg-zinc-500/10', filter: 'not_opened' },
-            { label: 'Opened', value: summary.opened, icon: Eye, color: 'text-blue-400', bg: 'bg-blue-500/10', filter: 'opened' },
-            { label: 'Passed', value: summary.passed, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', filter: 'passed' },
-            { label: 'Needs Review', value: summary.needsReview, icon: AlertTriangle, color: 'text-amber-400', bg: 'bg-amber-500/10', filter: 'needs_review' },
+            { label: localText("With tasks", "Avec missions"), value: summary.total, icon: Users, color: 'text-foreground', bg: 'bg-secondary/30', filter: 'all' },
+            { label: localText("Not Opened", "Non ouvert"), value: summary.notOpened, icon: EyeOff, color: 'text-zinc-400', bg: 'bg-zinc-500/10', filter: 'not_opened' },
+            { label: localText("Opened", "Ouvert"), value: summary.opened, icon: Eye, color: 'text-blue-400', bg: 'bg-blue-500/10', filter: 'opened' },
+            { label: localText("Passed", "Réussi"), value: summary.passed, icon: CheckCircle2, color: 'text-emerald-400', bg: 'bg-emerald-500/10', filter: 'passed' },
+            { label: localText("Needs Review", "À revoir"), value: summary.needsReview, icon: AlertTriangle, color: 'text-amber-400', bg: 'bg-amber-500/10', filter: 'needs_review' },
           ].map((s, i) => (
             <motion.div key={s.label} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
               <button
@@ -247,7 +248,7 @@ export default function Readiness() {
           <input
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
-            placeholder="Search players..."
+            placeholder={localText("Search players...", "Rechercher un joueur…")}
             className="w-full pl-10 pr-4 py-2 bg-[var(--surface-2)] border border-white/[0.06] rounded-xl text-sm focus:border-primary outline-none"
           />
         </div>
@@ -257,7 +258,7 @@ export default function Readiness() {
             onChange={e => setSetPieceFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
           >
-            <option value="all">All Set Pieces</option>
+            <option value="all">{localText("All Set Pieces", "Toutes les combinaisons")}</option>
             {setPieces.map(sp => (
               <option key={sp.id} value={sp.id}>{sp.title}</option>
             ))}
@@ -269,7 +270,7 @@ export default function Readiness() {
             onChange={e => setMatchdayFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
           >
-            <option value="all">All Matchdays</option>
+            <option value="all">{localText("All Matchdays", "Tous les matchs")}</option>
             {matchdays.map(md => (
               <option key={md.id} value={md.id}>{md.title}</option>
             ))}
@@ -282,9 +283,9 @@ export default function Readiness() {
           className="border-white/[0.06] bg-[var(--surface-2)] rounded-xl"
         >
           {isExporting ? (
-            <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Exporting...</>
+            <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> {localText("Exporting...", "Export…")}</>
           ) : (
-            <><Printer className="w-4 h-4 mr-2" /> Print / Export</>
+            <><Printer className="w-4 h-4 mr-2" /> {localText("Print / Export", "Imprimer / Exporter")}</>
           )}
         </Button>
       </div>
@@ -328,14 +329,14 @@ export default function Readiness() {
               </div>
               {r.length > 0 && <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
                 <span>{readyCount}/{r.length} ready</span>
-                <span>{lastOpened ? new Date(lastOpened).toLocaleDateString() : 'Never opened'}</span>
+                <span>{lastOpened ? new Date(lastOpened).toLocaleDateString() : localText("Never opened", "Jamais ouvert")}</span>
               </div>}
             </motion.div>
           );
         })}
         {filteredPlayers.length === 0 && (
           <div className="rounded-2xl border border-white/[0.06] bg-[var(--surface-1)] px-4 py-8 text-center text-muted-foreground text-sm">
-            {allPlayers.length === 0 ? 'No readiness data available.' : 'No players match your filters.'}
+            {allPlayers.length === 0 ? localText("No readiness data available.", "Aucune donnée de préparation disponible.") : localText("No players match your filters.", "Aucun joueur ne correspond aux filtres.")}
           </div>
         )}
       </div>
@@ -346,11 +347,11 @@ export default function Readiness() {
           <table className="w-full text-sm text-left">
             <thead className="bg-[var(--surface-2)] text-muted-foreground text-xs uppercase font-bold">
               <tr>
-                <th className="px-4 py-3">Player</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Set Pieces</th>
-                <th className="px-4 py-3">Last Opened</th>
-                <th className="px-4 py-3">Views</th>
+                <th className="px-4 py-3">{localText("Player", "Joueur")}</th>
+                <th className="px-4 py-3">{localText("Status", "Statut")}</th>
+                <th className="px-4 py-3">{localText("Set Pieces", "Combinaisons")}</th>
+                <th className="px-4 py-3">{localText("Last Opened", "Dernière consultation")}</th>
+                <th className="px-4 py-3">{localText("Views", "Vues")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/[0.06]">
@@ -407,7 +408,7 @@ export default function Readiness() {
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-xs text-muted-foreground">
-                        {lastOpened ? new Date(lastOpened).toLocaleDateString() : total ? 'Never' : '—'}
+                        {lastOpened ? new Date(lastOpened).toLocaleDateString() : total ? localText("Never", "Jamais") : '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -418,7 +419,7 @@ export default function Readiness() {
               })}
               {filteredPlayers.length === 0 && (
                 <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
-                  {allPlayers.length === 0 ? 'No readiness data available.' : 'No players match your filters.'}
+                  {allPlayers.length === 0 ? localText("No readiness data available.", "Aucune donnée de préparation disponible.") : localText("No players match your filters.", "Aucun joueur ne correspond aux filtres.")}
                 </td></tr>
               )}
             </tbody>
@@ -443,7 +444,7 @@ export default function Readiness() {
                     </div>
                     <div>
                       <SheetTitle>{p.firstName} {p.lastName}</SheetTitle>
-                      <SheetDescription>Erforderliche Aufgaben je Standard, Rolle und Variante</SheetDescription>
+                      <SheetDescription>{localText("Erforderliche Aufgaben je Standard, Rolle und Variante", "Missions obligatoires par combinaison, rôle et variante")}</SheetDescription>
                     </div>
                   </div>
                 </SheetHeader>
@@ -451,7 +452,7 @@ export default function Readiness() {
                 <div className="mt-6 space-y-3">
                   {sortedRows.length === 0 && (
                     <div className="rounded-2xl border border-border bg-secondary/20 p-6 text-center text-sm text-muted-foreground">
-                      No set-piece activity yet.
+                      {localText("No set-piece activity yet.", "Aucune activité pour le moment.")}
                     </div>
                   )}
                   {sortedRows.map((rd) => {
@@ -464,7 +465,7 @@ export default function Readiness() {
                       {task.variantId && <p className="mb-2 text-xs text-primary">{task.variantName || task.variantId} · Rolle: {task.roleName || task.roleId}</p>}
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} views</span>
-                        <span>{rd.lastOpenedAt ? `Last opened ${new Date(rd.lastOpenedAt).toLocaleDateString()}` : 'Never opened'}</span>
+                        <span>{rd.lastOpenedAt ? `Last opened ${new Date(rd.lastOpenedAt).toLocaleDateString()}` : localText("Never opened", "Jamais ouvert")}</span>
                       </div>
                     </div>;
                   })}
@@ -478,11 +479,11 @@ export default function Readiness() {
                         <span className="inline-block w-full">
                           <Button disabled className="w-full" variant="outline">
                             <BellRing className="h-4 w-4 mr-2" />
-                            Remind player
+                            {localText("Remind player", "Relancer le joueur")}
                           </Button>
                         </span>
                       </TooltipTrigger>
-                      <TooltipContent>Coming soon</TooltipContent>
+                      <TooltipContent>{localText("Coming soon", "Bientôt disponible")}</TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
                 </div>
