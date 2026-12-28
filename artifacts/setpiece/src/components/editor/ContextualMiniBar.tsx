@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useRef, useEffect, useState, type RefObject } from 'react';
 import { useEditorStore } from './editorStore';
 import { moveAnnotationGeometry } from './editorInteraction';
@@ -128,8 +129,8 @@ export function ContextualMiniBar({ canvasRef, pointToScreen }: ContextualMiniBa
             {ANNOTATION_COLORS.map((c, index) => (
               <button
                 key={c}
-                title={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
-                aria-label={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
+                title={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
+                aria-label={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
                 onClick={() => { if (selectedAnn.color !== c) { useEditorStore.getState().snapshotBoard(); updateAnnotation(selectedAnn.id, { color: c }); } }}
                 className={cn(
                   "w-7 h-7 rounded-full border-2 transition-all",
@@ -145,10 +146,10 @@ export function ContextualMiniBar({ canvasRef, pointToScreen }: ContextualMiniBa
               <div className="w-px h-5 bg-border/40" />
               <button
                 onClick={() => { const conversions: Record<string, AnnotationType> = { run_path: 'pass_line', pass_line: 'run_path', curved_run: 'curved_cross', curved_cross: 'curved_run' }; const type = conversions[selectedAnn.type]; useEditorStore.getState().snapshotBoard(); updateAnnotation(selectedAnn.id, { type, dashed: type === 'run_path' || type === 'curved_run', arrowhead: true }); }}
-                title={selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? 'In Pass umwandeln' : 'In Lauf umwandeln'}
-                aria-label={selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? 'In Pass umwandeln' : 'In Lauf umwandeln'}
+                title={selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? localText('In Pass umwandeln', "Convertir en passe") : localText('In Lauf umwandeln', "Convertir en course")}
+                aria-label={selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? localText('In Pass umwandeln', "Convertir en passe") : localText('In Lauf umwandeln', "Convertir en course")}
                 className="h-9 px-2 rounded-lg flex items-center gap-1 shrink-0 text-xs text-foreground hover:bg-secondary"
-              ><ArrowRightLeft className="w-3.5 h-3.5" /> {selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? 'Pass' : 'Lauf'}</button>
+              ><ArrowRightLeft className="w-3.5 h-3.5" /> {selectedAnn.type === 'run_path' || selectedAnn.type === 'curved_run' ? localText('Pass', "Passe") : localText('Lauf', "Course")}</button>
             </>
           )}
         </>
@@ -158,7 +159,7 @@ export function ContextualMiniBar({ canvasRef, pointToScreen }: ContextualMiniBa
 
       <button
         onClick={handleDuplicate}
-        title="Duplizieren" aria-label="Duplizieren"
+        title={localText("Duplizieren", "Dupliquer")} aria-label={localText("Duplizieren", "Dupliquer")}
         className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-white hover:bg-secondary transition-all"
       >
         <Copy className="w-3.5 h-3.5" />
@@ -166,7 +167,7 @@ export function ContextualMiniBar({ canvasRef, pointToScreen }: ContextualMiniBa
 
       <button
         onClick={handleDelete}
-        title="Löschen" aria-label="Löschen"
+        title={localText("Löschen", "Supprimer")} aria-label={localText("Löschen", "Supprimer")}
         className="w-7 h-7 rounded-lg flex items-center justify-center text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all"
       >
         <Trash2 className="w-3.5 h-3.5" />

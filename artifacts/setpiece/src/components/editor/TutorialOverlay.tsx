@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { X, ChevronRight, ChevronLeft, ListChecks } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -136,7 +137,7 @@ export function TutorialOverlay({ open, onClose, mobile: mobileProp, tour = EDIT
         <div className="relative px-4 pt-4 pb-3">
           <button
             onClick={finish}
-            aria-label="Tour schliessen"
+            aria-label={localText("Tour schliessen", "Fermer la visite")}
             className="absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -147,7 +148,7 @@ export function TutorialOverlay({ open, onClose, mobile: mobileProp, tour = EDIT
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
-                Schritt {step + 1} von {STEPS.length}
+                {localText("Schritt", "Étape")} {step + 1} {localText("von", "sur")} {STEPS.length}
               </p>
               <h3 id="tour-title" className="font-display text-base font-bold leading-tight text-white">{current.title}</h3>
             </div>
@@ -189,11 +190,11 @@ export function TutorialOverlay({ open, onClose, mobile: mobileProp, tour = EDIT
 
         <div className="flex items-center justify-between border-t border-border/50 px-3 py-2.5">
           <button onClick={finish} className="min-h-11 rounded-lg px-3 text-xs text-muted-foreground transition-colors hover:text-white">
-            {isLast ? 'Schliessen' : 'Überspringen'}
+            {isLast ? localText('Schliessen', "Fermer") : localText('Überspringen', "Passer")}
           </button>
           <div className="flex items-center gap-2">
             {!isFirst && (
-              <button onClick={prev} aria-label="Vorheriger Schritt" className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-all hover:border-muted-foreground hover:text-white">
+              <button onClick={prev} aria-label={localText("Vorheriger Schritt", "Étape précédente")} className="flex h-11 w-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-all hover:border-muted-foreground hover:text-white">
                 <ChevronLeft className="h-4 w-4" />
               </button>
             )}
@@ -202,7 +203,7 @@ export function TutorialOverlay({ open, onClose, mobile: mobileProp, tour = EDIT
               onClick={next}
               className="flex h-11 items-center gap-1.5 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-[0.98]"
             >
-              {isLast ? 'Los geht’s' : isFirst ? 'Tour starten' : 'Weiter'}
+              {isLast ? localText('Los geht’s', "C’est parti") : isFirst ? localText('Tour starten', "Démarrer la visite") : localText('Weiter', "Suivant")}
               {!isLast && <ChevronRight className="h-4 w-4" />}
             </button>
           </div>

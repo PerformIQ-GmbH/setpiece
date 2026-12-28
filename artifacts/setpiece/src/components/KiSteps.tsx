@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 /**
  * Animierte Anleitungen für den KI-Import und die Claude-Verbindung (MCP).
  * Nachgebaute Oberflächen mit fiktiven Daten, keine Videodatei.
@@ -16,16 +17,16 @@ type Guide = 'connect' | 'import';
 
 const STEPS: Record<Guide, { title: string; text: string }[]> = {
   connect: [
-    { title: 'Zugriff im Team aktivieren', text: 'Der Head Coach öffnet Einstellungen, wählt das Team und aktiviert «KI-Assistenten verbinden (MCP)». Danach erscheint die Adresse zum Kopieren.' },
-    { title: 'Connector in Claude anlegen', text: 'In claude.ai unter Einstellungen, Connectors «Add custom connector» wählen. Name SETPIECE, Adresse einfügen. Unter «Advanced settings» die Client-ID eintragen, die du von uns erhältst.' },
-    { title: 'Team wählen und zustimmen', text: 'Beim SETPIECE-Login wählst du das Team, mit dem der Assistent arbeiten darf, und bestätigst den Zugriff. Die Verbindung gilt für genau dieses Team.' },
-    { title: 'Verbindung testen', text: 'Frag Claude, welche SETPIECE-Werkzeuge es hat. Kommt eine Liste, steht die Verbindung.' },
-    { title: 'Entwurf erstellen lassen', text: 'Claude legt einen privaten Entwurf an und gibt dir den Editor-Link. Du prüfst Rollen und Laufwege, bevor du etwas freigibst.' },
+    { title: localText("Zugriff im Team aktivieren", "Activer l’accès pour l’équipe"), text: localText("Der Head Coach öffnet Einstellungen, wählt das Team und aktiviert «KI-Assistenten verbinden (MCP)». Danach erscheint die Adresse zum Kopieren.", "Dans les paramètres, l’entraîneur principal sélectionne l’équipe et active « Connecter des assistants IA (MCP) ». L’adresse à copier s’affiche alors.") },
+    { title: localText("Connector in Claude anlegen", "Créer un connecteur dans Claude"), text: localText("In claude.ai unter Einstellungen, Connectors «Add custom connector» wählen. Name SETPIECE, Adresse einfügen. Unter «Advanced settings» die Client-ID eintragen, die du von uns erhältst.", "Dans les paramètres de claude.ai, ouvrez Connectors puis « Add custom connector ». Saisissez le nom SETPIECE et collez l’adresse. Dans « Advanced settings », entrez l’identifiant client que nous vous avons fourni.") },
+    { title: localText("Team wählen und zustimmen", "Choisir l’équipe et autoriser l’accès"), text: localText("Beim SETPIECE-Login wählst du das Team, mit dem der Assistent arbeiten darf, und bestätigst den Zugriff. Die Verbindung gilt für genau dieses Team.", "Lors de la connexion à SETPIECE, sélectionnez l’équipe et confirmez l’accès. L’autorisation se limite à cette équipe.") },
+    { title: localText("Verbindung testen", "Tester la connexion"), text: localText("Frag Claude, welche SETPIECE-Werkzeuge es hat. Kommt eine Liste, steht die Verbindung.", "Demandez à Claude de lister ses outils SETPIECE. Si la liste apparaît, la connexion fonctionne.") },
+    { title: localText("Entwurf erstellen lassen", "Créer un brouillon avec Claude"), text: localText("Claude legt einen privaten Entwurf an und gibt dir den Editor-Link. Du prüfst Rollen und Laufwege, bevor du etwas freigibst.", "Claude crée un brouillon privé et fournit le lien vers l’éditeur. Vérifiez les rôles et les courses avant de partager la combinaison.") },
   ],
   import: [
-    { title: 'Playbook öffnen', text: 'Im Playbook deines Teams auf «Mit KI importieren» tippen. Du siehst den Knopf nur, wenn dein Team im Team-Tarif ist und der KI-Import freigeschaltet wurde.' },
-    { title: 'Foto oder Text wählen', text: 'Lade ein Foto einer Skizze oder Taktiktafel hoch oder beschreibe die Ecke mit Text. Wähle bei Bedarf den Bildausschnitt und tippe auf «Analysieren».' },
-    { title: 'Prüfen und speichern', text: 'Du siehst Rollen, Gegner, Ball und bis zu drei Phasen als Vorschau. Korrigiere, was nicht stimmt, und speichere. Der Entwurf öffnet sich im Editor und bleibt privat.' },
+    { title: localText("Playbook öffnen", "Ouvrir le playbook"), text: localText("Im Playbook deines Teams auf «Mit KI importieren» tippen. Du siehst den Knopf nur, wenn dein Team im Team-Tarif ist und der KI-Import freigeschaltet wurde.", "Dans le playbook de votre équipe, sélectionnez « Importer avec l’IA ». Ce bouton apparaît si votre équipe dispose de l’offre Team et si l’import par IA est activé.") },
+    { title: localText("Foto oder Text wählen", "Choisir une photo ou un texte"), text: localText("Lade ein Foto einer Skizze oder Taktiktafel hoch oder beschreibe die Ecke mit Text. Wähle bei Bedarf den Bildausschnitt und tippe auf «Analysieren».", "Ajoutez une photo du croquis ou du tableau tactique, ou décrivez le corner. Recadrez l’image si besoin et sélectionnez « Analyser ».") },
+    { title: localText("Prüfen und speichern", "Vérifier et enregistrer"), text: localText("Du siehst Rollen, Gegner, Ball und bis zu drei Phasen als Vorschau. Korrigiere, was nicht stimmt, und speichere. Der Entwurf öffnet sich im Editor und bleibt privat.", "L’aperçu montre les rôles, les adversaires, le ballon et jusqu’à trois phases. Corrigez les détails et enregistrez. Le brouillon s’ouvre dans l’éditeur et reste privé.") },
   ],
 };
 
@@ -127,7 +128,7 @@ function MiniPitch({ phase }: { phase: number }) {
   const foes: [number, number][] = [[48, 20], [56, 38], [66, 34]];
   const p = Math.min(Math.max(phase, 1), 3) - 1;
   return (
-    <svg viewBox="0 0 100 56" className="h-full w-full" role="img" aria-label="Vorschau einer Ecke mit drei Phasen">
+    <svg viewBox="0 0 100 56" className="h-full w-full" role="img" aria-label={localText("Vorschau einer Ecke mit drei Phasen", "Aperçu d’un corner en trois phases")}>
       <rect x="1" y="1" width="98" height="54" rx="3" className="fill-muted/40 stroke-border" />
       <rect x="62" y="1" width="37" height="54" className="fill-none stroke-border" />
       {foes.map(([x, y], i) => (
@@ -145,28 +146,28 @@ function MiniPitch({ phase }: { phase: number }) {
 function ConnectScene({ i, p, still }: { i: number; p: number; still: boolean }) {
   if (i === 0) {
     return (
-      <Chrome title="SETPIECE · Einstellungen">
+      <Chrome title={localText("SETPIECE · Einstellungen", "SETPIECE · Paramètres")}>
         <div className="rounded-lg border border-border p-3 sm:p-4">
-          <p className="flex items-center gap-1.5 font-semibold">KI-Assistenten verbinden (MCP)</p>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">Team</p>
+          <p className="flex items-center gap-1.5 font-semibold">{localText("KI-Assistenten verbinden (MCP)", "Connecter des assistants IA (MCP)")}</p>
+          <p className="mt-1.5 text-[11px] text-muted-foreground">{localText("Team", "Équipe")}</p>
           <div className="mt-1 w-fit rounded-md border border-border bg-background px-2.5 py-1.5">U17</div>
-          <p className="mt-2 text-[11px] text-muted-foreground">{p >= 1 ? 'Zugriff aktiv' : 'Zugriff deaktiviert'}</p>
+          <p className="mt-2 text-[11px] text-muted-foreground">{p >= 1 ? localText("Zugriff aktiv", "Accès activé") : localText("Zugriff deaktiviert", "Accès désactivé")}</p>
           <div className="mt-2">
             {p >= 1 ? (
-              <Btn>Zugriff für dieses Team widerrufen</Btn>
+              <Btn>{localText("Zugriff für dieses Team widerrufen", "Révoquer l’accès pour cette équipe")}</Btn>
             ) : (
               <Btn primary on={p === 0}>
-                Zugriff für dieses Team aktivieren
+                {localText("Zugriff für dieses Team aktivieren", "Activer l’accès pour cette équipe")}
               </Btn>
             )}
           </div>
           <Reveal show={p >= 2} className="mt-3">
-            <p className="mb-1 text-[11px] text-muted-foreground">MCP-Server-Adresse</p>
+            <p className="mb-1 text-[11px] text-muted-foreground">{localText("MCP-Server-Adresse", "Adresse du serveur MCP")}</p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 break-all rounded-md border border-border bg-background px-2.5 py-2 font-mono text-[10px] sm:text-xs">{URL_TEXT}</code>
               <span className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11px] ${hl(p === 2)}`}>
                 {p >= 3 && <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />}
-                {p >= 3 ? 'Kopiert' : 'Kopieren'}
+                {p >= 3 ? localText("Kopiert", "Copié") : localText("Kopieren", "Copier")}
               </span>
             </div>
           </Reveal>
@@ -198,7 +199,7 @@ function ConnectScene({ i, p, still }: { i: number; p: number; still: boolean })
             </Field>
             <Reveal show={p >= 4}>
               <Field label="Advanced settings · OAuth Client ID" on={p === 4} mono>
-                {p >= 4 ? <Typed text="deine-client-id" ms={600} instant={still} /> : ' '}
+                {p >= 4 ? <Typed text={localText("deine-client-id", "votre-identifiant")} ms={600} instant={still} /> : ' '}
               </Field>
             </Reveal>
           </div>
@@ -209,21 +210,21 @@ function ConnectScene({ i, p, still }: { i: number; p: number; still: boolean })
 
   if (i === 2) {
     return (
-      <Chrome title="SETPIECE · Anmeldung">
+      <Chrome title={localText("SETPIECE · Anmeldung", "SETPIECE · Connexion")}>
         <div className="mx-auto max-w-sm rounded-lg border border-border p-4 text-center">
           <ShieldCheck className="mx-auto mb-2 h-7 w-7 text-primary" aria-hidden="true" />
-          <p className="font-semibold">Claude möchte auf SETPIECE zugreifen</p>
-          <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">Vorlagen suchen und private Entwürfe anlegen. Nur für das gewählte Team.</p>
+          <p className="font-semibold">{localText("Claude möchte auf SETPIECE zugreifen", "Claude souhaite accéder à SETPIECE")}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">{localText("Vorlagen suchen und private Entwürfe anlegen. Nur für das gewählte Team.", "Rechercher des modèles et créer des brouillons privés pour cette équipe uniquement.")}</p>
           <div className={`mx-auto mt-3 w-fit rounded-md border border-border bg-background px-3 py-1.5 ${hl(p === 0)}`}>Team: U17</div>
           <div className="mt-3 flex justify-center">
             {p >= 2 ? (
               <span className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-3 py-1.5 text-xs font-medium text-primary">
                 <Check className="h-4 w-4" aria-hidden="true" />
-                Verbunden
+                {localText("Verbunden", "Connecté")}
               </span>
             ) : (
               <Btn primary on={p === 1}>
-                Zustimmen
+                {localText("Zustimmen", "Autoriser")}
               </Btn>
             )}
           </div>
@@ -233,16 +234,16 @@ function ConnectScene({ i, p, still }: { i: number; p: number; still: boolean })
   }
 
   if (i === 3) {
-    const tools = ['Vorlagenbibliothek durchsuchen', 'Private Entwürfe im Team anlegen', 'Editor-Link zum Prüfen'];
+    const tools = [localText("Vorlagenbibliothek durchsuchen", "Rechercher des modèles"), localText("Private Entwürfe im Team anlegen", "Créer des brouillons privés"), localText("Editor-Link zum Prüfen", "Fournir un lien vers l’éditeur")];
     return (
       <Chrome title="claude.ai">
         <Bubble>
-          <Typed text="Welche SETPIECE-Werkzeuge hast du?" ms={1100} instant={still} />
+          <Typed text={localText("Welche SETPIECE-Werkzeuge hast du?", "Quels sont tes outils SETPIECE ?")} ms={1100} instant={still} />
         </Bubble>
         <Reveal show={p >= 1} className="mt-3 max-w-[92%]">
           <p className="mb-1.5 flex items-center gap-1.5 font-medium">
             <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            Ich kann mit SETPIECE:
+            {localText("Ich kann mit SETPIECE:", "Avec SETPIECE, je peux")}
           </p>
           <ul className="space-y-1">
             {tools.map((a, k) => (
@@ -263,18 +264,18 @@ function ConnectScene({ i, p, still }: { i: number; p: number; still: boolean })
 
   return (
     <Chrome title="claude.ai">
-      <Bubble>Erstelle eine kurze Ecke links als Entwurf für die U17.</Bubble>
+      <Bubble>{localText("Erstelle eine kurze Ecke links als Entwurf für die U17.", "Prépare un corner court à gauche pour les U17.")}</Bubble>
       <Reveal show={p >= 1} className="mt-3 rounded-lg border border-border p-2.5 sm:p-3">
-        <p className="font-medium">Entwurf «Kurze Ecke links» gespeichert</p>
-        <p className="mt-0.5 text-muted-foreground">Privat im Team U17 · 3 Phasen · 10 Rollen</p>
+        <p className="font-medium">{localText("Entwurf «Kurze Ecke links» gespeichert", "Brouillon « Corner court à gauche » enregistré")}</p>
+        <p className="mt-0.5 text-muted-foreground">{localText("Privat im Team U17 · 3 Phasen · 10 Rollen", "Privé · U17 · 3 phases · 10 rôles")}</p>
         <div className="mt-2">
-          <Btn on={p === 2}>Im Editor öffnen</Btn>
+          <Btn on={p === 2}>{localText("Im Editor öffnen", "Ouvrir dans l’éditeur")}</Btn>
         </div>
       </Reveal>
       <Reveal show={p >= 2} className="mt-2.5">
         <p className="flex items-center gap-1.5 text-muted-foreground">
           <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          Die Spieler sehen nichts, bis du den Standard freigibst.
+          {localText("Die Spieler sehen nichts, bis du den Standard freigibst.", "Les joueurs ne voient rien avant le partage.")}
         </p>
       </Reveal>
     </Chrome>
@@ -288,19 +289,19 @@ function ImportScene({ i, p }: { i: number; p: number }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-base font-bold">Playbook</p>
-            <p className="text-[11px] text-muted-foreground">Deine Standards und die Vorlagenbibliothek</p>
+            <p className="text-[11px] text-muted-foreground">{localText("Deine Standards und die Vorlagenbibliothek", "Vos combinaisons et la bibliothèque de modèles")}</p>
           </div>
           <div className="flex gap-2">
             <Btn on={p === 0}>
               <ScanLine className="h-3.5 w-3.5" aria-hidden="true" />
-              Mit KI importieren
+              {localText("Mit KI importieren", "Importer avec l’IA")}
             </Btn>
-            <Btn primary>+ Leeren Standard anlegen</Btn>
+            <Btn primary>{localText("+ Leeren Standard anlegen", "+ Créer une combinaison")}</Btn>
           </div>
         </div>
         <Reveal show={p >= 1} className="absolute inset-x-3 bottom-3 top-20 rounded-lg border border-border bg-card p-3 shadow-2xl sm:inset-x-10 sm:p-4">
-          <p className="font-semibold">Standard mit KI importieren</p>
-          <p className="text-[11px] text-muted-foreground">Übertrage eine Ecke als privaten Entwurf in den Editor.</p>
+          <p className="font-semibold">{localText("Standard mit KI importieren", "Importer avec l’IA")}</p>
+          <p className="text-[11px] text-muted-foreground">{localText("Übertrage eine Ecke als privaten Entwurf in den Editor.", "Importez un corner dans l’éditeur en brouillon privé.")}</p>
         </Reveal>
       </Chrome>
     );
@@ -308,28 +309,28 @@ function ImportScene({ i, p }: { i: number; p: number }) {
 
   if (i === 1) {
     return (
-      <Chrome title="Standard mit KI importieren">
+      <Chrome title={localText("Standard mit KI importieren", "Importer avec l’IA")}>
         <div className="flex gap-2">
           <Btn primary>
             <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-            Foto
+            {localText("Foto", "Photo")}
           </Btn>
           <Btn>
             <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            Text
+            {localText("Text", "Texte")}
           </Btn>
         </div>
         <div className={`mt-3 flex items-center gap-2 rounded-md border border-dashed border-border px-3 py-3 ${hl(p === 0)}`}>
           <Camera className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-          {p >= 1 ? <span className="font-medium">Ecke_Skizze.jpg</span> : <span className="text-muted-foreground">Foto der Skizze wählen</span>}
+          {p >= 1 ? <span className="font-medium">{localText("Ecke_Skizze.jpg", "croquis_corner.jpg")}</span> : <span className="text-muted-foreground">{localText("Foto der Skizze wählen", "Choisir une photo du croquis")}</span>}
           {p >= 1 && <Check className="ml-auto h-4 w-4 text-primary" aria-hidden="true" />}
         </div>
         <Reveal show={p >= 1} className="mt-2.5">
-          <p className="text-[11px] text-muted-foreground">Bildausschnitt und Hinweis: Gestrichelte Pfeile sind Laufwege.</p>
+          <p className="text-[11px] text-muted-foreground">{localText("Bildausschnitt und Hinweis: Gestrichelte Pfeile sind Laufwege.", "Recadrez et précisez que les flèches en pointillé indiquent les courses.")}</p>
         </Reveal>
         <div className="mt-3">
           <Btn primary on={p === 2}>
-            Analysieren
+            {localText("Analysieren", "Analyser")}
           </Btn>
         </div>
       </Chrome>
@@ -337,22 +338,22 @@ function ImportScene({ i, p }: { i: number; p: number }) {
   }
 
   return (
-    <Chrome title="Vorschau des Entwurfs">
+    <Chrome title={localText("Vorschau des Entwurfs", "Aperçu du brouillon")}>
       <div className="grid gap-3 sm:grid-cols-[1.3fr_1fr]">
         <div className="aspect-[100/56] overflow-hidden rounded-md border border-border">
           <MiniPitch phase={p === 0 ? 1 : p === 1 ? 2 : 3} />
         </div>
         <div>
-          <p className="font-medium">Entwurf: Kurze Ecke links</p>
+          <p className="font-medium">{localText("Entwurf: Kurze Ecke links", "Brouillon · Corner court à gauche")}</p>
           <ul className="mt-1.5 space-y-1 text-muted-foreground">
-            <li className={p === 0 ? 'text-foreground' : ''}>Phase 1 · Kurz auf die 10</li>
-            <li className={p === 1 ? 'text-foreground' : ''}>Phase 2 · Rückpass auf die 8</li>
-            <li className={p >= 2 ? 'text-foreground' : ''}>Phase 3 · Flacher Abschluss</li>
+            <li className={p === 0 ? 'text-foreground' : ''}>{localText("Phase 1 · Kurz auf die 10", "Phase 1 · Passe courte au 10")}</li>
+            <li className={p === 1 ? 'text-foreground' : ''}>{localText("Phase 2 · Rückpass auf die 8", "Phase 2 · Remise au 8")}</li>
+            <li className={p >= 2 ? 'text-foreground' : ''}>{localText("Phase 3 · Flacher Abschluss", "Phase 3 · Frappe à ras de terre")}</li>
           </ul>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Btn on={p === 1}>Rollen prüfen</Btn>
+            <Btn on={p === 1}>{localText("Rollen prüfen", "Vérifier les rôles")}</Btn>
             <Btn primary on={p === 2}>
-              {p >= 2 ? 'Im Editor öffnen' : 'Speichern'}
+              {p >= 2 ? localText("Im Editor öffnen", "Ouvrir dans l’éditeur") : localText("Speichern", "Enregistrer")}
             </Btn>
           </div>
         </div>
@@ -373,7 +374,7 @@ export function KiSteps({ guide }: { guide: Guide }) {
   const [visible, setVisible] = useState(true);
   const root = useRef<HTMLDivElement>(null);
   const running = playing && visible && !reduced;
-  const label = guide === 'connect' ? 'Animierte Anleitung: SETPIECE mit Claude verbinden' : 'Animierte Anleitung: Standard mit KI importieren';
+  const label = guide === 'connect' ? localText("Animierte Anleitung: SETPIECE mit Claude verbinden", "Guide animé pour connecter SETPIECE à Claude") : localText("Animierte Anleitung: Standard mit KI importieren", "Guide animé pour importer une combinaison par IA");
 
   useEffect(() => {
     const el = root.current;
@@ -403,7 +404,7 @@ export function KiSteps({ guide }: { guide: Guide }) {
   const still = !running;
 
   return (
-    <div ref={root} role="group" aria-roledescription="Karussell" aria-label={label} className="w-full">
+    <div ref={root} role="group" aria-roledescription={localText("Karussell", "Carrousel")} aria-label={label} className="w-full">
       <div className="relative h-[19rem] sm:h-[21rem]">
         {guide === 'connect' ? <ConnectScene key={step} i={step} p={phase} still={still} /> : <ImportScene key={step} i={step} p={phase} />}
       </div>
@@ -433,7 +434,7 @@ export function KiSteps({ guide }: { guide: Guide }) {
           onClick={() => setPlaying(v => !v)}
           disabled={reduced}
           className="ml-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card hover:bg-muted disabled:opacity-40"
-          aria-label={playing && !reduced ? 'Animation anhalten' : 'Animation abspielen'}
+          aria-label={playing && !reduced ? localText("Animation anhalten", "Mettre en pause") : localText("Animation abspielen", "Lire l’animation")}
         >
           {playing && !reduced ? <Pause className="h-4 w-4" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
         </button>
@@ -444,14 +445,14 @@ export function KiSteps({ guide }: { guide: Guide }) {
             go(0);
           }}
           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-card hover:bg-muted"
-          aria-label="Von vorn beginnen"
+          aria-label={localText("Von vorn beginnen", "Recommencer")}
         >
           <RotateCcw className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
 
       <div className="mt-3 min-h-[5.5rem]" aria-live="polite">
-        <p className="text-xs font-medium text-primary">Schritt {step + 1} von {total}</p>
+        <p className="text-xs font-medium text-primary">{localText("Schritt", "Étape")} {step + 1} {localText("von", "sur")} {total}</p>
         <p className="mt-0.5 text-lg font-semibold leading-snug">{steps[step].title}</p>
         <p className="mt-1 text-sm text-muted-foreground">{steps[step].text}</p>
       </div>

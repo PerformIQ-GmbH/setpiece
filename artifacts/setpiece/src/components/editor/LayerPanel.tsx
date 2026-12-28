@@ -1,14 +1,15 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useEditorStore } from './editorStore';
 import { cn } from '@/lib/utils';
 import { Eye, EyeOff, Lock, Unlock, UserRound, UserX, Circle, Minus, Type, Square } from 'lucide-react';
 
 const LAYERS = [
-  { key: 'team', label: 'Team Players', icon: UserRound },
-  { key: 'opponents', label: 'Opponents', icon: UserX },
-  { key: 'ball', label: 'Ball', icon: Circle },
-  { key: 'actions', label: 'Actions / Paths', icon: Minus },
-  { key: 'zones', label: 'Zones', icon: Square },
-  { key: 'labels', label: 'Labels', icon: Type },
+  { key: 'team', label: localText('Team Players', "Joueurs"), icon: UserRound },
+  { key: 'opponents', label: localText('Opponents', "Adversaires"), icon: UserX },
+  { key: 'ball', label: localText('Ball', "Ballon"), icon: Circle },
+  { key: 'actions', label: localText('Actions / Paths', "Actions / Trajets"), icon: Minus },
+  { key: 'zones', label: localText('Zones', "Zones"), icon: Square },
+  { key: 'labels', label: localText('Labels', "Étiquettes"), icon: Type },
 ];
 
 export function LayerPanel() {
@@ -33,7 +34,7 @@ export function LayerPanel() {
           </span>
           <button
             onClick={() => setVisibility(key, !visibility[key])}
-            title={visibility[key] ? 'Hide layer' : 'Show layer'}
+            title={visibility[key] ? localText('Hide layer', "Masquer le calque") : localText('Show layer', "Afficher le calque")}
             className={cn(
               "w-6 h-6 rounded flex items-center justify-center transition-colors",
               visibility[key]
@@ -45,7 +46,7 @@ export function LayerPanel() {
           </button>
           <button
             onClick={() => setLocked(key, !locked[key])}
-            title={locked[key] ? 'Unlock layer' : 'Lock layer'}
+            title={locked[key] ? localText('Unlock layer', "Déverrouiller le calque") : localText('Lock layer', "Verrouiller le calque")}
             className={cn(
               "w-6 h-6 rounded flex items-center justify-center transition-colors",
               locked[key]

@@ -1,3 +1,4 @@
+import { LANG } from '@/lib/i18n';
 import React, { useState } from 'react';
 import { Link } from 'wouter';
 import { PublicLayout } from '@/components/PublicLayout';
@@ -24,14 +25,14 @@ export default function ForgotPassword() {
 
       if (!res.ok) {
         const data = await res.json();
-        setError('Der Link konnte nicht angefordert werden. Prüfe deine E-Mail und versuche es erneut.');
+        setError((LANG === 'fr' ? 'Impossible de demander le lien. Vérifie ton adresse e-mail et réessaie.' : 'Der Link konnte nicht angefordert werden. Prüfe deine E-Mail und versuche es erneut.'));
         setLoading(false);
         return;
       }
 
       setSent(true);
     } catch {
-      setError('Keine Verbindung. Bitte versuche es erneut.');
+      setError((LANG === 'fr' ? 'Pas de connexion. Réessaie.' : 'Keine Verbindung. Bitte versuche es erneut.'));
     } finally {
       setLoading(false);
     }
@@ -44,21 +45,21 @@ export default function ForgotPassword() {
           {sent ? (
             <div className="text-center py-4">
               <CheckCircle className="h-12 w-12 text-primary mx-auto mb-4" />
-              <h2 className="text-xl font-display font-bold mb-2">Prüfe dein E-Mail-Postfach</h2>
+              <h2 className="text-xl font-display font-bold mb-2">{LANG === 'fr' ? 'Consulte ta messagerie' : 'Prüfe dein E-Mail-Postfach'}</h2>
               <p className="text-sm text-muted-foreground mb-6">
-                Falls für {email} ein Konto besteht, erhältst du einen Link zum Zurücksetzen.
+                {LANG === 'fr' ? 'Si un compte est associé à l’adresse' : 'Falls für'} {email}{LANG === 'fr' ? ', tu recevras un lien pour réinitialiser ton mot de passe.' : ' ein Konto besteht, erhältst du einen Link zum Zurücksetzen.'}
               </p>
               <Link href="/login">
                 <Button variant="outline" className="w-full rounded-lg">
-                  Zur Anmeldung
+                  {LANG === 'fr' ? 'Retour à la connexion' : 'Zur Anmeldung'}
                 </Button>
               </Link>
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-display font-bold text-center mb-2">Passwort zurücksetzen</h2>
+              <h2 className="text-xl font-display font-bold text-center mb-2">{LANG === 'fr' ? 'Réinitialiser le mot de passe' : 'Passwort zurücksetzen'}</h2>
               <p className="text-sm text-muted-foreground text-center mb-6">
-                Gib deine E-Mail-Adresse ein. Du erhältst einen Link zum Zurücksetzen.
+                {LANG === 'fr' ? 'Saisis ton adresse e-mail pour recevoir un lien de réinitialisation.' : 'Gib deine E-Mail-Adresse ein. Du erhältst einen Link zum Zurücksetzen.'}
               </p>
 
               {error && (
@@ -69,10 +70,10 @@ export default function ForgotPassword() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="text-sm font-medium text-muted-foreground mb-1.5 block">E-Mail</label>
+                  <label className="text-sm font-medium text-muted-foreground mb-1.5 block">{LANG === 'fr' ? 'Adresse e-mail' : 'E-Mail'}</label>
                   <input
                     type="email"
-                    aria-label="E-Mail"
+                    aria-label={LANG === 'fr' ? 'Adresse e-mail' : 'E-Mail'}
                   value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="coach@example.com"
@@ -84,7 +85,7 @@ export default function ForgotPassword() {
 
                 <Button type="submit" className="w-full py-2.5 rounded-lg font-semibold" disabled={loading}>
                   {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  Link anfordern
+                  {LANG === 'fr' ? 'Demander le lien' : 'Link anfordern'}
                 </Button>
               </form>
             </>
@@ -93,7 +94,7 @@ export default function ForgotPassword() {
 
         <div className="text-center mt-6">
           <Link href="/login" className="text-sm text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
-            <ArrowLeft className="h-3 w-3" /> Zur Anmeldung
+            <ArrowLeft className="h-3 w-3" /> {LANG === 'fr' ? 'Retour à la connexion' : 'Zur Anmeldung'}
           </Link>
         </div>
       </div>

@@ -10,7 +10,7 @@ import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
 import { TutorialOverlay, resetTutorial } from '@/components/editor/TutorialOverlay';
 import { PLAYER_LIST_TOUR, PLAYER_TASK_TOUR, PLAYER_TASK_TOUR_NO_QUIZ, useGuidedTour } from '@/components/editor/guidedTours';
-import { categoryLabel } from '@/lib/templateFilters';
+import { categoryLabel } from '@/lib/templateLabels';
 
 type Screen = 'identify' | 'overview' | 'detail';
 type PlayerTask = PlayerVariantTask;

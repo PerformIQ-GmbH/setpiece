@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import type { SetPieceTemplate, VideoClip } from '@workspace/api-client-react';
@@ -91,7 +92,7 @@ export function TemplateMedia({ template }: { template: SetPieceTemplate }) {
     <div className="relative h-full w-full">
       <AutoplayClip clip={clip} />
       <span className="pointer-events-none absolute left-2 top-2 flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-bold text-primary-foreground shadow">
-        <Play className="size-3 fill-current" /> Echte Szene
+        <Play className="size-3 fill-current" /> {localText("Echte Szene", "Vidéo du match")}
       </span>
       {clip.title && (
         <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-2.5 pb-2 pt-8 pr-[38%] text-[11px] font-medium leading-tight text-white">

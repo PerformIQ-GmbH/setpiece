@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { CheckCircle2, AlertTriangle, XCircle, ChevronDown, ChevronRight } from 'lucide-react';
@@ -43,7 +44,7 @@ function computeFitIssues(
     if (!assignment) continue; // structural pass already flagged this
 
     const player = playersById.get(assignment.playerId);
-    const playerLabel = player ? `${player.firstName} ${player.lastName}` : 'zugewiesener Spieler';
+    const playerLabel = player ? `${player.firstName} ${player.lastName}` : localText('zugewiesener Spieler', "joueur désigné");
     const curScore = evaluation.currentScore;
     const curBadge = evaluation.currentBadge;
 
@@ -52,7 +53,7 @@ function computeFitIssues(
     if (evaluation.currentMissingProfileData) {
       issues.push({
         severity: 'amber',
-        message: `"${role.name}" — ${playerLabel} hat noch keine vollständigen Profildaten für die Einschätzung`,
+        message: localText(`"${role.name}" — ${playerLabel} hat noch keine vollständigen Profildaten für die Einschätzung`, `« ${role.name} » — Le profil de ${playerLabel} est incomplet. Évaluation impossible.`),
         roleId: role.id,
       });
     }
@@ -60,13 +61,13 @@ function computeFitIssues(
     if (curBadge === 'problem' && curScore != null) {
       issues.push({
         severity: 'red',
-        message: `"${role.name}" — ${playerLabel} passt laut Profilbewertung weniger gut (${curScore}/100)`,
+        message: localText(`"${role.name}" — ${playerLabel} passt laut Profilbewertung weniger gut (${curScore}/100)`, `« ${role.name} » — D’après son profil, ${playerLabel} correspond peu au rôle (${curScore}/100).`),
         roleId: role.id,
       });
     } else if (curBadge === 'review' && curScore != null) {
       issues.push({
         severity: 'amber',
-        message: `"${role.name}" — ${playerLabel} sollte geprüft werden (${curScore}/100)`,
+        message: localText(`"${role.name}" — ${playerLabel} sollte geprüft werden (${curScore}/100)`, `« ${role.name} » — Vérifie le profil de ${playerLabel} (${curScore}/100).`),
         roleId: role.id,
       });
     }
@@ -76,10 +77,10 @@ function computeFitIssues(
     const top = evaluation.candidates.find(c => c.playerId !== assignment.playerId);
     if (curScore != null && top && top.score >= curScore + 15 && (top.badge === 'best' || top.badge === 'good')) {
       const altPlayer = playersById.get(top.playerId);
-      const altLabel = altPlayer ? `${altPlayer.firstName} ${altPlayer.lastName}` : 'ein anderer Spieler';
+      const altLabel = altPlayer ? `${altPlayer.firstName} ${altPlayer.lastName}` : localText('ein anderer Spieler', "un autre joueur");
       issues.push({
         severity: 'amber',
-        message: `"${role.name}" — ${altLabel} passt laut Profilbewertung besser (${top.score} gegenüber ${curScore})`,
+        message: localText(`"${role.name}" — ${altLabel} passt laut Profilbewertung besser (${top.score} gegenüber ${curScore})`, `« ${role.name} » — Le profil de ${altLabel} correspond mieux au rôle (${top.score} contre ${curScore}).`),
         roleId: role.id,
       });
     }
@@ -158,14 +159,14 @@ export function BoardHealth({ roles, assignments, players, teamId, setPieceId }:
       >
         {expanded ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
         <SeverityIcon className="w-3.5 h-3.5" />
-        Noch offen
+        {localText("Noch offen", "À vérifier")}
         {issues.length > 0 && (
           <span className={cn("ml-auto text-[9px] px-1.5 py-0.5 rounded border", severityBg[overallSeverity])}>
-            {issues.length} {issues.length === 1 ? 'Punkt' : 'Punkte'}
+            {issues.length} {issues.length === 1 ? localText('Punkt', "point") : localText('Punkte', "points")}
           </span>
         )}
         {issues.length === 0 && (
-          <span className="ml-auto text-[9px] text-emerald-400/70">Keine offenen Punkte</span>
+          <span className="ml-auto text-[9px] text-emerald-400/70">{localText("Keine offenen Punkte", "Tout est prêt")}</span>
         )}
       </button>
 
@@ -194,7 +195,7 @@ export function BoardHealth({ roles, assignments, players, teamId, setPieceId }:
         <div id="board-health-details" className="px-3 pb-2.5">
           <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-400">
             <CheckCircle2 className="w-3 h-3 shrink-0" />
-            Alle Rollen sind verfügbaren Spielern zugewiesen.
+            {localText("Alle Rollen sind verfügbaren Spielern zugewiesen.", "Tous les rôles sont attribués à des joueurs disponibles.")}
           </div>
         </div>
       )}

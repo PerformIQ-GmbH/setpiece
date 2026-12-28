@@ -30,6 +30,7 @@ function loadEditor(file, dependencies, globals = {}) {
 }
 
 const { useEditorStore: store } = loadEditor('editorStore.ts', {
+  '../../lib/frEditor.ts': { localText: original => original },
   zustand: appRequire('zustand'), './types': editorTypes, './editorInteraction': interaction, './boardVariants.ts': boardVariants,
 });
 const state = () => store.getState();
@@ -309,6 +310,7 @@ function renderControls(file, name, props = {}) {
   const components = loadEditor(file, {
     react, 'react/jsx-runtime': appRequire('react/jsx-runtime'), 'react-dom': { createPortal: node => node },
     './editorStore': { useEditorStore }, './types': editorTypes,
+    '../../lib/frEditor.ts': { localText: original => original },
     './editorInteraction': interaction,
     '@/lib/utils': { cn: (...classes) => classes.filter(Boolean).join(' ') },
     '@/hooks/use-confirm': { useConfirm: () => async () => true },

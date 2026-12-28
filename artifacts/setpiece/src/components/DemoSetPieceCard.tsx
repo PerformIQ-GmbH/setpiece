@@ -2,7 +2,7 @@ import { Link } from 'wouter';
 import { ArrowRight } from 'lucide-react';
 import { SetPieceStage } from '@/components/SetPieceStage';
 import { demoPlayers, type demoSetPieces, demoTeam } from '@/lib/demo-fixture';
-import { categoryLabel } from '@/lib/templateFilters';
+import { categoryLabel } from '@/lib/templateLabels';
 
 export function DemoSetPieceCard({ piece }: { piece: (typeof demoSetPieces)[number] }) {
   return <Link href={`/demo/teams/${demoTeam.id}/set-pieces/${piece.id}/editor`} className="group block overflow-hidden rounded-xl border border-border bg-card hover:border-primary/50">

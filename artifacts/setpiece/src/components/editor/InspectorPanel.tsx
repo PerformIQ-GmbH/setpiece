@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { useState, useRef, useEffect, useMemo, useId } from 'react';
 import { useEditorStore } from './editorStore';
 import { ANNOTATION_COLORS, ACTION_SEMANTICS } from './types';
@@ -158,7 +159,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
     const a = assignments.find(a => a.playerId === playerId && a.roleId !== currentRoleId);
     if (!a) return null;
     const role = roles.find(r => r.id === a.roleId);
-    return role?.name ?? 'eine andere Rolle';
+    return role?.name ?? localText('eine andere Rolle', "un autre rôle");
   };
 
   return (
@@ -178,7 +179,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
           className="flex min-w-0 flex-1 items-center gap-1.5 px-2 py-1.5 text-left pointer-coarse:min-h-11"
         >
           <span className={cn("flex-1 truncate", selectedPlayer && "text-foreground")}>
-            {selectedPlayer ? `${selectedPlayer.shirtNumber ? `#${selectedPlayer.shirtNumber} ` : ''}${selectedPlayer.firstName} ${selectedPlayer.lastName}` : 'Noch nicht zugewiesen'}
+            {selectedPlayer ? `${selectedPlayer.shirtNumber ? `#${selectedPlayer.shirtNumber} ` : ''}${selectedPlayer.firstName} ${selectedPlayer.lastName}` : localText('Noch nicht zugewiesen', "Non attribué")}
           </span>
           <ChevronDown className="w-3 h-3 text-muted-foreground shrink-0" />
         </button>
@@ -187,7 +188,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
             type="button"
             onPointerDown={(e) => { e.stopPropagation(); }}
             onClick={(e) => { e.stopPropagation(); choose(''); }}
-            aria-label="Spielerzuweisung entfernen"
+            aria-label={localText("Spielerzuweisung entfernen", "Retirer le joueur")}
             className="p-1.5 pointer-coarse:p-3.5 text-muted-foreground hover:text-red-400 transition-colors touch-manipulation"
           >
             <X className="w-4 h-4" />
@@ -204,7 +205,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               ref={inputRef}
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Name oder Nummer suchen …"
+              placeholder={localText("Name oder Nummer suchen …", "Rechercher par nom ou numéro…")}
               className="flex-1 bg-transparent text-[11px] pointer-coarse:text-base text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
@@ -216,7 +217,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
                 !value ? "text-primary font-medium" : "text-muted-foreground",
               )}
             >
-              Noch nicht zugewiesen
+              {localText("Noch nicht zugewiesen", "Non attribué")}
             </button>
             {filteredPlayers.map(p => {
               const takenByRoleName = getAssignedRoleName(p.id);
@@ -248,21 +249,21 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
                     return (
                       <span
                         className={cn('flex items-center gap-1 px-1.5 py-px rounded-full border text-[8px] font-bold uppercase tracking-wider shrink-0', style.bg, style.text, style.ring)}
-                        title={hasProfileData(p) ? `${style.label} · ${fit.score}/100` : 'Profil unvollständig'}
+                        title={hasProfileData(p) ? `${style.label} · ${fit.score}/100` : localText('Profil unvollständig', "Profil incomplet")}
                       >
                         <span className={cn('w-1 h-1 rounded-full', style.dot)} />
-                        {hasProfileData(p) ? <>{style.label}<span className="opacity-70 font-mono">{fit.score}</span></> : 'Profil unvollständig'}
+                        {hasProfileData(p) ? <>{style.label}<span className="opacity-70 font-mono">{fit.score}</span></> : localText('Profil unvollständig', "Profil incomplet")}
                       </span>
                     );
                   })()}
                   {p.status === 'injured' && (
-                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">Verletzt</span>
+                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">{localText("Verletzt", "Blessé")}</span>
                   )}
                   {p.status === 'suspended' && (
-                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">Gesperrt</span>
+                    <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">{localText("Gesperrt", "Suspendu")}</span>
                   )}
                   {isTaken && !isCurrent && (
-                    <span className="text-[8px] text-muted-foreground shrink-0 truncate max-w-[80px]" title={`Taken by: ${takenByRoleName}`}>
+                    <span className="text-[8px] text-muted-foreground shrink-0 truncate max-w-[80px]" title={localText(`Taken by: ${takenByRoleName}`, `Déjà attribué : ${takenByRoleName}`)}>
                       {takenByRoleName}
                     </span>
                   )}
@@ -270,7 +271,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
               );
             })}
             {filteredPlayers.length === 0 && (
-              <div className="px-2 py-3 text-[11px] text-muted-foreground text-center">Keine Spieler gefunden</div>
+              <div className="px-2 py-3 text-[11px] text-muted-foreground text-center">{localText("Keine Spieler gefunden", "Aucun joueur trouvé")}</div>
             )}
           </div>
         </div>
@@ -372,13 +373,13 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
   const steps = useEditorStore((s) => s.steps);
 
   const typeLabels: Record<string, string> = {
-    run_path: 'Laufweg',
-    curved_run: 'Gebogener Lauf',
-    pass_line: 'Pass',
-    curved_cross: 'Gebogener Pass',
-    zone_circle: 'Kreiszone',
-    zone_rect: 'Rechteckzone',
-    label: 'Beschriftung',
+    run_path: localText('Laufweg', "Course"),
+    curved_run: localText('Gebogener Lauf', "Course en courbe"),
+    pass_line: localText('Pass', "Passe"),
+    curved_cross: localText('Gebogener Pass', "Passe enroulée"),
+    zone_circle: localText('Kreiszone', "Zone circulaire"),
+    zone_rect: localText('Rechteckzone', "Zone rectangulaire"),
+    label: localText('Beschriftung', "Texte"),
   };
 
   const semanticHint = ACTION_SEMANTICS[annotation.type]?.description;
@@ -389,7 +390,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         <h2 className="font-display font-bold text-sm flex items-center gap-2">
           <Layers className="w-4 h-4 text-primary" /> {typeLabels[annotation.type] || annotation.type}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Auswahl entfernen" className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+        <Button size="sm" variant="ghost" onClick={onDelete} aria-label={localText("Auswahl entfernen", "Désélectionner")} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
       </div>
@@ -402,9 +403,9 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         )}
 
         {annotation.type === 'label' && (
-          <CollapsibleSection title="Text">
+          <CollapsibleSection title={localText("Text", "Texte")}>
             <input
-              aria-label="Text"
+              aria-label={localText("Text", "Texte")}
               value={annotation.label || ''}
               onChange={(e) => onUpdate({ label: e.target.value }, true)}
               className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
@@ -412,13 +413,13 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
           </CollapsibleSection>
         )}
 
-        <CollapsibleSection title="Farbe">
+        <CollapsibleSection title={localText("Farbe", "Couleur")}>
           <div className="flex flex-wrap gap-1.5">
             {ANNOTATION_COLORS.map((c, index) => (
               <button
                 key={c}
-                title={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
-                aria-label={`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`}
+                title={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
+                aria-label={localText(`Farbe: ${['Weiss', 'Grün', 'Rot', 'Blau', 'Orange', 'Violett', 'Pink', 'Türkis'][index]}`, `Couleur : ${['Blanc', 'Vert', 'Rouge', 'Bleu', 'Orange', 'Violet', 'Rose', 'Turquoise'][index]}`)}
                 onClick={() => onUpdate({ color: c })}
                 className={cn(
                   "w-7 h-7 rounded-full border-2 transition-all",
@@ -433,53 +434,53 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         {!['label', 'zone_circle', 'zone_rect'].includes(annotation.type) && (() => {
           const isSemantic = ['run_path', 'curved_run', 'pass_line', 'curved_cross'].includes(annotation.type);
           return (
-            <CollapsibleSection title="Linienstil">
+            <CollapsibleSection title={localText("Linienstil", "Style du trait")}>
               <div className="space-y-3">
                 {isSemantic ? (
                   <button
                     onClick={() => { const conversions: Record<string, AnnotationType> = { run_path: 'pass_line', pass_line: 'run_path', curved_run: 'curved_cross', curved_cross: 'curved_run' }; const type = conversions[annotation.type]; onUpdate({ type, dashed: type === 'run_path' || type === 'curved_run', arrowhead: true }); }}
                     className="min-h-10 px-3 rounded border border-border text-xs font-semibold hover:bg-secondary"
-                  >{annotation.type === 'run_path' || annotation.type === 'curved_run' ? 'In Pass umwandeln' : 'In Lauf umwandeln'}</button>
+                  >{annotation.type === 'run_path' || annotation.type === 'curved_run' ? localText('In Pass umwandeln', "Convertir en passe") : localText('In Lauf umwandeln', "Convertir en course")}</button>
                 ) : (
                   <>
                     <div className="space-y-1">
-                      <label className="text-[10px] text-muted-foreground">Linienstil</label>
+                      <label className="text-[10px] text-muted-foreground">{localText("Linienstil", "Style du trait")}</label>
                       <div className="flex gap-2">
                         <button
                           onClick={() => onUpdate({ dashed: false })}
                           className={cn("flex-1 py-1.5 rounded border text-xs font-semibold transition-all",
                             !annotation.dashed ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                         >
-                          Durchgezogen
+                          {localText("Durchgezogen", "Trait plein")}
                         </button>
                         <button
                           onClick={() => onUpdate({ dashed: true })}
                           className={cn("flex-1 py-1.5 rounded border text-xs font-semibold transition-all",
                             annotation.dashed ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                         >
-                          Gestrichelt
+                          {localText("Gestrichelt", "Pointillés")}
                         </button>
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] text-muted-foreground">Pfeilspitze</label>
+                      <label className="text-[10px] text-muted-foreground">{localText("Pfeilspitze", "Pointe de flèche")}</label>
                       <button
                         onClick={() => onUpdate({ arrowhead: !annotation.arrowhead })}
                         className={cn("px-3 py-1.5 rounded border text-xs font-semibold transition-all",
                           annotation.arrowhead ? "bg-primary/20 border-primary text-primary" : "border-border text-muted-foreground hover:border-muted-foreground")}
                       >
-                        {annotation.arrowhead ? 'Ein' : 'Aus'}
+                        {annotation.arrowhead ? localText('Ein', "Oui") : localText('Aus', "Non")}
                       </button>
                     </div>
                   </>
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground">Linienstärke</label>
+                  <label className="text-[10px] text-muted-foreground">{localText("Linienstärke", "Épaisseur")}</label>
                   <input
                     type="range" min={1} max={8} step={0.5}
-                    aria-label="Linienstärke"
+                    aria-label={localText("Linienstärke", "Épaisseur")}
                     value={annotation.strokeWidth}
                     onChange={(e) => onUpdate({ strokeWidth: Number(e.target.value) }, true)}
                     className="w-full accent-primary"
@@ -491,40 +492,40 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
         })()}
 
         {(annotation.type === 'run_path' || annotation.type === 'curved_run' || annotation.type === 'pass_line' || annotation.type === 'curved_cross') && (
-          <CollapsibleSection title="Wechsel anzeigen">
+          <CollapsibleSection title={localText("Wechsel anzeigen", "Afficher les permutations")}>
             <div className="space-y-1">
               <button
                 onClick={() => onUpdate({ ghost: !annotation.ghost })}
                 className={cn("w-full py-1.5 rounded border text-xs font-semibold transition-all",
                   annotation.ghost ? "bg-blue-500/20 border-blue-500/30 text-blue-400" : "border-border text-muted-foreground hover:border-muted-foreground")}
               >
-                {annotation.ghost ? 'Wechsel hervorgehoben' : 'Wechsel hervorheben'}
+                {annotation.ghost ? localText('Wechsel hervorgehoben', "Permutations en évidence") : localText('Wechsel hervorheben', "Mettre en évidence les permutations")}
               </button>
-              <p className="text-[9px] text-muted-foreground">Halbtransparente blaue Linie für Wechselbewegungen</p>
+              <p className="text-[9px] text-muted-foreground">{localText("Halbtransparente blaue Linie für Wechselbewegungen", "Ligne bleue translucide pour les permutations")}</p>
             </div>
           </CollapsibleSection>
         )}
 
         {roles && roles.length > 0 && (annotation.type === 'run_path' || annotation.type === 'curved_run') && (
-          <CollapsibleSection title="Mit Rolle verknüpfen">
+          <CollapsibleSection title={localText("Mit Rolle verknüpfen", "Lier à un rôle")}>
             <div className="space-y-1">
               <select
                 value={annotation.linkedRoleId || ''}
                 onChange={(e) => onUpdate({ linkedRoleId: e.target.value || undefined })}
                 className="w-full bg-secondary border border-border rounded-lg px-2 py-1.5 text-[11px] text-foreground focus:outline-none focus:border-primary"
               >
-                <option value="">Keine Rolle – freie Zeichnung</option>
+                <option value="">{localText("Keine Rolle – freie Zeichnung", "Aucun rôle – dessin libre")}</option>
                 {roles.map(r => (
                   <option key={r.id} value={r.id}>{r.name}</option>
                 ))}
               </select>
-              <p className="text-[10px] text-muted-foreground">Nur die gewählte Rolle bewegt sich entlang dieses Laufwegs.</p>
+              <p className="text-[10px] text-muted-foreground">{localText("Nur die gewählte Rolle bewegt sich entlang dieses Laufwegs.", "Seul le rôle sélectionné suit cette course.")}</p>
             </div>
           </CollapsibleSection>
         )}
 
         {steps.length > 1 && (
-          <CollapsibleSection title="Phase">
+          <CollapsibleSection title={localText("Phase", "Étape")}>
             <div className="space-y-1">
               <select
                 value={annotation.stepId || ''}
@@ -535,7 +536,7 @@ function AnnotationInspector({ annotation, onUpdate, onDelete, roles }: {
                   <option key={st.id} value={st.id}>{idx + 1}. {st.label}</option>
                 ))}
               </select>
-              <p className="text-[9px] text-muted-foreground">Diese Zeichnung erscheint in der gewählten Phase.</p>
+              <p className="text-[9px] text-muted-foreground">{localText("Diese Zeichnung erscheint in der gewählten Phase.", "Ce dessin apparaît à l’étape sélectionnée.")}</p>
             </div>
           </CollapsibleSection>
         )}
@@ -603,7 +604,7 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-white/[0.06] bg-white/[0.02]">
         <div className="flex items-center gap-3">
-          <button onClick={onBack} aria-label="Zur Rollenliste" className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0">
+          <button onClick={onBack} aria-label={localText("Zur Rollenliste", "Retour aux rôles")} className="w-8 h-8 rounded-lg bg-white/[0.06] flex items-center justify-center text-muted-foreground hover:text-white transition-colors shrink-0">
             <ArrowLeft className="w-4 h-4" />
           </button>
           <div className={cn(
@@ -630,23 +631,23 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
             ) : (
               <h2 className="font-display font-bold text-sm text-white">
                 <button type="button" className="block max-w-full truncate hover:text-primary"
-                  onClick={() => setEditing(true)} title="Umbenennen">{role.name}</button>
+                  onClick={() => setEditing(true)} title={localText("Umbenennen", "Renommer")}>{role.name}</button>
               </h2>
             )}
-            <p className="text-[10px] text-muted-foreground mt-0.5">{assignment ? 'Zugewiesen' : 'Noch nicht zugewiesen'}</p>
+            <p className="text-[10px] text-muted-foreground mt-0.5">{assignment ? localText('Zugewiesen', "Attribué") : localText('Noch nicht zugewiesen', "Non attribué")}</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5 mt-3 ml-11">
-          <Button size="sm" variant="ghost" onClick={onDuplicateRole} className="h-7 text-muted-foreground hover:text-white text-[10px] gap-1" title="Rolle duplizieren">
-            <Copy className="w-3 h-3" /> Duplizieren
+          <Button size="sm" variant="ghost" onClick={onDuplicateRole} className="h-7 text-muted-foreground hover:text-white text-[10px] gap-1" title={localText("Rolle duplizieren", "Dupliquer le rôle")}>
+            <Copy className="w-3 h-3" /> {localText("Duplizieren", "Dupliquer")}
           </Button>
           <Button size="sm" variant="ghost" onClick={onDeleteRole} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10 text-[10px] gap-1">
-            <Trash2 className="w-3 h-3" /> Löschen
+            <Trash2 className="w-3 h-3" /> {localText("Löschen", "Supprimer")}
           </Button>
         </div>
       </div>
       <div className="flex-1 overflow-y-auto">
-        <CollapsibleSection title="Zuweisung" icon={Users}>
+        <CollapsibleSection title={localText("Zuweisung", "Attribution")} icon={Users}>
           <PlayerCombobox
             players={players}
             assignments={assignments}
@@ -660,12 +661,12 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
           {!assignment && (
             <p className="text-[9px] text-amber-300 mt-2 flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              Weise dieser Rolle einen Spieler aus dem Kader zu.
+              {localText("Weise dieser Rolle einen Spieler aus dem Kader zu.", "Choisis un joueur de l’effectif pour ce rôle.")}
             </p>
           )}
         </CollapsibleSection>
 
-        <CollapsibleSection title="Ersatzspieler" defaultOpen={!!assignment?.backupPlayerId}>
+        <CollapsibleSection title={localText("Ersatzspieler", "Remplaçant")} defaultOpen={!!assignment?.backupPlayerId}>
           <PlayerCombobox
             players={players}
             assignments={assignments}
@@ -676,71 +677,71 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
             teamId={teamId}
             setPieceId={setPieceId}
           />
-          <p className="text-[9px] text-muted-foreground mt-2">Optionaler Ersatz bei Ausfall des vorgesehenen Spielers</p>
+          <p className="text-[9px] text-muted-foreground mt-2">{localText("Optionaler Ersatz bei Ausfall des vorgesehenen Spielers", "Remplaçant facultatif si le titulaire est indisponible")}</p>
         </CollapsibleSection>
 
         {onUpdateRoleField && (
-          <CollapsibleSection title="Auftrag für diese Variante" defaultOpen={!!(role.description || role.coachingPoint)}>
+          <CollapsibleSection title={localText("Auftrag für diese Variante", "Mission pour cette variante")} defaultOpen={!!(role.description || role.coachingPoint)}>
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <label htmlFor={`${roleNoteId}-task`} className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Spielerauftrag</label>
+                <label htmlFor={`${roleNoteId}-task`} className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{localText("Spielerauftrag", "Mission du joueur")}</label>
                 <textarea
                   id={`${roleNoteId}-task`}
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
                   onBlur={commitDescription}
-                  placeholder="Was soll der Spieler tun?"
+                  placeholder={localText("Was soll der Spieler tun?", "Que doit faire le joueur ?")}
                   rows={2}
                   className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20 resize-none transition-all"
                 />
               </div>
               <div className="space-y-1.5">
-                <label htmlFor={`${roleNoteId}-coaching`} className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Trainerhinweis</label>
+                <label htmlFor={`${roleNoteId}-coaching`} className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{localText("Trainerhinweis", "Consigne de l’entraîneur")}</label>
                 <textarea
                   id={`${roleNoteId}-coaching`}
                   value={editCoachingPoint}
                   onChange={(e) => setEditCoachingPoint(e.target.value)}
                   onBlur={commitCoachingPoint}
-                  placeholder="Worauf soll der Spieler achten?"
+                  placeholder={localText("Worauf soll der Spieler achten?", "À quoi le joueur doit-il faire attention ?")}
                   rows={2}
                   className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary/40 focus:ring-2 focus:ring-primary/20 resize-none transition-all"
                 />
-                <p className="text-[10px] text-muted-foreground">Nach der Veröffentlichung sieht der Spieler diesen Auftrag für die Variante.</p>
+                <p className="text-[10px] text-muted-foreground">{localText("Nach der Veröffentlichung sieht der Spieler diesen Auftrag für die Variante.", "Une fois la variante publiée, le joueur verra cette mission.")}</p>
               </div>
             </div>
           </CollapsibleSection>
         )}
 
         {player && (
-          <CollapsibleSection title="Spielerdetails">
+          <CollapsibleSection title={localText("Spielerdetails", "Fiche du joueur")}>
             <div className="space-y-2 p-2.5 rounded-xl bg-background border border-border">
               <div className="grid grid-cols-2 gap-2 text-[11px]">
                 <div>
-                  <span className="text-muted-foreground">Name</span>
+                  <span className="text-muted-foreground">{localText("Name", "Nom")}</span>
                   <p className="text-white font-medium">{player.firstName} {player.lastName}</p>
                 </div>
                 {player.shirtNumber && (
                   <div>
-                    <span className="text-muted-foreground">Nummer</span>
+                    <span className="text-muted-foreground">{localText("Nummer", "Numéro")}</span>
                     <p className="text-primary font-bold">#{player.shirtNumber}</p>
                   </div>
                 )}
                 {player.dominantFoot && (
                   <div>
-                    <span className="text-muted-foreground">Starker Fuss</span>
-                    <p className="text-white">{({ left: 'Links', right: 'Rechts', both: 'Beide' } as Record<string, string>)[player.dominantFoot] ?? player.dominantFoot}</p>
+                    <span className="text-muted-foreground">{localText("Starker Fuss", "Pied fort")}</span>
+                    <p className="text-white">{({ left: localText('Links', "Gauche"), right: localText('Rechts', "Droit"), both: localText('Beide', "Les deux") } as Record<string, string>)[player.dominantFoot] ?? player.dominantFoot}</p>
                   </div>
                 )}
                 {player.height && (
                   <div>
-                    <span className="text-muted-foreground">Grösse</span>
+                    <span className="text-muted-foreground">{localText("Grösse", "Taille")}</span>
                     <p className="text-white">{player.height}cm</p>
                   </div>
                 )}
               </div>
               {player.status === 'injured' && (
                 <div className="flex items-center gap-1 px-2 py-1 rounded bg-red-500/10 border border-red-500/20">
-                  <span className="text-[9px] text-red-400 font-medium">Verletzt</span>
+                  <span className="text-[9px] text-red-400 font-medium">{localText("Verletzt", "Blessé")}</span>
                 </div>
               )}
               {player.tags && player.tags.length > 0 && (
@@ -770,11 +771,11 @@ function RoleMarkerInspector({ role, assignment, player, linkedAnnotations, play
         </CollapsibleSection>
 
         {linkedAnnotations.length > 0 && (
-          <CollapsibleSection title={`Verknüpfte Wege (${linkedAnnotations.length})`} defaultOpen={false}>
+          <CollapsibleSection title={localText(`Verknüpfte Wege (${linkedAnnotations.length})`, `Trajets liés (${linkedAnnotations.length})`)} defaultOpen={false}>
             {linkedAnnotations.map(a => (
               <div key={a.id} className="text-[10px] text-muted-foreground flex items-center gap-1.5 py-0.5">
                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: a.color }} />
-                {a.type === 'run_path' ? 'Laufweg' : 'Gebogener Lauf'} ({a.points.length} Punkte)
+                {a.type === 'run_path' ? localText('Laufweg', "Course") : localText('Gebogener Lauf', "Course en courbe")} ({a.points.length} {localText("Punkte)", "points)")}
               </div>
             ))}
           </CollapsibleSection>
@@ -789,7 +790,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
   onUpdate: (updates: Partial<EntityMarker>, typing?: boolean) => void;
   onDelete: () => void;
 }) {
-  const typeLabels = { opponent: 'Gegner', goalkeeper: 'Torwart', ball: 'Ball' };
+  const typeLabels = { opponent: localText('Gegner', "Adversaire"), goalkeeper: localText('Torwart', "Gardien"), ball: localText('Ball', "Ballon") };
 
   return (
     <div className="flex flex-col h-full">
@@ -797,29 +798,29 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
         <h2 className="font-display font-bold text-sm flex items-center gap-2">
           <Layers className="w-4 h-4 text-primary" /> {typeLabels[entity.type]}
         </h2>
-        <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Auswahl entfernen" className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
+        <Button size="sm" variant="ghost" onClick={onDelete} aria-label={localText("Auswahl entfernen", "Désélectionner")} className="h-7 text-red-400 hover:text-red-300 hover:bg-red-500/10">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
       </div>
       <div className="flex-1 overflow-y-auto">
         {entity.type !== 'ball' ? (
           <>
-            <CollapsibleSection title="Details">
+            <CollapsibleSection title={localText("Details", "Détails")}>
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground">Rückennummer</label>
+                  <label className="text-[10px] text-muted-foreground">{localText("Rückennummer", "Numéro de maillot")}</label>
                   <input
                     type="number" min={1} max={99}
-                    aria-label="Rückennummer"
+                    aria-label={localText("Rückennummer", "Numéro de maillot")}
                     value={entity.shirtNumber ?? ''}
                     onChange={(e) => onUpdate({ shirtNumber: e.target.value ? Number(e.target.value) : undefined }, true)}
                     className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] text-muted-foreground">Beschriftung</label>
+                  <label className="text-[10px] text-muted-foreground">{localText("Beschriftung", "Texte")}</label>
                   <input
-                    aria-label="Beschriftung"
+                    aria-label={localText("Beschriftung", "Texte")}
                     value={entity.label || ''}
                     onChange={(e) => onUpdate({ label: e.target.value }, true)}
                     className="w-full bg-secondary border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary"
@@ -830,7 +831,7 @@ function EntityInspector({ entity, onUpdate, onDelete }: {
           </>
         ) : (
           <div className="p-4 text-center">
-            <p className="text-[11px] text-muted-foreground">Ziehe den Ball an die gewünschte Position.</p>
+            <p className="text-[11px] text-muted-foreground">{localText("Ziehe den Ball an die gewünschte Position.", "Fais glisser le ballon à l’endroit souhaité.")}</p>
           </div>
         )}
       </div>
@@ -875,7 +876,7 @@ function RoleFitSection({
         },
         onError: (err) => {
           if (cancelled) return;
-          setError(err instanceof Error ? err.message : 'Vorschläge konnten nicht geladen werden');
+          setError(err instanceof Error ? err.message : localText('Vorschläge konnten nicht geladen werden', "Impossible de charger les suggestions"));
         },
       },
     );
@@ -898,11 +899,11 @@ function RoleFitSection({
   const isLoading = suggest.isPending && !data;
 
   return (
-    <CollapsibleSection title="Eignung für die Rolle" icon={Sparkles} defaultOpen>
+    <CollapsibleSection title={localText("Eignung für die Rolle", "Adéquation au rôle")} icon={Sparkles} defaultOpen>
       <div className="space-y-3 p-2.5 rounded-xl bg-background border border-border" data-testid={`role-fit-${roleId}`}>
         {isLoading && (
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-            <Loader2 className="w-3.5 h-3.5 animate-spin" /> Eignung wird ermittelt …
+            <Loader2 className="w-3.5 h-3.5 animate-spin" /> {localText("Eignung wird ermittelt …", "Évaluation en cours…")}
           </div>
         )}
         {error && !isLoading && (
@@ -914,7 +915,7 @@ function RoleFitSection({
             {/* Current assignment fit */}
             <div className="space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Aktuell</span>
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{localText("Aktuell", "Actuellement")}</span>
                 <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{classLabel}</span>
               </div>
               {currentPlayerId && currentBadge && data.currentScore != null ? (
@@ -925,7 +926,7 @@ function RoleFitSection({
                   </span>
                 </div>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Noch kein Spieler zugewiesen.</p>
+                <p className="text-[11px] text-muted-foreground">{localText("Noch kein Spieler zugewiesen.", "Aucun joueur attribué.")}</p>
               )}
               {data.currentReasons.slice(0, 2).map((r, i) => (
                 <p key={`r-${i}`} className="text-[10px] text-emerald-400/90 leading-snug">+ {r}</p>
@@ -939,7 +940,7 @@ function RoleFitSection({
             {alternatives.length > 0 && (
               <div className="space-y-2 pt-2 border-t border-white/[0.05]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Beste Alternativen</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{localText("Beste Alternativen", "Meilleures alternatives")}</span>
                   {bestAlternative && bestAlternative.playerId !== currentPlayerId && (
                     <Button
                       size="sm"
@@ -948,7 +949,7 @@ function RoleFitSection({
                       className="h-6 px-2 text-[10px] text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10"
                       data-testid={`assign-best-${roleId}`}
                     >
-                      <Wand2 className="w-3 h-3 mr-1" /> Besten zuweisen
+                      <Wand2 className="w-3 h-3 mr-1" /> {localText("Besten zuweisen", "Choisir le meilleur profil")}
                     </Button>
                   )}
                 </div>
@@ -965,11 +966,11 @@ function RoleFitSection({
                       >
                         {p?.shirtNumber && <span className="font-mono text-[10px] text-muted-foreground">#{p.shirtNumber}</span>}
                         <span className="text-[11px] text-white truncate flex-1 min-w-0">
-                          {p ? `${p.firstName} ${p.lastName}` : 'Unbekannter Spieler'}
+                          {p ? `${p.firstName} ${p.lastName}` : localText('Unbekannter Spieler', "Joueur inconnu")}
                         </span>
                         <span className={cn('flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-bold uppercase tracking-wider shrink-0', style.bg, style.text, style.ring)}>
                           <span className={cn('w-1.5 h-1.5 rounded-full', style.dot)} />
-                          {hasProfileData(p) ? c.score : 'Profil unvollständig'}
+                          {hasProfileData(p) ? c.score : localText('Profil unvollständig', "Profil incomplet")}
                         </span>
                       </button>
                     );
@@ -979,7 +980,7 @@ function RoleFitSection({
             )}
 
             {alternatives.length === 0 && currentPlayerId && (
-              <p className="text-[10px] text-muted-foreground pt-1">Keine besser geeigneten Spieler im Kader.</p>
+              <p className="text-[10px] text-muted-foreground pt-1">{localText("Keine besser geeigneten Spieler im Kader.", "Aucun joueur de l’effectif ne correspond mieux au rôle.")}</p>
             )}
           </>
         )}
@@ -1005,10 +1006,10 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
     <>
       <div className="p-4 border-b border-white/[0.06] bg-white/[0.02] flex justify-between items-center">
         <h2 className="font-display font-bold text-sm flex items-center gap-2">
-          <Users className="w-4 h-4 text-primary" /> Rollen <span className="text-muted-foreground font-normal">({roles.length})</span>
+          <Users className="w-4 h-4 text-primary" /> {localText("Rollen", "Rôles")} <span className="text-muted-foreground font-normal">({roles.length})</span>
         </h2>
         <Button size="sm" variant="outline" onClick={onAddRole} className="h-7 text-xs rounded-lg">
-          <Plus className="w-3.5 h-3.5 mr-1" /> Hinzufügen
+          <Plus className="w-3.5 h-3.5 mr-1" /> {localText("Hinzufügen", "Ajouter")}
         </Button>
       </div>
 
@@ -1020,9 +1021,9 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
             <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mb-4">
               <UserRound className="w-6 h-6 text-primary" />
             </div>
-            <p className="text-sm text-white font-semibold mb-1">Noch keine Rollen</p>
+            <p className="text-sm text-white font-semibold mb-1">{localText("Noch keine Rollen", "Aucun rôle")}</p>
             <p className="text-[11px] text-muted-foreground max-w-[200px] leading-relaxed">
-              Füge eine Rolle hinzu oder platziere mit dem Spieler-Werkzeug die erste Rolle auf dem Feld.
+              {localText("Füge eine Rolle hinzu oder platziere mit dem Spieler-Werkzeug die erste Rolle auf dem Feld.", "Ajoute un rôle ou utilise l’outil Joueur pour placer le premier rôle sur le terrain.")}
             </p>
           </div>
         )}
@@ -1053,13 +1054,13 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
                   <button
                     onClick={(e) => { e.stopPropagation(); onDuplicateRole(role.id); }}
                     className="text-muted-foreground hover:text-white p-0.5"
-                    title="Rolle duplizieren"
+                    title={localText("Rolle duplizieren", "Dupliquer le rôle")}
                   >
                     <Copy className="w-3 h-3" />
                   </button>
                   <button
                     onClick={(e) => { e.stopPropagation(); onDeleteRole(role.id); }}
-                    title="Rolle löschen"
+                    title={localText("Rolle löschen", "Supprimer le rôle")}
                     className="text-muted-foreground hover:text-destructive p-0.5"
                   >
                     <Trash2 className="w-3 h-3" />
@@ -1079,7 +1080,7 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
                 />
                 {!assignment && (
                   <div className="flex items-center gap-1 mt-1 px-1 py-0.5 rounded bg-amber-500/10 border border-amber-500/20">
-                    <span className="text-[8px] text-amber-300 font-medium">Noch nicht zugewiesen</span>
+                    <span className="text-[8px] text-amber-300 font-medium">{localText("Noch nicht zugewiesen", "Non attribué")}</span>
                   </div>
                 )}
                 {assignedPlayer && (
@@ -1088,7 +1089,7 @@ function RolesPanel({ roles, assignments, players, activeRoleId, onRoleClick, on
                       <span className="text-[8px] px-1 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">#{assignedPlayer.shirtNumber}</span>
                     )}
                     {assignedPlayer.status === 'injured' && (
-                      <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">Verletzt</span>
+                      <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20">{localText("Verletzt", "Blessé")}</span>
                     )}
                   </div>
                 )}

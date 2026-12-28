@@ -1,3 +1,4 @@
+import { localText } from '../../lib/frEditor.ts';
 import { loadBoardData } from './boardVariants.ts';
 
 export type EditorTool =
@@ -163,14 +164,14 @@ export const ADVANCED_TOOLS: EditorTool[] = [
 ];
 
 export const ACTION_SEMANTICS: Record<string, { label: string; description: string; style: string }> = {
-  run_path: { label: 'Laufweg', description: 'Die gestrichelte Linie zeigt den Laufweg.', style: 'dashed' },
-  curved_run: { label: 'Gebogener Lauf', description: 'Die gestrichelte Kurve zeigt den Laufweg.', style: 'dashed' },
-  pass_line: { label: 'Pass', description: 'Die durchgezogene Linie zeigt den Pass.', style: 'solid' },
-  curved_cross: { label: 'Flanke', description: 'Die durchgezogene Kurve zeigt die Flanke.', style: 'solid' },
+  run_path: { label: localText('Laufweg', 'Course'), description: localText('Die gestrichelte Linie zeigt den Laufweg.', 'Le trait en pointillés indique la course.'), style: 'dashed' },
+  curved_run: { label: localText('Gebogener Lauf', 'Course en courbe'), description: localText('Die gestrichelte Kurve zeigt den Laufweg.', 'La courbe en pointillés indique la course.'), style: 'dashed' },
+  pass_line: { label: localText('Pass', 'Passe'), description: localText('Die durchgezogene Linie zeigt den Pass.', 'Le trait plein indique la passe.'), style: 'solid' },
+  curved_cross: { label: localText('Flanke', 'Centre'), description: localText('Die durchgezogene Kurve zeigt die Flanke.', 'La courbe en trait plein indique le centre.'), style: 'solid' },
 };
 
 export function createDefaultStep(): AnimationStep {
-  return { id: crypto.randomUUID(), label: 'Phase 1', sortOrder: 0 };
+  return { id: crypto.randomUUID(), label: localText('Phase 1', 'Étape 1'), sortOrder: 0 };
 }
 
 export function migrateLegacyBoardData(bd: Partial<BoardData>): BoardData {

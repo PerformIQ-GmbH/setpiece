@@ -1,3 +1,4 @@
+import { localText } from '../lib/frEditor.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useRoute } from 'wouter';
 import { ArrowLeft, ArrowRight, Move, Pause, Play, RotateCcw, Undo2, Users } from 'lucide-react';
@@ -12,7 +13,7 @@ import { useBreakpoint } from '@/hooks/use-mobile';
 import { useDemoPlayers, useDemoSetPiece } from '@/hooks/useDemoData';
 import { useDemoStore } from '@/lib/demoStore';
 import { moveMarker, type PlaybackBoard } from '@/lib/setPiecePlayback';
-import { categoryLabel } from '@/lib/templateFilters';
+import { categoryLabel } from '@/lib/templateLabels';
 import { cn } from '@/lib/utils';
 import { buildPitchGeometry, editorPitchPadding } from '@/utils/pitchGeometry';
 
@@ -113,8 +114,8 @@ export default function DemoSetPieceViewer() {
   if (isLoading || !setPiece) return <div className="min-h-screen bg-background text-foreground">
     <DemoBanner />
     <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-5 text-center">
-      <p role="status">{isLoading ? 'Taktiktafel wird geladen …' : 'Diese Variante gibt es in der Demo nicht mehr.'}</p>
-      {!isLoading && <Button asChild variant="outline"><Link href="/demo">Zur Demo</Link></Button>}
+      <p role="status">{isLoading ? localText('Taktiktafel wird geladen …', "Chargement du tableau tactique…") : localText('Diese Variante gibt es in der Demo nicht mehr.', "Cette variante n’est plus disponible dans la démo.")}</p>
+      {!isLoading && <Button asChild variant="outline"><Link href="/demo">{localText("Zur Demo", "Retour à la démo")}</Link></Button>}
     </div>
   </div>;
 
@@ -140,11 +141,11 @@ export default function DemoSetPieceViewer() {
 
   const playerFor = (roleId: string) => players?.find(item => item.id === setPiece.assignments.find(assignment => assignment.roleId === roleId)?.playerId);
   const activeRole = setPiece.roles.find(role => role.id === activeRoleId);
-  const hint = touched ? 'Spiel die Variante mit deiner Änderung ab.' : 'Zieh einen Spieler an eine andere Stelle.';
+  const hint = touched ? localText('Spiel die Variante mit deiner Änderung ab.', "Lance l’animation avec ta modification.") : localText('Zieh einen Spieler an eine andere Stelle.', "Déplace un joueur sur le terrain.");
 
   const rolesPanel = <div className="p-4">
-    <h2 className="text-base font-semibold">Rollen und Spieler</h2>
-    <p className="mt-1 text-xs text-muted-foreground">Tippe auf eine Rolle, um sie auf der Tafel hervorzuheben.</p>
+    <h2 className="text-base font-semibold">{localText("Rollen und Spieler", "Rôles et joueurs")}</h2>
+    <p className="mt-1 text-xs text-muted-foreground">{localText("Tippe auf eine Rolle, um sie auf der Tafel hervorzuheben.", "Appuie sur un rôle pour le mettre en évidence sur le terrain.")}</p>
     <ul className="mt-3 space-y-2">
       {setPiece.roles.map(role => {
         const player = playerFor(role.id);
@@ -158,23 +159,23 @@ export default function DemoSetPieceViewer() {
         </button></li>;
       })}
     </ul>
-    <h2 className="mt-5 text-sm font-semibold">Trainerhinweis</h2>
+    <h2 className="mt-5 text-sm font-semibold">{localText("Trainerhinweis", "Consigne de l’entraîneur")}</h2>
     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{setPiece.coachingNotes}</p>
   </div>;
 
   return <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <DemoBanner setPieceId={setPiece.id} />
     <header className="flex shrink-0 items-center gap-2 border-b border-border px-2 py-1.5 sm:px-4">
-      <Button asChild variant="ghost" size="icon" className="size-11 shrink-0"><Link href={`/demo/teams/${teamId}`} aria-label="Zur Teamübersicht"><ArrowLeft className="size-4" aria-hidden="true" /></Link></Button>
+      <Button asChild variant="ghost" size="icon" className="size-11 shrink-0"><Link href={`/demo/teams/${teamId}`} aria-label={localText("Zur Teamübersicht", "Retour à l’équipe")}><ArrowLeft className="size-4" aria-hidden="true" /></Link></Button>
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-sm font-semibold sm:text-base">{setPiece.title}</h1>
         <p className="truncate text-xs text-muted-foreground">{categoryLabel(setPiece.category)}</p>
       </div>
-      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Rückgängig" title="Rückgängig" disabled={!undoStack.length} onClick={undo}><Undo2 className="size-4" aria-hidden="true" /></Button>
-      <Button type="button" variant="ghost" className="min-h-11 shrink-0 px-3 text-xs" disabled={!changed} onClick={resetBoard}><RotateCcw className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Zurücksetzen</span><span className="sr-only sm:hidden">Zurücksetzen</span></Button>
+      <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={localText("Rückgängig", "Annuler")} title={localText("Rückgängig", "Annuler")} disabled={!undoStack.length} onClick={undo}><Undo2 className="size-4" aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" className="min-h-11 shrink-0 px-3 text-xs" disabled={!changed} onClick={resetBoard}><RotateCcw className="size-4" aria-hidden="true" /><span className="hidden sm:inline">{localText("Zurücksetzen", "Réinitialiser")}</span><span className="sr-only sm:hidden">{localText("Zurücksetzen", "Réinitialiser")}</span></Button>
       {isMobile && <Drawer>
-        <DrawerTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label="Rollen und Spieler anzeigen"><Users className="size-4" aria-hidden="true" /></Button></DrawerTrigger>
-        <DrawerContent aria-describedby={undefined} className="max-h-[80vh] border-border bg-card"><DrawerTitle className="sr-only">Rollen und Spieler</DrawerTitle><div className="overflow-y-auto">{rolesPanel}</div></DrawerContent>
+        <DrawerTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={localText("Rollen und Spieler anzeigen", "Afficher les rôles et les joueurs")}><Users className="size-4" aria-hidden="true" /></Button></DrawerTrigger>
+        <DrawerContent aria-describedby={undefined} className="max-h-[80vh] border-border bg-card"><DrawerTitle className="sr-only">{localText("Rollen und Spieler", "Rôles et joueurs")}</DrawerTitle><div className="overflow-y-auto">{rolesPanel}</div></DrawerContent>
       </Drawer>}
     </header>
 
@@ -195,25 +196,25 @@ export default function DemoSetPieceViewer() {
             <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{activeRole.description}</p>
           </> : <>
             <p className="flex items-center gap-2 text-sm font-semibold"><Move className="size-4 shrink-0 text-primary" aria-hidden="true" />{hint}</p>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Tippe einen Spieler an, um seine Aufgabe zu lesen.</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{localText("Tippe einen Spieler an, um seine Aufgabe zu lesen.", "Appuie sur un joueur pour lire sa mission.")}</p>
           </>}
         </div>
         <div className="shrink-0 border-t border-border bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
           <div className="flex items-center gap-2">
-            <Button type="button" className="min-h-11 shrink-0 px-4" onClick={togglePlay}>{animation.playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}{animation.playing ? 'Pause' : 'Abspielen'}</Button>
-            <div role="group" aria-label="Phasen" className="hide-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            <Button type="button" className="min-h-11 shrink-0 px-4" onClick={togglePlay}>{animation.playing ? <Pause className="size-4" aria-hidden="true" /> : <Play className="size-4" aria-hidden="true" />}{animation.playing ? localText('Pause', "Pause") : localText('Abspielen', "Lecture")}</Button>
+            <div role="group" aria-label={localText("Phasen", "Étapes")} className="hide-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto">
               {steps.map((step, index) => <button key={step.id} type="button" aria-label={`${index + 1}. ${step.label}`} aria-current={index === animation.activeStepIndex ? 'step' : undefined}
                 onClick={() => useEditorStore.getState().setActiveStepIndex(index)}
                 className={cn('min-h-11 min-w-9 shrink-0 rounded-lg px-3 text-xs font-medium sm:text-sm', index === animation.activeStepIndex ? 'bg-primary/15 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground')}>
                 {index + 1}<span className={index === animation.activeStepIndex ? undefined : 'max-sm:sr-only'}>. {step.label}</span>
               </button>)}
             </div>
-            <Button asChild variant="outline" className="hidden min-h-11 shrink-0 lg:inline-flex"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>Als Spieler ansehen <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
+            <Button asChild variant="outline" className="hidden min-h-11 shrink-0 lg:inline-flex"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>{localText("Als Spieler ansehen", "Vue joueur")} <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
           </div>
-          <Button asChild variant="outline" className="mt-2 min-h-11 w-full lg:hidden"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>Als Spieler ansehen <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
+          <Button asChild variant="outline" className="mt-2 min-h-11 w-full lg:hidden"><Link href={`/demo/teams/${teamId}/set-pieces/${setPiece.id}/player`}>{localText("Als Spieler ansehen", "Vue joueur")} <ArrowRight className="size-4" aria-hidden="true" /></Link></Button>
         </div>
       </div>
-      <aside aria-label="Rollen und Spieler" className="hidden w-[300px] shrink-0 overflow-y-auto border-l border-border bg-card/40 lg:block">{rolesPanel}</aside>
+      <aside aria-label={localText("Rollen und Spieler", "Rôles et joueurs")} className="hidden w-[300px] shrink-0 overflow-y-auto border-l border-border bg-card/40 lg:block">{rolesPanel}</aside>
     </div>
   </div>;
 }
