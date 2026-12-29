@@ -96,7 +96,7 @@ export function TemplateFilterBar({ templates, filters, onChange, shown }: {
 
       <div className="flex min-h-8 flex-wrap items-center gap-x-3">
         <p role="status" className="text-sm text-muted-foreground">
-          {shown === 0 ? localText("Keine Vorlage passt zu diesen Filtern.", "Aucun modèle ne correspond à ces filtres.") : `${shown} von ${templates.length} Vorlagen`}
+          {shown === 0 ? localText("Keine Vorlage passt zu diesen Filtern.", "Aucun modèle ne correspond à ces filtres.") : localText(`${shown} von ${templates.length} Vorlagen`, `${shown} modèles sur ${templates.length}`)}
         </p>
         {total > 0 && (
           <button type="button" onClick={() => onChange(NO_FILTERS)} className="flex min-h-8 items-center gap-1 text-sm font-semibold text-primary hover:underline">

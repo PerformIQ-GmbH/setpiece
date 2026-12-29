@@ -161,7 +161,8 @@ export const ROSTER_TOUR: Tour = {
       title: localText('Schnell nachtragen', "Compléter les données"), icon: Pencil,
       benefit: localText('Die Rollenvorschläge werden so gut wie die Daten. Hier ergänzt du sie in Sekunden.', "Des données précises améliorent les suggestions de rôles. Quelques secondes suffisent pour les compléter."),
       body: [localText('Fuss, Grösse, Kopfball und Tempo änderst du direkt in der Zeile.', "Modifie directement le pied fort, la taille, le jeu de tête et la vitesse dans la ligne."), localText('Gelbe «Selbstangabe» heisst: vom Spieler eingetragen. Speichern bestätigt sie.', "Le jaune indique les données saisies par le joueur. Enregistre pour les confirmer.")],
-      desktop: ['[data-tutorial="roster-table"]'], mobile: ['[data-tutorial="roster-table"]'], side: 'top',
+      mobileBody: [localText('Tippe auf einen Spieler. Gelb steht, was noch fehlt.', "Touche un joueur. Les données manquantes sont en jaune."), localText('Gelbe «Selbstangabe» heisst: vom Spieler eingetragen. Speichern bestätigt sie.', "Le jaune indique aussi les données saisies par le joueur. Enregistre pour les confirmer.")],
+      desktop: ['[data-tutorial="roster-table"]'], mobile: ['[data-tutorial="roster-cards"]'], side: 'top',
     },
     {
       title: localText('Spieler von Hand anlegen', "Ajouter un joueur manuellement"), icon: UserPlus,

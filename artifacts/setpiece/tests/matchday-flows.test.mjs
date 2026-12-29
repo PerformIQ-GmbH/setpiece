@@ -97,7 +97,7 @@ test('Checkliste wird mit freigegebenem Standard am Spieltag fertig', async () =
 
   const draft = await open(matchPath, { links: [link('old', { expiresAt: '2020-01-01T00:00:00Z' })], pieceStatus: 'draft' });
   await draft.page.getByText('3 von 5 Schritten erledigt').waitFor();
-  await draft.page.getByText('1 noch nicht bereit').first().waitFor();
+  await draft.page.getByText('1 nicht freigegeben').first().waitFor();
   await draft.page.getByText('Nicht geteilt').first().waitFor();
   await draft.context.close();
 });

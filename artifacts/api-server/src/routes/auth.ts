@@ -30,6 +30,7 @@ import {
 import {
   sendVerificationEmail,
   sendPasswordResetEmail,
+  type MailLang,
 } from "../lib/email";
 import { signupAttribution } from "../lib/attribution";
 
@@ -86,14 +87,17 @@ function getSafeReturnTo(value: unknown): string {
   return value;
 }
 
-async function issueVerificationEmail(userId: string, email: string, origin: string) {
+/** The language the app is used in; the client sends it, else the browser's own. German is the default. */
+const mailLang = (req: Request): MailLang => (req.acceptsLanguages("de", "fr") === "fr" ? "fr" : "de");
+
+async function issueVerificationEmail(userId: string, email: string, req: Request) {
   const token = crypto.randomBytes(32).toString("hex");
   await db.insert(emailVerificationTokensTable).values({
     userId,
     token,
     expiresAt: new Date(Date.now() + VERIFICATION_TOKEN_TTL),
   });
-  await sendVerificationEmail(email, token, origin);
+  await sendVerificationEmail(email, token, getOrigin(req), mailLang(req));
 }
 
 /**
@@ -105,14 +109,14 @@ async function answerAfterMail(res: Response, message: string, mail: Promise<voi
   res.json({ message });
 }
 
-async function issueResetEmail(userId: string, email: string, origin: string) {
+async function issueResetEmail(userId: string, email: string, req: Request) {
   const token = crypto.randomBytes(32).toString("hex");
   await db.insert(passwordResetTokensTable).values({
     userId,
     token,
     expiresAt: new Date(Date.now() + RESET_TOKEN_TTL),
   });
-  await sendPasswordResetEmail(email, token, origin);
+  await sendPasswordResetEmail(email, token, getOrigin(req), mailLang(req));
 }
 
 async function createUserSession(user: SessionData["user"], database: Pick<typeof db, "insert"> = db) {
@@ -187,7 +191,7 @@ router.post("/auth/register", async (req: Request, res: Response) => {
   }
   const { newUser, sid } = created;
   setSessionCookie(res, sid);
-  await issueVerificationEmail(newUser.id, emailLower, getOrigin(req));
+  await issueVerificationEmail(newUser.id, emailLower, req);
   res.status(201).json({ user: { id: newUser.id, email: newUser.email, firstName: newUser.firstName, lastName: newUser.lastName } });
 });
 
@@ -225,7 +229,7 @@ router.post("/auth/forgot-password", async (req: Request, res: Response) => {
     .where(eq(usersTable.email, emailLower));
 
   await answerAfterMail(res, "If an account with that email exists, a password reset link has been sent.",
-    user && issueResetEmail(user.id, emailLower, getOrigin(req)));
+    user && issueResetEmail(user.id, emailLower, req));
 });
 
 router.post("/auth/reset-password", async (req: Request, res: Response) => {
@@ -323,7 +327,7 @@ router.post("/auth/resend-verification", async (req: Request, res: Response) => 
     .where(eq(usersTable.email, emailLower));
 
   await answerAfterMail(res, "If an unverified account exists, a verification email has been sent.",
-    user && !user.emailVerified ? issueVerificationEmail(user.id, emailLower, getOrigin(req)) : undefined);
+    user && !user.emailVerified ? issueVerificationEmail(user.id, emailLower, req) : undefined);
 });
 
 router.get("/auth/google", (req: Request, res: Response) => {

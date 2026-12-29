@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import { useRef, useMemo, useCallback, useState, useEffect } from 'react';
 import { Stage, Layer, Group, Line, Arrow, Circle as KonvaCircle, Ring } from 'react-konva';
 import type Konva from 'konva';
@@ -449,10 +450,10 @@ export function PlayerBoardViewer({
           type="button"
           onClick={togglePlay}
           className="min-h-11 min-w-11 rounded-lg bg-primary/15 border border-primary/30 text-primary flex items-center justify-center gap-1.5 px-2.5 text-xs font-semibold"
-          aria-label={playing ? 'Pause' : 'Abspielen'}
+          aria-label={playing ? 'Pause' : localText('Abspielen', 'Lire')}
         >
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-          {compact && (playing ? 'Pause' : 'Abspielen')}
+          {compact && (playing ? 'Pause' : localText('Abspielen', 'Lire'))}
         </button>
         <button
           type="button"
@@ -715,15 +716,15 @@ export function PlayerBoardViewer({
         <div className={`absolute ${halfPitch ? 'bottom-2' : 'top-2'} left-2 flex flex-col gap-1 px-2 py-1.5 rounded-lg bg-black/55 backdrop-blur-sm border border-white/10 text-[10px] text-white/85 font-medium pointer-events-none`}>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: ACCENT, boxShadow: `0 0 6px ${ACCENT}` }} />
-            <span>Du</span>
+            <span>{localText('Du', 'Toi')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-700 border border-emerald-500" />
-            <span>Mitspieler</span>
+            <span>{localText('Mitspieler', 'Coéquipiers')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-red-500/80" />
-            <span>Gegner</span>
+            <span>{localText('Gegner', 'Adversaires')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span
@@ -733,11 +734,11 @@ export function PlayerBoardViewer({
                 boxShadow: `0 0 4px ${ACCENT}`,
               }}
             />
-            <span>Dein Laufweg</span>
+            <span>{localText('Dein Laufweg', 'Ta course')}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="inline-block w-2.5 h-2.5 rounded-full bg-white" />
-            <span>Ball</span>
+            <span>{localText('Ball', 'Ballon')}</span>
           </div>
         </div>
 
@@ -748,8 +749,8 @@ export function PlayerBoardViewer({
               type="button"
               onClick={focusOnRole}
               className="size-11 rounded-lg bg-black/65 border border-cyan-300/40 flex items-center justify-center text-cyan-300 active:bg-black/80"
-              aria-label="Auf meine Rolle zentrieren"
-              title="Meine Markierung und meinen Laufweg zeigen"
+              aria-label={localText('Auf meine Rolle zentrieren', 'Centrer sur mon rôle')}
+              title={localText('Meine Markierung und meinen Laufweg zeigen', 'Afficher mon repère et ma course')}
             >
               <Crosshair className="w-4 h-4" />
             </button>
@@ -758,7 +759,7 @@ export function PlayerBoardViewer({
             type="button"
             onClick={() => setZoomAround(zoom + 0.5)}
             className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
-            aria-label="Hineinzoomen"
+            aria-label={localText('Hineinzoomen', 'Agrandir')}
           >
             <ZoomIn className="w-4 h-4" />
           </button>
@@ -766,7 +767,7 @@ export function PlayerBoardViewer({
             type="button"
             onClick={() => setZoomAround(zoom - 0.5)}
             className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
-            aria-label="Herauszoomen"
+            aria-label={localText('Herauszoomen', 'Réduire')}
           >
             <ZoomOut className="w-4 h-4" />
           </button>
@@ -775,7 +776,7 @@ export function PlayerBoardViewer({
               type="button"
               onClick={() => { setZoom(homeView.zoom); setPan(homeView.pan); }}
               className="size-11 rounded-lg bg-black/65 border border-white/10 flex items-center justify-center text-white active:bg-black/80"
-              aria-label="Zoom zurücksetzen"
+              aria-label={localText('Zoom zurücksetzen', 'Réinitialiser le zoom')}
             >
               <RotateCcw className="w-4 h-4" />
             </button>

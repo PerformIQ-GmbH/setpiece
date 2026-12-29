@@ -13,6 +13,21 @@
 - Der ursprüngliche Spieler bleibt als Ersatz hinterlegt. Die ursprüngliche Besetzung lässt sich auf demselben Gerät mit einem Tippen wiederherstellen.
 - Fehlende Schützen lassen sich von der Liste nehmen, der Nächste rückt nach.
 - Eine Rolle gilt erst als besetzt, wenn ihr Spieler verfügbar ist.
+## Kader am Handy als Karten · 29.12.2026
+
+- Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.
+- Löschen steht unten im Bearbeiten-Fenster, mit Rückfrage. Die Tabelle am Computer bleibt gleich.
+- Ein Spieler springt nach dem Speichern nicht mehr an eine andere Stelle der Liste.
+
+## Schneller laden, klare Fehlermeldungen, mehr Französisch · 29.12.2026
+
+- Die App lädt beim ersten Öffnen deutlich weniger Daten und danach nur noch, was sich geändert hat.
+- Kader, Spieltag, Einladungslinks und Einstellungen sagen, wenn etwas nicht gespeichert wurde.
+- Im Quiz zählt auch ein Tipp knapp neben dem Spielfeld, zum Beispiel an der Eckfahne.
+- Wer aus dem Kader gelöscht wird, zählt nicht mehr im Aufgebot der Spieltage.
+- Ist der Link zur Bestätigung der E-Mail abgelaufen, lässt sich auf der Anmeldeseite ein neuer anfordern.
+- Spieler sehen die Quizfragen auf Französisch. Konto-Mails kommen auf Deutsch oder Französisch.
+- Merkmale wie «Gross» oder «Captain» stehen auf Deutsch, Duplikate heissen «(Kopie)».
 
 ## Ecken und Freistösse am Handy grösser · 29.12.2026
 

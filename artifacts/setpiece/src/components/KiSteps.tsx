@@ -416,7 +416,7 @@ export function KiSteps({ guide }: { guide: Guide }) {
             type="button"
             role="tab"
             aria-selected={k === step}
-            aria-label={`Schritt ${k + 1} von ${total}: ${s.title}`}
+            aria-label={localText(`Schritt ${k + 1} von ${total}: ${s.title}`, `Étape ${k + 1} sur ${total} : ${s.title}`)}
             onClick={() => go(k)}
             className="flex min-h-11 flex-1 items-center"
           >
