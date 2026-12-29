@@ -8,12 +8,13 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw, Loader2, HelpCircle, ChevronRight } from 'lucide-react';
+import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw, Loader2, HelpCircle, ChevronRight, ClipboardPaste } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useToast } from '@/hooks/use-toast';
 import { describeError } from '@/lib/apiErrors';
+import { RosterPasteDialog } from '@/components/RosterPasteDialog';
 import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { ROSTER_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { STANDARD_PROFILE_TAG_OPTIONS, SELF_REPORTED_TAG, tagLabel } from '@/lib/roleSuitability';
@@ -73,6 +74,7 @@ export default function Players() {
   const [filterTag, setFilterTag] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [pasteOpen, setPasteOpen] = useState(false);
   // Part of the field keys: a failed quick save puts the stored value back.
   const [failedSaves, setFailedSaves] = useState(0);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
@@ -266,7 +268,11 @@ export default function Players() {
           <option value="">{localText("All Tags", "Toutes les étiquettes")}</option>
           {[...TAG_OPTIONS, SELF_REPORTED_TAG].map(t => <option key={t} value={t}>{tagLabel(t)}</option>)}
         </select>
+        <Button variant="outline" onClick={() => setPasteOpen(true)} disabled={!players}>
+          <ClipboardPaste className="h-4 w-4 mr-2" /> {localText("Liste einfügen", "Coller une liste")}
+        </Button>
       </div>
+      {pasteOpen && <RosterPasteDialog teamId={teamId} team={team} players={players ?? []} onClose={() => setPasteOpen(false)} onSaved={refetch} />}
 
       <TutorialOverlay open={tour.open} onClose={tour.close} tour={ROSTER_TOUR} />
       <ul data-tutorial="roster-cards" className="space-y-2.5 md:hidden">

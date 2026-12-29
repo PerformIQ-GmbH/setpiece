@@ -1,5 +1,11 @@
 # Änderungen
 
+## Kader als Liste einfügen · 29.12.2026
+
+- Unter «Kader» lässt sich eine Spielerliste aus einer Nachricht, einem Dokument oder Excel einfügen. Nummer, Name und starker Fuss werden erkannt.
+- Vor dem Speichern stehen alle Namen zur Kontrolle da und lassen sich ändern, tauschen oder entfernen.
+- Wer schon im Kader ist, wird nicht verdoppelt. Eine geänderte Nummer wird übernommen.
+- Die freien Plätze im Plan stehen vorher da. Was nicht gespeichert werden konnte, bleibt für einen zweiten Versuch stehen.
 ## Spieltag übernehmen · 29.12.2026
 
 - Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
