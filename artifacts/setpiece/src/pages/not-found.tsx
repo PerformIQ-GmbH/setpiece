@@ -1,3 +1,4 @@
+import { Link } from 'wouter';
 import { LANG } from '@/lib/i18n';
 import { Card, CardContent } from "@/components/ui/card";
 import { AlertCircle } from "lucide-react";
@@ -15,6 +16,9 @@ export default function NotFound() {
           <p className="mt-4 text-sm text-muted-foreground">
             {LANG === 'fr' ? 'Cette page n’existe pas ou a été déplacée.' : LANG === 'de' ? 'Diese Seite existiert nicht oder wurde verschoben.' : 'This page does not exist or has moved.'}
           </p>
+          <Link href="/" className="mt-4 inline-flex min-h-11 items-center text-sm font-semibold text-primary underline">
+            {LANG === 'fr' ? 'Vers l’accueil' : LANG === 'de' ? 'Zur Startseite' : 'Go to the start page'}
+          </Link>
         </CardContent>
       </Card>
     </div>

@@ -26,7 +26,7 @@ const schema = Object.fromEntries(Object.entries({
   membershipsTable: ["userId", "teamId", "role"], setPieceCollectionsTable: ["id", "teamId"],
   setPieceRolesTable: ["id", "setPieceId", "createdAt", "updatedAt"],
   roleAssignmentsTable: ["roleId", "playerId", "backupPlayerId"], quizAttemptsTable: ["id", "playerId", "setPieceId", "roleId"], auditEventsTable: ["id"],
-  playerReadinessTable: ["id", "playerId", "setPieceId"], matchdaysTable: ["id", "teamId"], matchdaySetPiecesTable: ["matchdayId", "setPieceId"],
+  playerReadinessTable: ["id", "playerId", "setPieceId"], matchdaysTable: ["id", "teamId", "squad"], matchdaySetPiecesTable: ["matchdayId", "setPieceId"],
   shareLinksTable: ["id", "teamId", "token", "matchdayScope", "expiresAt", "revokedAt"],
   mcpAuthorizationCodesTable: ["userId"], mcpGrantsTable: ["userId"],
 }).map(([name, columns]) => [name, { name, ...Object.fromEntries(columns.map((column) => [column, { table: name, column }])) }]));
@@ -165,7 +165,7 @@ function response() {
     clearCookie(...args) { this.cleared.push(args); }, redirect(url) { this.redirected = url; },
   };
 }
-const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: "synthetic.example.invalid" }, ip: "203.0.113.1", socket: {}, log: { info() {}, warn() {}, error() {} }, ...extra });
+const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: "synthetic.example.invalid" }, ip: "203.0.113.1", socket: {}, acceptsLanguages: () => false, log: { info() {}, warn() {}, error() {} }, ...extra });
 function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret" }) {
   const db = database(initial);
   const h = harness();
@@ -277,6 +277,8 @@ test("reset and verification links ignore attacker-controlled forwarded hosts", 
   await invoke(f.routes, "POST /auth/resend-verification", request({ email: "coach@example.invalid" }, { headers }));
   assert.equal(f.sentEmails.length, 2);
   assert.ok(f.sentEmails.every(email => email.args[2] === "https://synthetic.example.invalid"));
+  await invoke(f.routes, "POST /auth/forgot-password", request({ email: "coach@example.invalid" }, { headers, acceptsLanguages: () => "fr" }));
+  assert.deepEqual(f.sentEmails.map(email => email.args[3]), ["de", "de", "fr"]);
   const oauth = await invoke(f.routes, "GET /auth/google", request({}, { headers, query: { returnTo: "/\\attacker.example.invalid" } }));
   const params = new URL(oauth.redirected).searchParams;
   assert.equal(params.get("redirect_uri"), "https://synthetic.example.invalid/api/auth/google/callback");
@@ -1049,10 +1051,14 @@ test("a backup player who comes on is no longer their own backup", async () => {
   assert.equal(f.db.data.roleAssignmentsTable[0].notes, "Kurzer Anlauf");
 });
 
-test("deleting a player frees every role where they were only the backup; other teams' players stay", async () => {
+test("deleting a player frees every role where they were only the backup and every line-up; other teams' players stay", async () => {
   const db = database({
     playersTable: [{ id: "starter", teamId: "team" }, { id: "backup", teamId: "team" }, { id: "foreign", teamId: "other-team" }],
     roleAssignmentsTable: [{ id: "one", roleId: "role", playerId: "starter", backupPlayerId: "backup" }, { id: "two", roleId: "other-role", playerId: "foreign", backupPlayerId: "foreign" }],
+    matchdaysTable: [
+      { id: "match", teamId: "team", squad: { starters: ["backup", "starter"], bench: [], takers: { penalty: ["starter", "backup"], directFreeKick: [] } } },
+      { id: "open", teamId: "team", squad: null },
+    ],
   }), h = harness();
   load("artifacts/api-server/src/routes/players.ts", {
     express: h.express, "@workspace/db": { db, ...schema }, "drizzle-orm": orm, "zod/v4": require("zod/v4"), "../lib/entitlements": {},
@@ -1065,6 +1071,8 @@ test("deleting a player frees every role where they were only the backup; other 
   assert.equal((await remove("backup")).statusCode, 204);
   assert.deepEqual(db.data.playersTable.map(player => player.id), ["starter", "foreign"]);
   assert.deepEqual(db.data.roleAssignmentsTable.map(role => [role.playerId, role.backupPlayerId]), [["starter", null], ["foreign", "foreign"]]);
+  assert.deepEqual(structuredClone(db.data.matchdaysTable.map(matchday => matchday.squad)),
+    [{ starters: ["starter"], bench: [], takers: { penalty: ["starter"], directFreeKick: [] } }, null]);
 });
 
 test("only valid share links use up the plan limit", async () => {

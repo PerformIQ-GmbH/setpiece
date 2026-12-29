@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Plus, Calendar, ArrowRight, Trash2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useConfirm } from '@/hooks/use-confirm';
+import { useToast } from '@/hooks/use-toast';
 import { describeError } from '@/lib/apiErrors';
 import { MatchdayCopyFields } from '@/components/MatchdayCopyFields';
 import { lastMatch } from '@/lib/matchdayCopy';
@@ -25,6 +26,7 @@ export default function Matchdays() {
   const deleteMatchday = useDeleteMatchday();
   const queryClient = useQueryClient();
   const confirm = useConfirm();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [createError, setCreateError] = useState('');
   const [form, setForm] = useState({ title: '', opponent: '', date: '', notes: '' });
@@ -94,16 +96,21 @@ export default function Matchdays() {
                     <Link href={`/teams/${teamId}/matchdays/${m.id}`}>
                       <Button variant="outline" size="sm" className="text-xs">{localText("Manage", "Gérer")} <ArrowRight className="h-3 w-3 ml-1" /></Button>
                     </Link>
-                    <Button variant="ghost" size="icon" aria-label={`«${m.title}» löschen`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
+                    <Button variant="ghost" size="icon" aria-label={localText(`«${m.title}» löschen`, `Supprimer « ${m.title} »`)} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                       const ok = await confirm({
                         title: localText("Spieltag löschen?", "Supprimer le match ?"),
-                        description: `«${m.title}» wird endgültig gelöscht. Spielerlinks und QR-Codes dieses Spieltags funktionieren danach nicht mehr.`,
+                        description: localText(`«${m.title}» wird endgültig gelöscht. Spielerlinks und QR-Codes dieses Spieltags funktionieren danach nicht mehr.`, `« ${m.title} » sera supprimé définitivement. Les liens joueurs et les codes QR de ce match ne fonctionneront plus.`),
                         confirmText: localText("Löschen", "Supprimer"),
                         cancelText: localText("Abbrechen", "Annuler"),
                         destructive: true,
                       });
                       if (!ok) return;
-                      await deleteMatchday.mutateAsync({ teamId, matchdayId: m.id });
+                      try {
+                        await deleteMatchday.mutateAsync({ teamId, matchdayId: m.id });
+                      } catch (err) {
+                        toast({ title: localText('Spieltag nicht gelöscht', 'Match non supprimé'), description: describeError(err, localText('Prüfe die Verbindung und versuche es nochmals.', 'Vérifie ta connexion et réessaie.')), variant: 'destructive' });
+                        return;
+                      }
                       refetch();
                       void queryClient.invalidateQueries({ queryKey: getListShareLinksQueryKey(teamId) });
                     }}>

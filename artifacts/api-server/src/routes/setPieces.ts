@@ -416,7 +416,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
     return;
   }
 
-  const suffix = " (Copy)";
+  const suffix = " (Kopie)";
   const clonedTitle = source.title.length + suffix.length > 255
     ? source.title.slice(0, 255 - suffix.length) + suffix
     : source.title + suffix;

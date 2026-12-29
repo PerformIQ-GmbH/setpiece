@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, playersTable, roleAssignmentsTable } from "@workspace/db";
+import { db, matchdaysTable, playersTable, roleAssignmentsTable } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, parseParam } from "../lib/authorization";
 import { createWithinPlan } from "../lib/entitlements";
 import { z } from "zod/v4";
@@ -153,6 +153,18 @@ router.delete("/teams/:teamId/players/:playerId", async (req, res): Promise<void
     if (!player) return false;
     // The backup reference has no ON DELETE rule, so it would block the delete.
     await tx.update(roleAssignmentsTable).set({ backupPlayerId: null }).where(eq(roleAssignmentsTable.backupPlayerId, playerId));
+    // The matchday line-ups keep plain ids; a deleted player would still count there and could not be removed.
+    const matchdays = await tx.select({ id: matchdaysTable.id, squad: matchdaysTable.squad }).from(matchdaysTable)
+      .where(eq(matchdaysTable.teamId, teamId)).for("update");
+    const without = (ids: string[]) => ids.filter(id => id !== playerId);
+    for (const { id, squad } of matchdays) {
+      if (!squad || !JSON.stringify(squad).includes(JSON.stringify(playerId))) continue;
+      const { starters, bench, takers } = squad;
+      await tx.update(matchdaysTable).set({ squad: {
+        ...squad, starters: without(starters), bench: without(bench),
+        ...(takers && { takers: { penalty: without(takers.penalty), directFreeKick: without(takers.directFreeKick) } }),
+      } }).where(eq(matchdaysTable.id, id));
+    }
     await tx.delete(playersTable).where(ownPlayer);
     return true;
   });

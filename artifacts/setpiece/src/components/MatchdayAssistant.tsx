@@ -404,7 +404,7 @@ function AlternativesList({ alternatives, playersById, primaryId }: {
               <span className="text-white/90">{p ? `${p.firstName} ${p.lastName}` : localText("Unknown", "Inconnu")}</span>
               <span className={cn('flex items-center gap-1 px-1 py-px rounded-full border font-bold uppercase tracking-wider', style.bg, style.text, style.ring)}>
                 <span className={cn('w-1 h-1 rounded-full', style.dot)} />
-                {hasProfileData(p) ? alt.score : 'Profil unvollständig'}
+                {hasProfileData(p) ? alt.score : localText('Profil unvollständig', 'Profil incomplet')}
               </span>
             </span>
           );
@@ -434,7 +434,7 @@ function SuggestionRow({ role, playersById, mode }: {
           <span className="text-[9px] uppercase tracking-wider text-muted-foreground">{classLabel}</span>
           {role.missingProfileData && !skipped && (
             <span className="text-[9px] uppercase tracking-wider text-amber-300/80" data-testid={`missing-data-${role.roleId}`}>
-              Profil unvollständig
+              {localText('Profil unvollständig', 'Profil incomplet')}
             </span>
           )}
         </div>
@@ -480,7 +480,7 @@ function SuggestionRow({ role, playersById, mode }: {
             </div>
             <span className={cn('flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[9px] font-bold uppercase tracking-wider', badge.bg, badge.text, badge.ring)}>
               <span className={cn('w-1.5 h-1.5 rounded-full', badge.dot)} />
-              {role.missingProfileData ? 'Profil unvollständig' : `${badge.label} · ${role.score}`}
+              {role.missingProfileData ? localText('Profil unvollständig', 'Profil incomplet') : `${badge.label} · ${role.score}`}
             </span>
             {mode === 'replace_all' && existing && existing.id !== player.id && (
               <span className="text-[9px] text-muted-foreground">{localText("replaces", "remplace")} {existing.firstName}</span>

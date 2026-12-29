@@ -5,6 +5,21 @@
 - Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
 - Jeder Standard steht mit seinem Ergebnis aus diesem Spiel in der Liste und lässt sich abwählen.
 - Wer verletzt, gesperrt oder inaktiv ist, kommt nicht ins neue Aufgebot. Notizen, Ergebnisse und Spielerlinks bleiben beim alten Spieltag.
+## Kader am Handy als Karten · 29.12.2026
+
+- Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.
+- Löschen steht unten im Bearbeiten-Fenster, mit Rückfrage. Die Tabelle am Computer bleibt gleich.
+- Ein Spieler springt nach dem Speichern nicht mehr an eine andere Stelle der Liste.
+
+## Schneller laden, klare Fehlermeldungen, mehr Französisch · 29.12.2026
+
+- Die App lädt beim ersten Öffnen deutlich weniger Daten und danach nur noch, was sich geändert hat.
+- Kader, Spieltag, Einladungslinks und Einstellungen sagen, wenn etwas nicht gespeichert wurde.
+- Im Quiz zählt auch ein Tipp knapp neben dem Spielfeld, zum Beispiel an der Eckfahne.
+- Wer aus dem Kader gelöscht wird, zählt nicht mehr im Aufgebot der Spieltage.
+- Ist der Link zur Bestätigung der E-Mail abgelaufen, lässt sich auf der Anmeldeseite ein neuer anfordern.
+- Spieler sehen die Quizfragen auf Französisch. Konto-Mails kommen auf Deutsch oder Französisch.
+- Merkmale wie «Gross» oder «Captain» stehen auf Deutsch, Duplikate heissen «(Kopie)».
 
 ## Ecken und Freistösse am Handy grösser · 29.12.2026
 
