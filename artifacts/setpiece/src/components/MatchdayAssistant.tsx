@@ -17,6 +17,7 @@ import {
   X, Info, ShieldAlert, ShieldCheck, ListChecks, HelpCircle, Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { localText } from '@/lib/frEditor';
 import { BADGE_STYLES, ROLE_CLASS_LABELS, hasProfileData } from '@/lib/roleSuitability';
 
 interface MatchdayAssistantProps {
@@ -52,11 +53,11 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
     setApplyState({});
     setApplyAllState('idle');
     if (starterIds.size === 0) {
-      setError('Pick a starting XI in the Squad section above before requesting suggestions.');
+      setError(localText("Pick a starting XI in the Squad section above before requesting suggestions.", "Choisis d’abord les titulaires dans l’effectif ci-dessus."));
       return;
     }
     if (setPieces.length === 0) {
-      setError('Add at least one set piece to this matchday before suggesting assignments.');
+      setError(localText("Add at least one set piece to this matchday before suggesting assignments.", "Ajoute d’abord au moins une combinaison à ce match."));
       return;
     }
     try {
@@ -76,7 +77,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
       }
       setExpandedGroups(expanded);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to compute suggestions');
+      setError(err instanceof Error ? err.message : localText("Failed to compute suggestions", "Impossible de calculer les suggestions."));
     }
   };
 
@@ -137,7 +138,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
       if (!await applyGroup(grp, opts)) complete = false;
     }
     setApplyAllState(complete ? 'done' : 'error');
-    if (!complete) setError('Not every assignment was saved. Check your connection and try again.');
+    if (!complete) setError(localText("Not every assignment was saved. Check your connection and try again.", "Certaines attributions n’ont pas été enregistrées. Vérifie ta connexion et réessaie."));
     onApplied?.();
   };
 
@@ -173,9 +174,9 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
             <Sparkles className="w-4 h-4 text-primary" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-display font-bold text-sm text-white">Matchday Assistant</h3>
+            <h3 className="font-display font-bold text-sm text-white">{localText("Matchday Assistant", "Assistant de match")}</h3>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
-              Pick your starting XI + bench, then get suggested assignments for every set piece.
+              {localText("Pick your starting XI + bench, then get suggested assignments for every set piece.", "Choisis les titulaires et le banc, puis reçois des suggestions de rôles pour chaque combinaison.")}
             </p>
           </div>
           {open ? <ChevronDown className="w-4 h-4 text-muted-foreground shrink-0" /> : <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />}
@@ -187,13 +188,13 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
             <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.02] border border-white/[0.06] text-[11px] text-muted-foreground">
               <Users className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {squadIsDirty ? 'Using current (unsaved) squad' : 'Using saved squad'}:{' '}
-                <span className="text-white font-semibold">{starterIds.size}</span> starter{starterIds.size === 1 ? '' : 's'}
+                {squadIsDirty ? localText("Using current (unsaved) squad", "Effectif actuel non enregistré") : localText("Using saved squad", "Effectif enregistré")}:{' '}
+                <span className="text-white font-semibold">{starterIds.size}</span> {localText("in the starting XI", "titulaires")}
                 {' · '}
-                <span className="text-white font-semibold">{benchIds.size}</span> on the bench
+                <span className="text-white font-semibold">{benchIds.size}</span> {localText("on the bench", "sur le banc")}
               </span>
               <span className="ml-auto flex items-center gap-1.5 text-[10px]">
-                <Info className="w-3 h-3" /> {squadIsDirty ? 'Save in Squad section to persist' : 'Edit in the Squad section above'}
+                <Info className="w-3 h-3" /> {squadIsDirty ? localText("Save in Squad section to persist", "Enregistre l’effectif ci-dessus") : localText("Edit in the Squad section above", "Modifie l’effectif ci-dessus")}
               </span>
             </div>
 
@@ -209,7 +210,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
                 data-testid="compute-suggestions"
               >
                 {suggest.isPending ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-2" />}
-                {suggest.isPending ? 'Computing…' : 'Suggest assignments'}
+                {suggest.isPending ? localText("Computing…", "Calcul…") : localText("Suggest assignments", "Suggérer les rôles")}
               </Button>
               {suggestions && summary && summary.safe > 0 && (
                 <Button
@@ -221,7 +222,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
                   data-testid="apply-safe"
                 >
                   {applyAllState === 'applying' ? <Loader2 className="w-3.5 h-3.5 mr-2 animate-spin" /> : <Check className="w-3.5 h-3.5 mr-2" />}
-                  Apply safe only ({summary.safe})
+                  {localText("Apply safe only", "Appliquer les sûres")} ({summary.safe})
                 </Button>
               )}
               {suggestions && totalApplicable > 0 && (
@@ -232,9 +233,9 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
                   disabled={applyAllState === 'applying'}
                   className="rounded-xl text-muted-foreground hover:text-white"
                   data-testid="apply-all"
-                  title="Fill every empty role with its suggested player, regardless of fit quality"
+                  title={localText("Fill every empty role with its suggested player, regardless of fit quality", "Attribue chaque rôle libre au joueur suggéré, même s’il convient moins bien")}
                 >
-                  {applyAllState === 'done' ? 'Applied to all' : `Fill empty roles (${totalApplicable})`}
+                  {applyAllState === 'done' ? localText("Applied to all", "Tout est appliqué") : `${localText("Fill empty roles", "Remplir les rôles libres")} (${totalApplicable})`}
                 </Button>
               )}
             </div>
@@ -243,24 +244,24 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
               <div className="flex items-start gap-2 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
                 <span>{error}</span>
-                <button onClick={() => setError(null)} aria-label="Close" className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
+                <button onClick={() => setError(null)} aria-label={localText("Close", "Fermer")} className="ml-auto text-red-300/60 hover:text-red-300"><X className="w-3 h-3" /></button>
               </div>
             )}
 
             {/* Summary cards */}
             {summary && (
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                <SummaryCard label="Roles" value={summary.total} icon={ListChecks} tone="muted" testId="summary-total" />
-                <SummaryCard label="Protected" value={summary.protectedCount} icon={ShieldCheck} tone="muted" testId="summary-protected" />
-                <SummaryCard label="Safe" value={summary.safe} icon={Check} tone="emerald" testId="summary-safe" />
-                <SummaryCard label="Review" value={summary.review} icon={AlertCircle} tone="amber" testId="summary-review" />
-                <SummaryCard label="Problem" value={summary.problem} icon={ShieldAlert} tone="red" testId="summary-problem" />
-                <SummaryCard label="Missing data" value={summary.missing} icon={HelpCircle} tone="muted" testId="summary-missing" />
+                <SummaryCard label={localText("Roles", "Rôles")} value={summary.total} icon={ListChecks} tone="muted" testId="summary-total" />
+                <SummaryCard label={localText("Protected", "Déjà attribués")} value={summary.protectedCount} icon={ShieldCheck} tone="muted" testId="summary-protected" />
+                <SummaryCard label={localText("Safe", "Sûres")} value={summary.safe} icon={Check} tone="emerald" testId="summary-safe" />
+                <SummaryCard label={localText("Review", "À vérifier")} value={summary.review} icon={AlertCircle} tone="amber" testId="summary-review" />
+                <SummaryCard label={localText("Problem", "Problème")} value={summary.problem} icon={ShieldAlert} tone="red" testId="summary-problem" />
+                <SummaryCard label={localText("Missing data", "Données manquantes")} value={summary.missing} icon={HelpCircle} tone="muted" testId="summary-missing" />
               </div>
             )}
 
             {suggestions && suggestions.setPieces.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-4">No set pieces to assign in this matchday.</p>
+              <p className="text-xs text-muted-foreground text-center py-4">{localText("No set pieces to assign in this matchday.", "Aucune combinaison à attribuer pour ce match.")}</p>
             )}
 
             {suggestions && suggestions.setPieces.length > 0 && (
@@ -288,7 +289,7 @@ export function MatchdayAssistant({ teamId, matchdayId, players, setPieces, star
             {suggestions && totalApplicable === 0 && suggestions.setPieces.length > 0 && (
               <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300">
                 <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-                <span>No applicable suggestions — every role already has a player. Clear an assignment in the editor to receive a suggestion for it.</span>
+                <span>{localText("No applicable suggestions — every role already has a player. Clear an assignment in the editor to receive a suggestion for it.", "Aucune suggestion à appliquer. Retire une attribution dans l’éditeur pour recevoir une suggestion.")}</span>
               </div>
             )}
           </div>
@@ -347,9 +348,9 @@ function SuggestionGroupCard({
           {expanded ? <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> : <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />}
           <span className="font-semibold text-xs text-white truncate">{group.setPieceTitle}</span>
           <span className="text-[10px] text-muted-foreground shrink-0">
-            {applicable} suggestion{applicable === 1 ? '' : 's'}
-            {reviewCount > 0 && <span className="text-amber-400"> · {reviewCount} review</span>}
-            {problemCount > 0 && <span className="text-red-400"> · {problemCount} problem</span>}
+            {applicable} {applicable === 1 ? localText("suggestion", "suggestion") : localText("suggestions", "suggestions")}
+            {reviewCount > 0 && <span className="text-amber-400"> · {reviewCount} {localText("to review", "à vérifier")}</span>}
+            {problemCount > 0 && <span className="text-red-400"> · {problemCount} {problemCount === 1 ? localText("problem", "problème") : localText("problems", "problèmes")}</span>}
           </span>
         </button>
         <Button
@@ -361,7 +362,7 @@ function SuggestionGroupCard({
           data-testid={`apply-group-${group.setPieceId}`}
         >
           {state === 'applying' ? <Loader2 className="w-3 h-3 mr-1 animate-spin" /> : <Check className="w-3 h-3 mr-1" />}
-          {state === 'done' ? 'Applied' : state === 'error' ? 'Retry' : 'Apply set piece'}
+          {state === 'done' ? localText("Applied", "Appliqué") : state === 'error' ? localText("Retry", "Réessayer") : localText("Apply set piece", "Appliquer")}
         </Button>
       </div>
 
@@ -385,7 +386,7 @@ function AlternativesList({ alternatives, playersById, primaryId }: {
   if (top.length === 0) return null;
   return (
     <div className="mt-1.5 space-y-1">
-      <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Top alternatives</p>
+      <p className="text-[9px] uppercase tracking-wider text-muted-foreground">{localText("Top alternatives", "Meilleures alternatives")}</p>
       <div className="flex flex-wrap gap-1.5">
         {top.map(alt => {
           const p = playersById.get(alt.playerId);
@@ -400,7 +401,7 @@ function AlternativesList({ alternatives, playersById, primaryId }: {
               data-testid={`alt-badge-${alt.playerId}`}
             >
               {p?.shirtNumber && <span className="font-mono text-muted-foreground">#{p.shirtNumber}</span>}
-              <span className="text-white/90">{p ? `${p.firstName} ${p.lastName}` : 'Unknown'}</span>
+              <span className="text-white/90">{p ? `${p.firstName} ${p.lastName}` : localText("Unknown", "Inconnu")}</span>
               <span className={cn('flex items-center gap-1 px-1 py-px rounded-full border font-bold uppercase tracking-wider', style.bg, style.text, style.ring)}>
                 <span className={cn('w-1 h-1 rounded-full', style.dot)} />
                 {hasProfileData(p) ? alt.score : 'Profil unvollständig'}
@@ -449,7 +450,7 @@ function SuggestionRow({ role, playersById, mode }: {
         )}
         {backup && !skipped && (
           <p className="mt-1 text-[10px] text-muted-foreground leading-snug">
-            Backup: {backup.shirtNumber ? `#${backup.shirtNumber} ` : ''}{backup.firstName} {backup.lastName}
+            {localText("Backup", "Remplaçant")}: {backup.shirtNumber ? `#${backup.shirtNumber} ` : ''}{backup.firstName} {backup.lastName}
           </p>
         )}
         {!skipped && role.alternatives && role.alternatives.length > 0 && (
@@ -464,7 +465,7 @@ function SuggestionRow({ role, playersById, mode }: {
       <div className="flex items-center gap-2 shrink-0">
         {skipped ? (
           <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-muted-foreground">Already assigned</span>
+            <span className="text-[10px] text-muted-foreground">{localText("Already assigned", "Déjà attribué")}</span>
             {existing && (
               <span className="text-[10px] text-white/80">
                 {existing.shirtNumber ? `#${existing.shirtNumber} ` : ''}{existing.firstName} {existing.lastName}
@@ -482,11 +483,11 @@ function SuggestionRow({ role, playersById, mode }: {
               {role.missingProfileData ? 'Profil unvollständig' : `${badge.label} · ${role.score}`}
             </span>
             {mode === 'replace_all' && existing && existing.id !== player.id && (
-              <span className="text-[9px] text-muted-foreground">replaces {existing.firstName}</span>
+              <span className="text-[9px] text-muted-foreground">{localText("replaces", "remplace")} {existing.firstName}</span>
             )}
           </>
         ) : (
-          <span className="text-[10px] text-muted-foreground">No suggestion</span>
+          <span className="text-[10px] text-muted-foreground">{localText("No suggestion", "Aucune suggestion")}</span>
         )}
       </div>
     </div>

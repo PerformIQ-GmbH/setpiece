@@ -1,3 +1,4 @@
+import { localText } from '@/lib/frEditor';
 import * as React from "react";
 import {
   AlertDialog,
@@ -50,7 +51,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     title = "Are you sure?",
     description,
     confirmText = "Confirm",
-    cancelText = "Cancel",
+    cancelText = localText("Cancel", "Annuler"),
     destructive = false,
   } = options;
 

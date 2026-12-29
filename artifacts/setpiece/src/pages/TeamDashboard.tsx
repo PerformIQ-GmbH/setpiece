@@ -162,7 +162,7 @@ export default function TeamDashboard() {
                         <h3 className="font-bold text-sm text-white group-hover:text-primary transition-colors truncate">{sp.title}</h3>
                         <StatusBadge status={sp.status} />
                       </div>
-                      <p className="text-xs text-muted-foreground capitalize">{LANG === 'fr' ? categoryLabel(sp.category) : sp.category.replace(/_/g, ' ')}</p>
+                      <p className="text-xs text-muted-foreground">{categoryLabel(sp.category)}</p>
                     </CardContent>
                   </Card>
                 </Link>

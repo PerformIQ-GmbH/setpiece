@@ -90,8 +90,8 @@ describe('Funktionen im Gratistarif', { concurrency: 4 }, () => {
   });
 
   test('Einstellungen führen auch bei offener Zahlung zum Abo und sagen, wenn das nicht klappt', async () => {
-    const manage = run => run.page.getByRole('button', { name: 'Manage Subscription' });
-    const upgrade = run => run.page.getByRole('button', { name: 'Upgrade Plan' });
+    const manage = run => run.page.getByRole('button', { name: 'Abo verwalten' });
+    const upgrade = run => run.page.getByRole('button', { name: 'Tarif wechseln' });
     // Eine nicht bezahlte Rechnung setzt den Tarif auf «free», das Abo besteht aber weiter.
     const unpaid = await open('/settings', locked, { width: 390, billing: { stripeCustomerId: 'cus_fiktiv', stripeSubscriptionId: 'sub_fiktiv', stripeSubscriptionStatus: 'unpaid' } });
     await manage(unpaid).click();
@@ -116,7 +116,7 @@ describe('Funktionen im Gratistarif', { concurrency: 4 }, () => {
     for (const [url, item] of [['matchdays/match', /Detailmappe/], ['matchdays/match', /Garderobe · A4/], ['set-pieces/piece/editor', 'Standard · A4'], ['readiness', null]]) {
       const run = await open(`/teams/fixture/${url}`, locked);
       run.page.on('download', download => downloads.push(download));
-      await run.page.getByRole('button', { name: item ? 'Drucken' : /Print/ }).first().click();
+      await run.page.getByRole('button', { name: item ? 'Drucken' : /Drucken/ }).first().click();
       if (item) await run.page.getByRole('menuitem', { name: item }).click();
       await run.page.getByText('PDF-Export gehört zu Solo Coach', { exact: true }).first().waitFor();
       if (!item) {

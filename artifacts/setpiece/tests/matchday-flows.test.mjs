@@ -88,15 +88,15 @@ const toast = (page, text) => page.getByText(text, { exact: true }).first();
 describe('Spieltag-Abläufe', { concurrency: 5 }, () => {
 test('Checkliste wird mit freigegebenem Standard am Spieltag fertig', async () => {
   const done = await open(matchPath, { links: [link('permanent')] });
-  await done.page.getByText('5 of 5 steps complete').waitFor();
+  await done.page.getByText('5 von 5 Schritten erledigt').waitFor();
   await done.page.getByText('100%').waitFor();
   await shot(done.page, 'checkliste-fertig');
   await done.context.close();
 
   const draft = await open(matchPath, { links: [link('old', { expiresAt: '2020-01-01T00:00:00Z' })], pieceStatus: 'draft' });
-  await draft.page.getByText('3 of 5 steps complete').waitFor();
-  await draft.page.getByText('1 not ready').first().waitFor();
-  await draft.page.getByText('Not shared').first().waitFor();
+  await draft.page.getByText('3 von 5 Schritten erledigt').waitFor();
+  await draft.page.getByText('1 noch nicht bereit').first().waitFor();
+  await draft.page.getByText('Nicht geteilt').first().waitFor();
   await draft.context.close();
 });
 
@@ -138,16 +138,16 @@ test('Assistent: Vorschläge stehen sofort in der Liste, ein gescheiterter Teil 
   await page.getByTestId('compute-suggestions').click();
   const fill = page.getByTestId('apply-all');
   await fill.click();
-  await page.getByText(/Not every assignment was saved/).waitFor();
+  await page.getByText(/Nicht alle Zuteilungen wurden gespeichert/).waitFor();
   await page.getByText('1/2', { exact: true }).waitFor();
-  assert.equal(await fill.textContent(), 'Fill empty roles (2)');
+  assert.equal(await fill.textContent(), 'Offene Rollen besetzen (2)');
   await shot(page, 'assistent-teilfehler');
 
   state.assignFailure = undefined;
   await fill.click();
-  await page.getByText('Applied to all').waitFor();
+  await page.getByText('Alle übernommen').waitFor();
   await page.getByText('2/2', { exact: true }).waitFor();
-  assert.equal(await page.getByText(/Not every assignment was saved/).count(), 0);
+  assert.equal(await page.getByText(/Nicht alle Zuteilungen wurden gespeichert/).count(), 0);
   assert.deepEqual(state.writes.filter(w => w.method === 'PUT').map(w => w.body.roleId), ['r1', 'r2', 'r2'], 'Gespeichertes wird nicht nochmals geschickt');
   await context.close();
 });
@@ -156,11 +156,11 @@ test('Doppelklick nimmt einen Standard nur einmal in den Spieltag auf', async ()
   const other = { id: 'free', teamId: 'fixture', title: 'Fiktiver Freistoss', category: 'offensive_free_kick_wide_left', status: 'draft', boardData: {}, media: [], roles: [], assignments: [] };
   const adding = Promise.withResolvers();
   const { context, page, state } = await open(matchPath, { otherPieces: [other], adding: adding.promise });
-  await page.getByRole('button', { name: 'Add Set Piece' }).click();
+  await page.getByRole('button', { name: 'Standard hinzufügen' }).click();
   // Beide Klicks kommen, bevor React den Knopf sperren kann.
   await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).evaluate(button => { button.click(); button.click(); });
   adding.resolve();
-  await page.getByText('Match Pack (2 set pieces)').waitFor();
+  await page.getByText('Spieltagsmappe (2 Standards)').waitFor();
   assert.equal(state.writes.filter(w => w.pathname.endsWith('/matchdays/match/set-pieces')).length, 1);
   await context.close();
 });
@@ -173,21 +173,22 @@ test('Rückmeldungen: Zeitpunkt und Aufrufe je Aufgabe, ohne Aufgabe keine Mahnu
   const { context, page } = await open(`${team}/readiness`, { readiness });
   const row = name => page.getByRole('row').filter({ hasText: name });
   await row('Robin Muster').getByText(day).waitFor();
-  assert.deepEqual((await row('Sascha Muster').getByRole('cell').allTextContents()).slice(1), ['—', '0 pieces', '—', '—']);
-  await page.getByText('With tasks', { exact: true }).waitFor();
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Print/ }).click()]);
+  assert.deepEqual((await row('Sascha Muster').getByRole('cell').allTextContents()).slice(1), ['—', '0', '—', '—']);
+  await page.getByText('Mit Aufgaben', { exact: true }).waitFor();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Drucken/ }).click()]);
   const pdf = await readFile(await download.path(), 'latin1');
-  assert.ok(pdf.includes(day) && pdf.includes('no task') && !pdf.includes('Never') && !pdf.includes('not opened'));
+  assert.ok(pdf.includes(day) && pdf.includes('Keine Aufgabe') && !pdf.includes('Nie') && !pdf.includes('Nicht geöffnet'));
   await page.getByRole('button', { name: 'Robin Muster' }).focus();
   await page.keyboard.press('Enter');
   await page.getByRole('dialog').getByText('Kurz · Rolle: Schütze').waitFor();
-  await page.getByRole('dialog').getByText('2 views').waitFor();
-  await page.getByRole('dialog').getByText(`Last opened ${day}`).waitFor();
+  await page.getByRole('dialog').getByText('2 Aufrufe').waitFor();
+  await page.getByRole('dialog').getByText(`Zuletzt geöffnet ${day}`).waitFor();
   await context.close();
 
   const phone = await open(`${team}/readiness`, { readiness, width: 390 });
   await phone.page.getByText('Keine Aufgabe', { exact: true }).waitFor();
-  assert.equal(await phone.page.getByText('Nicht geöffnet').count(), 0);
+  // Nur die Kachel heisst so, keine Aufgabe.
+  assert.equal(await phone.page.getByText('Nicht geöffnet').count(), 1);
   await shot(phone.page, 'rueckmeldungen-telefon');
   await phone.context.close();
 });
@@ -224,12 +225,12 @@ test('Volles Planlimit: Trainer widerruft einen alten Link und erstellt danach e
     link('onboarding', { matchdayScope: null }), link('alt', { matchdayScope: 'geloescht' }), link('robin', { playerScope: ['p1'] }),
     link('abgelaufen', { expiresAt: '2020-01-01T00:00:00Z' }), link('widerrufen', { revokedAt: '2020-01-01T00:00:00Z' }),
   ] });
-  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Teilen' }).click();
   const active = page.getByRole('region', { name: 'Aktive Spielerlinks' });
   await active.getByText('Alle freigegebenen Standards').waitFor();
   assert.equal(await active.getByRole('listitem').count(), 3);
   await active.getByRole('listitem').filter({ hasText: 'Runde 1' }).getByText('Robin Muster').waitFor();
-  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.getByRole('button', { name: 'Link erstellen' }).click();
   await page.getByText(/höchstens 3 Spielerlinks.*Widerrufe/).waitFor();
   await shot(page, 'spielerlinks-limit');
 
@@ -242,17 +243,17 @@ test('Volles Planlimit: Trainer widerruft einen alten Link und erstellt danach e
   await active.getByText('Gelöschter Spieltag').waitFor({ state: 'detached' });
   assert.ok(state.links[1].revokedAt);
 
-  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.getByRole('button', { name: 'Link erstellen' }).click();
   await page.locator('input[readonly][value$="/p/created-6"]').waitFor();
   await context.close();
 });
 
 test('Ein passender Spielerlink wird wieder angezeigt statt neu erstellt', async () => {
   const { context, page, state } = await open(matchPath, { links: [link('permanent'), link('robin', { playerScope: ['p1'] })] });
-  await page.getByRole('button', { name: 'Share' }).click();
-  await page.getByRole('button', { name: 'Generate Share Link' }).click();
+  await page.getByRole('button', { name: 'Teilen' }).click();
+  await page.getByRole('button', { name: 'Link erstellen' }).click();
   await page.locator('input[readonly][value$="/p/permanent"]').waitFor();
-  await page.getByRole('button', { name: 'Generate New Link' }).click();
+  await page.getByRole('button', { name: 'Neuen Link erstellen' }).click();
   await page.getByRole('listitem').filter({ hasText: 'Robin Muster' }).getByRole('button', { name: 'Anzeigen' }).click();
   await page.locator('input[readonly][value$="/p/robin"]').waitFor();
   assert.equal(shareWrites(state).length, 0);
@@ -261,7 +262,7 @@ test('Ein passender Spielerlink wird wieder angezeigt statt neu erstellt', async
 
 test('Assistenztrainer erfährt, wer Links widerrufen darf', async () => {
   const { context, page, state } = await open(matchPath, { links: [link('permanent')], revokeFailure: { status: 403, json: { error: 'Head coach access required' } } });
-  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('button', { name: 'Teilen' }).click();
   await page.getByRole('button', { name: 'Widerrufen' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Widerrufen' }).click();
   await page.getByText(/widerrufen darf nur der Cheftrainer/).waitFor();
@@ -293,17 +294,17 @@ test('Zwei Auswechslungen nacheinander werden beide gespeichert', async () => {
 
 test('Planlimit bei Spieltagen und Spielern erscheint im Formular', async () => {
   const matchdays = await open(`${team}/matchdays`, { createFailure: planLimit('matchdays', 2), width: 390 });
-  await matchdays.page.getByRole('button', { name: 'New Matchday' }).click();
-  await matchdays.page.getByPlaceholder('e.g. Round 12 vs City').fill('Runde 4');
-  await matchdays.page.getByRole('dialog').getByRole('button', { name: 'Create Matchday' }).click();
+  await matchdays.page.getByRole('button', { name: 'Neuer Spieltag' }).click();
+  await matchdays.page.getByPlaceholder('z. B. Runde 12 gegen FC Muster').fill('Runde 4');
+  await matchdays.page.getByRole('dialog').getByRole('button', { name: 'Spieltag erstellen' }).click();
   await matchdays.page.getByRole('alert').getByText(/höchstens 2 Spieltage/).waitFor();
-  assert.equal(await matchdays.page.getByPlaceholder('e.g. Round 12 vs City').inputValue(), 'Runde 4', 'Eingaben bleiben erhalten');
+  assert.equal(await matchdays.page.getByPlaceholder('z. B. Runde 12 gegen FC Muster').inputValue(), 'Runde 4', 'Eingaben bleiben erhalten');
   assert.deepEqual(matchdays.state.pageErrors, []);
   await shot(matchdays.page, 'limit-spieltage');
   await matchdays.context.close();
 
   const players = await open(`${team}/players`, { createFailure: planLimit('players', 15), width: 390 });
-  await players.page.getByRole('button', { name: 'Add Player' }).click();
+  await players.page.getByRole('button', { name: 'Spieler hinzufügen' }).click();
   const dialog = players.page.getByRole('dialog');
   const required = dialog.locator('input[required]');
   for (let i = 0; i < await required.count(); i++) await required.nth(i).fill('Fiktiv');

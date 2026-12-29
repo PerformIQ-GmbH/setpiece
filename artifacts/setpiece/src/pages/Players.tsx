@@ -18,6 +18,7 @@ import { ROSTER_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { STANDARD_PROFILE_TAG_OPTIONS, SELF_REPORTED_TAG, tagLabel } from '@/lib/roleSuitability';
 
 const FOOT_OPTIONS = ['right', 'left', 'both'];
+const FOOT_FR: Record<string, string> = { right: 'Droit', left: 'Gauche', both: 'Les deux' };
 const TAG_OPTIONS = [
   ...STANDARD_PROFILE_TAG_OPTIONS.map(o => o.key as string),
   'tall', 'fast', 'captain', 'penalty_taker', 'goalkeeper', 'defender', 'midfielder', 'forward',
@@ -197,7 +198,7 @@ export default function Players() {
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between mb-6 gap-4">
         <div>
           <h1 className="text-2xl font-display font-bold text-white">{localText("Squad Roster", "Effectif")}</h1>
-          <p className="text-muted-foreground text-sm mt-1">{filtered.length} player{filtered.length !== 1 ? 's' : ''}</p>
+          <p className="text-muted-foreground text-sm mt-1">{filtered.length} {localText(filtered.length === 1 ? 'Player' : 'Players', filtered.length === 1 ? 'joueur' : 'joueurs')}</p>
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={handleOpenInvite} data-tutorial="invite" className="border-primary/30 text-primary hover:bg-primary/10">
@@ -242,7 +243,7 @@ export default function Players() {
                 {QUICK_FIELDS.map(q => <th key={q.field} className="px-2 py-3 whitespace-nowrap">{q.label}</th>)}
                 <th className="px-4 py-3">{localText("Status", "Statut")}</th>
                 <th className="px-4 py-3">{localText("Tags", "Étiquettes")}</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-right">{localText("Actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -253,13 +254,13 @@ export default function Players() {
                   <td className="px-4 py-3">
                     <select
                       key={`${p.id}-foot-${p.dominantFoot}`}
-                      aria-label={`Foot ${p.firstName} ${p.lastName}`}
+                      aria-label={`${localText('Foot', 'Pied fort')} ${p.firstName} ${p.lastName}`}
                       defaultValue={p.dominantFoot || ''}
                       onChange={e => e.target.value && quickSave(p, { dominantFoot: e.target.value })}
                       className="bg-background border border-border rounded-md px-1.5 py-1 text-xs focus:border-primary outline-none"
                     >
                       <option value="" disabled>-</option>
-                      {FOOT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                      {FOOT_OPTIONS.map(f => <option key={f} value={f}>{localText(f, FOOT_FR[f])}</option>)}
                     </select>
                   </td>
                   {QUICK_FIELDS.map(q => (
@@ -292,13 +293,13 @@ export default function Players() {
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex gap-1 justify-end">
-                      <Button variant="ghost" size="icon" aria-label={`Edit ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-white" onClick={() => openEdit(p)}>
+                      <Button variant="ghost" size="icon" aria-label={`${localText('Edit', 'Modifier')} ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-white" onClick={() => openEdit(p)}>
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Remove ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
+                      <Button variant="ghost" size="icon" aria-label={`${localText('Remove', 'Retirer')} ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
                         const ok = await confirm({
                           title: localText("Remove player?", "Retirer ce joueur ?"),
-                          description: `${p.firstName} ${p.lastName} will be removed from this team.`,
+                          description: `${p.firstName} ${p.lastName} ${localText('will be removed from this team.', 'sera retiré de l’équipe.')}`,
                           confirmText: localText("Remove", "Retirer"),
                           destructive: true,
                         });
@@ -347,7 +348,7 @@ export default function Players() {
                 <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
                 <select value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
                   <option value="">-</option>
-                  {FOOT_OPTIONS.map(f => <option key={f} value={f}>{f}</option>)}
+                  {FOOT_OPTIONS.map(f => <option key={f} value={f}>{localText(f, FOOT_FR[f])}</option>)}
                 </select>
               </div>
               <div className="space-y-1">
@@ -376,7 +377,7 @@ export default function Players() {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Notes</label>
+              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}

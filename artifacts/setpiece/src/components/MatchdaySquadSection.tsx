@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Users, Check, Loader2, Info, ListChecks, AlertCircle, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { localText } from '@/lib/frEditor';
 
 interface MatchdaySquadSectionProps {
   teamId: string;
@@ -27,11 +28,13 @@ const STATUS_TONE: Record<string, string> = {
   inactive: 'text-amber-300',
 };
 
+const STATUS_FR: Record<string, string> = { injured: 'Blessé', suspended: 'Suspendu', inactive: 'Inactif' };
+
 function statusBadge(p: Player) {
   const s = (p.status ?? 'active').toLowerCase();
   return s === 'active' ? null : (
     <span className={cn('ml-auto text-[8px] uppercase tracking-wider font-bold', STATUS_TONE[s] ?? 'text-amber-300')}>
-      {s}
+      {localText(s, STATUS_FR[s] ?? s)}
     </span>
   );
 }
@@ -152,7 +155,7 @@ export function MatchdaySquadSection({
       setSavedAt(Date.now());
       onSaved?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save squad');
+      setError(err instanceof Error ? err.message : localText("Failed to save squad", "Impossible d’enregistrer l’effectif."));
     }
   };
 
@@ -164,15 +167,15 @@ export function MatchdaySquadSection({
             <ListChecks className="w-4 h-4 text-white/80" />
           </div>
           <div className="flex-1 min-w-0">
-            <h3 className="font-display font-bold text-sm text-white">Squad for this matchday</h3>
+            <h3 className="font-display font-bold text-sm text-white">{localText("Squad for this matchday", "Effectif du match")}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Pick your starting XI + bench once. The Matchday Assistant and other tools will use this squad by default.
+              {localText("Pick your starting XI + bench once. The Matchday Assistant and other tools will use this squad by default.", "Choisis une fois les titulaires et le banc. L’assistant utilise cet effectif.")}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {!dirty && savedAt !== null && (
               <span className="text-[10px] text-emerald-300 flex items-center gap-1" data-testid="squad-saved-indicator">
-                <Check className="w-3 h-3" /> Saved
+                <Check className="w-3 h-3" /> {localText("Saved", "Enregistré")}
               </span>
             )}
             <Button
@@ -183,9 +186,9 @@ export function MatchdaySquadSection({
               data-testid="save-squad"
             >
               {update.isPending ? (
-                <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> Saving…</>
+                <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> {localText("Saving…", "Enregistrement…")}</>
               ) : (
-                <>Save squad</>
+                <>{localText("Save squad", "Enregistrer l’effectif")}</>
               )}
             </Button>
           </div>
@@ -193,7 +196,7 @@ export function MatchdaySquadSection({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <SquadList
-            title="Starting XI"
+            title={localText("Starting XI", "Titulaires")}
             accent="primary"
             count={starterIds.size}
             total={players.length}
@@ -203,7 +206,7 @@ export function MatchdaySquadSection({
             onToggle={toggleStarter}
           />
           <SquadList
-            title="Bench"
+            title={localText("Bench", "Banc")}
             accent="muted"
             count={benchIds.size}
             total={players.length}
@@ -220,17 +223,17 @@ export function MatchdaySquadSection({
             className="text-[11px] text-primary hover:underline"
             data-testid="autofill-squad"
           >
-            Prefill from active roster
+            {localText("Prefill from active roster", "Remplir avec l’effectif actif")}
           </button>
           <button
             onClick={clearAll}
             className="text-[11px] text-muted-foreground hover:text-white"
             data-testid="clear-squad"
           >
-            Clear
+            {localText("Clear", "Vider")}
           </button>
           <p className="text-[10px] text-muted-foreground ml-auto flex items-center gap-1.5">
-            <Info className="w-3 h-3" /> A player can only be on one list.
+            <Info className="w-3 h-3" /> {localText("A player can only be on one list.", "Un joueur ne peut figurer que sur une liste.")}
           </p>
         </div>
 
@@ -298,7 +301,7 @@ function SquadList({
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-44 overflow-y-auto rounded-xl border border-white/[0.06] p-2 bg-white/[0.02]">
         {players.length === 0 && (
-          <p className="text-xs text-muted-foreground p-2 col-span-full">No players in this team yet.</p>
+          <p className="text-xs text-muted-foreground p-2 col-span-full">{localText("No players in this team yet.", "Aucun joueur dans cette équipe.")}</p>
         )}
         {players.map(p => {
           const sel = selected.has(p.id);
@@ -319,7 +322,7 @@ function SquadList({
                 blocked && !sel && 'opacity-60',
               )}
               data-testid={`squad-${isPrimary ? 'starter' : 'bench'}-toggle-${p.id}`}
-              title={inOther ? `Currently in ${isPrimary ? 'bench' : 'starting XI'} — selecting will move here` : undefined}
+              title={inOther ? (isPrimary ? localText("Currently on the bench. Selecting moves the player here.", "Sur le banc. Le choisir le déplace ici.") : localText("Currently in the starting XI. Selecting moves the player here.", "Titulaire. Le choisir le déplace ici.")) : undefined}
             >
               <span className={cn(
                 'w-3 h-3 rounded border flex items-center justify-center shrink-0',

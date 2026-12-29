@@ -1,5 +1,13 @@
 # Status · SETPIECE
 
+## Englische Texte in der deutschen App · 29.12.2026
+
+- **Stand:** umgesetzt, nicht live.
+- **Ursache:** `localText(original, französisch)` gab auf Deutsch das Original zurück, auch wenn es englisch war. Jetzt läuft es durch das deutsche Wörterbuch in `lib/i18n.ts`.
+- **Absicherung:** `scripts/tests/german-language.test.mjs` schlägt fehl, wenn ein englischer Text ohne deutsche Fassung dazukommt.
+- **Mitbehoben:** Kopfzeile der Spieltagsseite am Handy und die 404-Seite.
+- **Nicht geprüft:** PDF-Ausdruck von Auge und echte Handys.
+
 ## Bilanz pro Spiel und Gegner · 29.12.2026 (implementiert, nicht gemergt, nicht deployed)
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben, für Bauen, Testen und Pull Request.
@@ -33,7 +41,8 @@
 - **Anlass:** Nach der Einrichtung entstand ein Spielerlink nur über einen Spieltag. Im Adminbereich hatten 6 von 8 Trainern einen Standard, 3 je einen Link geteilt.
 - **Umgesetzt**, nur im Frontend: `SendToPlayersDialog.tsx` ersetzt «Für Spieler veröffentlichen». Ein unbefristeter Teamlink ohne Spieltag wird wiederverwendet (`lib/teamLinks.ts`), auch in der Einrichtung. Der Einladungsblock der Einrichtung steht neu in `components/InviteCard.tsx`.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/send-to-players.test.mjs` bei 390 und 1280 Pixeln.
-- **Nicht geprüft:** echte Handys und Safari, insbesondere das Teilen-Menü des Geräts.
+- **Am Handy bestätigt:** Vince hat das Senden am 29.12.2026 live auf seinem Handy ausprobiert, das Modell ist nicht festgehalten.
+- **Nicht geprüft:** weitere Handys und Safari.
 
 ## Livestand geprüft · 29.12.2026, vormittags
 
