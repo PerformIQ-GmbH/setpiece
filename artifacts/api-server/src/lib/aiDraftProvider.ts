@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { imageToPitch, pitchLandmarks } from "./aiDraftGeometry";
 import { aiDraftAnalyzeSchema, aiDraftJsonSchema, aiDraftSchema, fullPitchGuide, halfPitchGuide, type AiDraft } from "./aiDraftModel";
+import { logger } from "./logger";
 
 export class AiDraftError extends Error {
   constructor(readonly status: number, readonly code: string, message: string) {
@@ -85,6 +86,12 @@ const responseSchema = z.object({
   })),
 });
 
+// Only the status code is logged: the response body can repeat parts of the sketch or the key.
+function providerRejected(provider: DraftProvider["kind"], status: number) {
+  logger.warn({ provider, status }, "AI draft provider rejected the request");
+  return new AiDraftError(503, "provider_rejected", "Analysis provider is unavailable");
+}
+
 export async function recognizeDraft(
   provider: DraftProvider,
   input: Analysis,
@@ -113,7 +120,7 @@ export async function recognizeDraft(
       });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new Error("Provider request failed");
+        throw providerRejected(provider.kind, response.status);
       }
       const parsedResponse = geminiResponseSchema.safeParse(await response.json());
       output = parsedResponse.success ? (parsedResponse.data.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? "").join("") : "";
@@ -138,7 +145,7 @@ export async function recognizeDraft(
       });
       if (!response.ok) {
         await response.body?.cancel();
-        throw new Error("Provider request failed");
+        throw providerRejected(provider.kind, response.status);
       }
       const result = responseSchema.safeParse(await response.json());
       output = result.success ? result.data.output
@@ -147,8 +154,9 @@ export async function recognizeDraft(
         .filter((item) => item.type === "output_text")
         .map((item) => item.text ?? "").join("") : "";
     }
-  } catch {
+  } catch (error) {
     checkAnalysisCancelled(signal);
+    if (error instanceof AiDraftError) throw error;
     throw new AiDraftError(503, timeout.aborted ? "provider_timeout" : "provider_unavailable", "Analysis provider is unavailable");
   }
 

@@ -184,7 +184,9 @@ export async function analyzeAiDraft(userId: string, teamId: string, rawInput: u
     const cached = previews.get(cacheKey);
     if (cached) clearTimeout(cached.timer);
     previews.delete(cacheKey);
-    await db.update(aiDraftRequestsTable).set({ status: "failed" }).where(scope);
+    // A request the provider refused cost nothing, so it does not use up the team's monthly limit.
+    if (error instanceof AiDraftError && error.code === "provider_rejected") await db.delete(aiDraftRequestsTable).where(scope);
+    else await db.update(aiDraftRequestsTable).set({ status: "failed" }).where(scope);
     throw error;
   }
 }

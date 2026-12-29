@@ -83,7 +83,7 @@ Zuerst ein Backup und eine isolierte Testdatenbank bereitstellen. Die additiven 
 | --- | --- |
 | `SETPIECE_AI_DRAFTS_ENABLED=true` | Foto- und Texteinstieg für berechtigte Trainer im Team-Tarif. Standardmässig aus. |
 | `SETPIECE_AI_DRAFTS_TEAM_IDS` | Zur Eingrenzung Team-IDs kommagetrennt setzen. Ein leerer Wert lässt alle berechtigten Teams zu. |
-| `SETPIECE_AI_DRAFTS_MONTHLY_LIMIT` | Analysen pro Team und UTC-Kalendermonat. Standard 30. Analyseversuche zählen ab Reservierung, auch bei einem späteren Providerfehler oder Abbruch. |
+| `SETPIECE_AI_DRAFTS_MONTHLY_LIMIT` | Analysen pro Team und UTC-Kalendermonat. Standard 30. Analyseversuche zählen ab Reservierung, auch bei Zeitüberschreitung oder Abbruch. Lehnt der Anbieter die Anfrage ab (z. B. 402 bei leerem Guthaben), zählt sie nicht; Anbieter und Statuscode stehen als «AI draft provider rejected the request» im Log. |
 | `SETPIECE_AI_DRAFTS_GEMINI_API_KEY` und `SETPIECE_AI_DRAFTS_MODEL` | Serverseitige Konfiguration für Foto und Freitext. Vorprobe mit `gemini-3.8-flash`. Der Schlüssel muss aus einem Google-Cloud-Projekt mit aktiver Abrechnung stammen. Das verlangen Googles Bedingungen für Nutzer in der Schweiz, und die Datenschutzseite setzt es voraus. |
 | `SETPIECE_AI_DRAFTS_OPENAI_API_KEY` | Ersatzweg über OpenAI, greift nur ohne Gemini-Schlüssel und braucht ein OpenAI-Modell in `SETPIECE_AI_DRAFTS_MODEL`. Vor einem Wechsel die Datenschutzseite anpassen, sie nennt Google. Ohne Schlüssel und Modell können Trainer weiterhin gültiges Entwurfs-JSON einfügen. |
 | `SETPIECE_MCP_ENABLED=true` | Separater Schalter für den Remote-Connector. Der Head Coach aktiviert den Zugang danach unter «Einstellungen» für das ausgewählte Team. |
