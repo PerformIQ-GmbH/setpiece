@@ -35,7 +35,7 @@ export interface RecordResult {
  * Plays the whole set piece (all steps) once and records it.
  * Resolves when the animation finished and the encoder flushed.
  */
-export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult> {
+export async function recordBoardVideo(stage: Konva.Stage, aspectRatio = stage.width() / stage.height()): Promise<RecordResult> {
   const mimeType = pickMimeType();
   if (!mimeType) throw new Error(localText('Video recording is not supported in this browser.', "Ce navigateur ne permet pas d’enregistrer des vidéos."));
 
@@ -49,8 +49,9 @@ export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult
   store.setPlayMode('all');
   store.setActiveStepIndex(0);
 
-  const w = stage.width();
-  const h = stage.height();
+  // The canvas can be taller or wider than the pitch; film only the centred board.
+  const w = Math.min(stage.width(), stage.height() * aspectRatio);
+  const h = w / aspectRatio;
   // Upscale small boards so the video stays crisp on phones.
   const scale = Math.min(2, 1280 / Math.max(w, 1));
   const canvas = document.createElement('canvas');
@@ -59,16 +60,16 @@ export async function recordBoardVideo(stage: Konva.Stage): Promise<RecordResult
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error(localText('Canvas 2D context unavailable.', "Surface de dessin 2D indisponible."));
 
-  const layerCanvases = stage.getLayers().map(
-    (l) => (l.getCanvas() as unknown as { _canvas: HTMLCanvasElement })._canvas,
-  );
-
   const watermark = 'SETPIECE';
   const drawFrame = () => {
     ctx.fillStyle = '#0c1a12';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    for (const lc of layerCanvases) {
-      ctx.drawImage(lc, 0, 0, canvas.width, canvas.height);
+    // Read the layers per frame: starting playback unmounts some, and Konva empties their canvas.
+    for (const layer of stage.getLayers()) {
+      const lc = (layer.getCanvas() as unknown as { _canvas: HTMLCanvasElement })._canvas;
+      const pixels = lc.width / stage.width();
+      ctx.drawImage(lc, (stage.width() - w) / 2 * pixels, (stage.height() - h) / 2 * pixels, w * pixels, h * pixels,
+        0, 0, canvas.width, canvas.height);
     }
     ctx.save();
     ctx.font = `600 ${Math.max(12, Math.round(canvas.width * 0.018))}px Inter, sans-serif`;

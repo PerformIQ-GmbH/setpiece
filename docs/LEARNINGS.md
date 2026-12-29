@@ -1,5 +1,6 @@
 # Learnings
 
+- **29.12.2026 · Videoaufnahme:** Konva setzt die Zeichenfläche einer entfernten Ebene auf 0. Ebenen beim Aufnehmen in jedem Bild neu lesen, nicht einmal am Anfang merken.
 - **25.12.2026 · Doppeltippen:** `disabled={mutation.isPending}` sperrt einen Knopf erst mit dem nächsten Bildaufbau, auf ausgelasteten Geräten bis zu 250 ms später. Wo ein zweiter Eintrag schadet, zuerst im Handler `queryClient.isMutating({ mutationKey })` prüfen.
 - **25.12.2026 · Tariflimits:** Was unter ein Limit fällt, nur über `createWithinPlan` anlegen. Es sperrt die Teamzeile, zählt und legt an. Bei `null` ist die Antwort schon verschickt, danach nichts mehr senden.
 - **25.12.2026 · Datenbankverbindungen:** `pool.on('error')` gilt nur für ruhende Verbindungen. Eine Verbindung in Gebrauch braucht einen eigenen Zuhörer, sonst beendet ein Abbruch den Server (`lib/db/src/index.ts`).

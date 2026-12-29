@@ -105,10 +105,10 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
   activeRoleId, category = '', readOnly = false, fitViewport = false, compact = false, onRoleClick, onRoleDragEnd, onMarkerMove, onPitchClick, onLabelPrompt,
   hapticsEnabled = true, onSnapTargetChange,
 }, ref) {
-  const PAD = editorPitchPadding(width);
   const isCornerKick = category.includes('corner');
   const orientation = pitchOrientationForCategory(category);
   const halfPitch = orientation === 'half';
+  const PAD = editorPitchPadding(width, orientation);
   const pitchTheme = useEditorStore((s) => s.pitchTheme);
   const lightPitch = pitchTheme === 'light';
   const stageRef = useRef<Konva.Stage>(null);

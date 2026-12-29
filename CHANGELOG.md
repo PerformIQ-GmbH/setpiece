@@ -1,5 +1,12 @@
 # Änderungen
 
+## Ecken und Freistösse am Handy grösser · 29.12.2026
+
+- Ecken und Freistösse öffnen am Handy und Tablet in der «Torzone»: rund ein Drittel grösser bei Ecken, gut die Hälfte bei Freistössen. «Ganzes Feld» ist einen Tipp entfernt.
+- Der Schütze an der Eckfahne wird am Handy nicht mehr abgeschnitten.
+- Am Computer steht die Werkzeugleiste bei allen Standards neben dem Feld und verdeckt den Rand nicht mehr.
+- «Video teilen» blieb bei der Aufnahme hängen. Das Video wird wieder fertig und zeigt nur das Feld.
+
 ## Spieler an offene Aufgaben erinnern · 29.12.2026
 
 - Unter «Aufgabenverständnis» gibt es «An offene Aufgaben erinnern». Der Knopf öffnet eine fertige Nachricht mit dem Teamlink zum Teilen oder Kopieren.
