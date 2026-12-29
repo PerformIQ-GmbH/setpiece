@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { clearBoardSync } from './boardSync.ts';
+import { SWAPS_PREFIX } from './matchdaySwaps.ts';
 
 export async function clearClientSession(queryClient: QueryClient): Promise<void> {
   try {
@@ -22,7 +23,7 @@ export async function clearClientSession(queryClient: QueryClient): Promise<void
     try {
       const storage = globalThis[name];
       for (const key of Object.keys(storage)) {
-        if (key.startsWith('sp_player_')) storage.removeItem(key);
+        if (key.startsWith('sp_player_') || key.startsWith(SWAPS_PREFIX)) storage.removeItem(key);
       }
     } catch {
       // Storage can be disabled by the browser; this never blocks server logout.

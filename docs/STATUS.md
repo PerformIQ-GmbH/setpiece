@@ -1,5 +1,14 @@
 # Status · SETPIECE
 
+## Ausfälle und Wechsel am Spieltag · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Nur Oberfläche: `MatchdayAbsences.tsx`, Regeln in `lib/absences.ts`.
+- **Regeln:** Ersatz ist zuerst der hinterlegte Ersatzspieler, dann der passendste aus der Startelf, dann die Bank. Niemand bekommt zwei Rollen im selben Standard. Ohne gespeichertes Aufgebot zählt nur der Status.
+- **Grenzen:** Der Tausch gilt für den Standard, also auch in anderen Spieltagen. Die ursprüngliche Besetzung merkt sich nur das Gerät, auf dem getauscht wurde, bis zum Abmelden.
+- **Regression** mit erfundenen Daten: `scripts/tests/absences.test.mjs` und `artifacts/setpiece/tests/matchday-flows.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Torzone für Ecken und Freistösse · 29.12.2026
 
 - **Stand:** Umgesetzt und lokal geprüft, PR #59. Nicht live.
