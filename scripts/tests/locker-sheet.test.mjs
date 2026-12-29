@@ -14,6 +14,7 @@ const compiled = ts.transpileModule(fs.readFileSync(file, "utf8"), { compilerOpt
 const mod = { exports: {} };
 vm.runInNewContext(compiled, { module: mod, exports: mod.exports, require: (name) => {
   if (name === "./pitchGeometry") return { pitchOrientationForCategory: () => "half", buildPitchGeometry: () => ({ pitchW: 68, pitchH: 52.5 }) };
+  if (name === "../lib/frEditor.ts") return { localText: original => original };
   if (name === "./printPhase.ts") return { addPrintPhase };
   throw new Error(`unexpected import ${name}`);
 } });

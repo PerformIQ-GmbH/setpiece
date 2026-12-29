@@ -165,7 +165,7 @@ function response() {
     clearCookie(...args) { this.cleared.push(args); }, redirect(url) { this.redirected = url; },
   };
 }
-const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: "synthetic.example.invalid" }, ip: "203.0.113.1", socket: {}, log: { info() {}, warn() {}, error() {} }, ...extra });
+const request = (body = {}, extra = {}) => ({ body, query: {}, headers: { host: "synthetic.example.invalid" }, ip: "203.0.113.1", socket: {}, acceptsLanguages: () => false, log: { info() {}, warn() {}, error() {} }, ...extra });
 function authFixture(initial = {}, clock = Date, googleProfile, googleEnv = { GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret" }) {
   const db = database(initial);
   const h = harness();
@@ -277,6 +277,8 @@ test("reset and verification links ignore attacker-controlled forwarded hosts", 
   await invoke(f.routes, "POST /auth/resend-verification", request({ email: "coach@example.invalid" }, { headers }));
   assert.equal(f.sentEmails.length, 2);
   assert.ok(f.sentEmails.every(email => email.args[2] === "https://synthetic.example.invalid"));
+  await invoke(f.routes, "POST /auth/forgot-password", request({ email: "coach@example.invalid" }, { headers, acceptsLanguages: () => "fr" }));
+  assert.deepEqual(f.sentEmails.map(email => email.args[3]), ["de", "de", "fr"]);
   const oauth = await invoke(f.routes, "GET /auth/google", request({}, { headers, query: { returnTo: "/\\attacker.example.invalid" } }));
   const params = new URL(oauth.redirected).searchParams;
   assert.equal(params.get("redirect_uri"), "https://synthetic.example.invalid/api/auth/google/callback");

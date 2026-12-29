@@ -1,7 +1,8 @@
 // Logik des Onboardings ohne Oberfläche: Spielerangaben prüfen und in API-Werte umrechnen,
-// Rollen automatisch vorschlagen. Keine Importe, damit sie sich ohne Browser testen lässt
+// Rollen automatisch vorschlagen. Ohne Oberfläche, damit sie sich ohne Browser testen lässt
 // (scripts/tests/onboarding-logic.test.mjs).
 
+import { localText } from './frEditor.ts';
 export type Foot = 'left' | 'right' | 'both';
 
 export interface PlayerDraft {
@@ -53,18 +54,18 @@ export function parsePlayers(drafts: PlayerDraft[]): { payloads: { draft: Player
   for (const d of drafts) {
     if (isDraftEmpty(d)) continue;
     const e: DraftErrors = {};
-    if (!d.firstName.trim() || !d.lastName.trim()) e.name = 'Vor- und Nachname fehlen noch.';
+    if (!d.firstName.trim() || !d.lastName.trim()) e.name = localText('Vor- und Nachname fehlen noch.', 'Le prénom et le nom manquent.');
     let shirt: number | undefined;
     if (d.shirtNumber) {
       const n = wholeNumber(d.shirtNumber);
-      if (n === null || n < 1 || n > 99) e.shirtNumber = 'Rückennummer von 1 bis 99.';
-      else if (used.has(n)) e.shirtNumber = `Nummer ${n} ist schon vergeben.`;
+      if (n === null || n < 1 || n > 99) e.shirtNumber = localText('Rückennummer von 1 bis 99.', 'Numéro de 1 à 99.');
+      else if (used.has(n)) e.shirtNumber = localText(`Nummer ${n} ist schon vergeben.`, `Le numéro ${n} est déjà pris.`);
       else { shirt = n; used.set(n, d.key); }
     }
     let height: number | undefined;
     if (d.height) {
       const n = wholeNumber(d.height);
-      if (n === null || n < 100 || n > 230) e.height = 'Grösse in cm, von 100 bis 230.';
+      if (n === null || n < 100 || n > 230) e.height = localText('Grösse in cm, von 100 bis 230.', 'Taille en cm, de 100 à 230.');
       else height = n;
     }
     if (Object.keys(e).length) { errors[d.key] = e; continue; }

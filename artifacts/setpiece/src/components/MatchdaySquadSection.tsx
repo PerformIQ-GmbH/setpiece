@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Users, Check, Loader2, Info, ListChecks, AlertCircle, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { describeError } from '@/lib/apiErrors';
 import { localText } from '@/lib/frEditor';
 
 interface MatchdaySquadSectionProps {
@@ -155,7 +156,7 @@ export function MatchdaySquadSection({
       setSavedAt(Date.now());
       onSaved?.();
     } catch (err) {
-      setError(err instanceof Error ? err.message : localText("Failed to save squad", "Impossible d’enregistrer l’effectif."));
+      setError(describeError(err, localText("Das Aufgebot konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.", "Impossible d’enregistrer l’effectif. Vérifie ta connexion et réessaie.")));
     }
   };
 

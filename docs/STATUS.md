@@ -1,5 +1,16 @@
 # Status · SETPIECE
 
+## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
+
+- **Stand:** Umgesetzt und lokal geprüft. Nicht gemergt, nicht live.
+- **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
+- **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
+- **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».
+- **Quiz:** Ein Tipp knapp neben dem Feld zählt als nächster Punkt auf dem Feld. Vorher geschah nichts, auch beim Schützen an der Eckfahne.
+- **Sprache:** Quizfragen, Meldungen, Tarifhinweise, Links und Druckblätter auch auf Französisch. Konto-Mails auf Deutsch oder Französisch statt Englisch. `scripts/tests/french-language.test.mjs` schlägt fehl, wenn ein deutscher Text ohne französische Fassung dazukommt.
+- **Offen:** einzelne deutsche Texte in `MatchdayDetail`, `MatchdaySquadSection` und `PlayerPWA`; Inhalte der meisten Vorlagen gibt es nur auf Deutsch.
+- **Nicht geprüft:** echter Mailversand, echte Handys und Safari, Ausdruck der französischen Blätter von Auge.
+
 ## Torzone für Ecken und Freistösse · 29.12.2026
 
 - **Stand:** Umgesetzt und lokal geprüft, PR #59. Nicht live.

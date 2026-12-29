@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Settings as SettingsIcon, Palette, User, CreditCard, Loader2, ExternalLink, Download, Smartphone, CheckCircle2, Languages } from 'lucide-react';
 import { LANG, t, getLangSetting, setLangSetting } from '@/lib/i18n';
+import { describeError } from '@/lib/apiErrors';
 import { useInstallPrompt } from '@/hooks/useInstallPrompt';
 import { motion } from 'framer-motion';
 import { PilotAccessPanel } from '@/components/PilotAccessPanel';
@@ -28,6 +29,7 @@ export default function Settings() {
     primaryColor: '#10b981', secondaryColor: '#1e293b'
   });
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     if (team) {
@@ -43,14 +45,20 @@ export default function Settings() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!team) return;
-    await updateTeam.mutateAsync({
-      teamId: team.id,
-      data: {
-        name: form.name, clubName: form.clubName || null, coachName: form.coachName || null,
-        logoUrl: form.logoUrl || null,
-        teamColors: { primary: form.primaryColor, secondary: form.secondaryColor }
-      }
-    });
+    setSaveError('');
+    try {
+      await updateTeam.mutateAsync({
+        teamId: team.id,
+        data: {
+          name: form.name, clubName: form.clubName || null, coachName: form.coachName || null,
+          logoUrl: form.logoUrl || null,
+          teamColors: { primary: form.primaryColor, secondary: form.secondaryColor }
+        }
+      });
+    } catch (err) {
+      setSaveError(describeError(err, LANG === 'fr' ? 'Impossible d’enregistrer les modifications. Vérifie ta connexion et réessaie.' : 'Die Änderungen konnten nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.'));
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
     refetch();
@@ -259,6 +267,7 @@ export default function Settings() {
                       </div>
                     </div>
                   </div>
+                  {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}
                   <Button type="submit" className="w-full" disabled={updateTeam.isPending}>
                     {saved ? (LANG === 'fr' ? 'Enregistré !' : t('Saved!')) : updateTeam.isPending ? (LANG === 'fr' ? 'Enregistrement…' : t('Saving...')) : (LANG === 'fr' ? 'Enregistrer les modifications' : t('Save Changes'))}
                   </Button>

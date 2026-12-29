@@ -155,7 +155,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
   const removeCollection = async (collection: SetPieceCollection) => {
     if (!await confirm({
       title: localText("Sammlung löschen?", "Supprimer la collection ?"),
-      description: `«${collection.name}» wird entfernt. Die Standards darin bleiben im Playbook.`,
+      description: localText(`«${collection.name}» wird entfernt. Die Standards darin bleiben im Playbook.`, `« ${collection.name} » sera retirée. Ses combinaisons restent dans le playbook.`),
       confirmText: localText("Sammlung löschen", "Supprimer la collection"),
       cancelText: localText("Abbrechen", "Annuler"),
       destructive: true,
@@ -178,7 +178,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     if (limit) {
       toast({
         title: localText("Limit deines Plans erreicht", "Limite de votre offre atteinte"),
-        description: `Dein Team hat ${limit.limit ?? 'die maximale Anzahl'} Standards, archivierte zählen mit. Lösche einen nicht mehr benötigten Standard oder wechsle unter «Preise» auf einen grösseren Plan.`,
+        description: localText(`Dein Team hat ${limit.limit ?? 'die maximale Anzahl'} Standards, archivierte zählen mit. Lösche einen nicht mehr benötigten Standard oder wechsle unter «Preise» auf einen grösseren Plan.`, `Ton équipe a ${limit.limit ?? 'le nombre maximal de'} combinaisons, archives comprises. Supprime une combinaison inutile ou choisis une offre plus grande dans les tarifs.`),
         variant: 'destructive',
       });
     } else {
@@ -203,7 +203,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     try {
       const cloned = await cloneSP.mutateAsync({ teamId, setPieceId });
       refetchSP();
-      toast({ title: localText("Standard dupliziert", "Combinaison dupliquée"), description: `«${cloned.title}» ist bereit zum Bearbeiten.` });
+      toast({ title: localText("Standard dupliziert", "Combinaison dupliquée"), description: localText(`«${cloned.title}» ist bereit zum Bearbeiten.`, `« ${cloned.title} » est prête à être modifiée.`) });
       setLocation(`/teams/${teamId}/set-pieces/${cloned.id}/editor`);
     } catch (err) {
       reportCreateError(err, localText("Duplizieren fehlgeschlagen", "Échec de la duplication"));
@@ -228,8 +228,8 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
       await updateStatus.mutateAsync({ teamId, setPieceId: piece.id, data: { status } });
       await refetchSP();
       toast(status === 'archived'
-        ? { title: localText("Standard archiviert", "Combinaison archivée"), description: `«${piece.title}» liegt jetzt im Archiv. Er zählt weiter zum Limit deines Plans.` }
-        : { title: localText("Standard wiederhergestellt", "Combinaison restaurée"), description: `«${piece.title}» ist wieder ein Entwurf. Veröffentliche ihn im Editor erneut für deine Spieler.` });
+        ? { title: localText("Standard archiviert", "Combinaison archivée"), description: localText(`«${piece.title}» liegt jetzt im Archiv. Er zählt weiter zum Limit deines Plans.`, `« ${piece.title} » est maintenant archivée. Elle compte toujours dans la limite de ton offre.`) }
+        : { title: localText("Standard wiederhergestellt", "Combinaison restaurée"), description: localText(`«${piece.title}» ist wieder ein Entwurf. Veröffentliche ihn im Editor erneut für deine Spieler.`, `« ${piece.title} » est de nouveau un brouillon. Publie-la à nouveau dans l’éditeur pour tes joueurs.`) });
     } catch (err) {
       reportManageError(err, status === 'archived' ? localText("Archivieren fehlgeschlagen", "Échec de l’archivage") : localText("Wiederherstellen fehlgeschlagen", "Échec de la restauration"));
     } finally {
@@ -242,8 +242,8 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     if (!await confirm({
       title: shared ? localText("Freigegebenen Standard löschen?", "Supprimer la combinaison partagée ?") : localText("Entwurf löschen?", "Supprimer le brouillon ?"),
       description: shared
-        ? `«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht, ebenso die Rückmeldungen der Spieler dazu und die Verknüpfung mit Spieltagen. Willst du ihn nur ausblenden, wähle «Archivieren».`
-        : `«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht. Das lässt sich nicht rückgängig machen.`,
+        ? localText(`«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht, ebenso die Rückmeldungen der Spieler dazu und die Verknüpfung mit Spieltagen. Willst du ihn nur ausblenden, wähle «Archivieren».`, `« ${piece.title} » sera supprimée définitivement avec ses rôles, ses attributions, les retours des joueurs et ses liens avec les matchs. Pour simplement la masquer, choisis « Archiver ».`)
+        : localText(`«${piece.title}» wird mit Rollen und Zuweisungen endgültig gelöscht. Das lässt sich nicht rückgängig machen.`, `« ${piece.title} » sera supprimée définitivement avec ses rôles et ses attributions. Cette action est irréversible.`),
       confirmText: localText("Endgültig löschen", "Supprimer définitivement"),
       cancelText: localText("Abbrechen", "Annuler"),
       destructive: true,
@@ -252,7 +252,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
     try {
       await deleteSP.mutateAsync({ teamId, setPieceId: piece.id });
       await refetchSP();
-      toast({ title: localText("Standard gelöscht", "Combinaison supprimée"), description: `«${piece.title}» wurde entfernt.` });
+      toast({ title: localText("Standard gelöscht", "Combinaison supprimée"), description: localText(`«${piece.title}» wurde entfernt.`, `« ${piece.title} » a été supprimée.`) });
     } catch (err) {
       reportManageError(err, localText("Löschen fehlgeschlagen", "Échec de la suppression"));
     } finally {
@@ -383,7 +383,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
                 ? pieceView === 'archived' && !pieceSearch && pieceCategory === 'all' && !activeCollection ? localText("Das Archiv ist leer.", "Les archives sont vides.")
                   : activeCollection && !pieces.some(piece => activeCollection.setPieceIds.includes(piece.id)) ? localText("Diese Sammlung enthält noch keine Standards.", "Cette collection est vide.")
                   : localText("Keine Standards passen zu deinen Filtern.", "Aucune combinaison ne correspond à vos filtres.")
-                : `${filteredPieces.length} von ${pieces.length} angezeigt`}
+                : localText(`${filteredPieces.length} von ${pieces.length} angezeigt`, `${filteredPieces.length} sur ${pieces.length} affichées`)}
             </p>
             {(pieceSearch || pieceCategory !== 'all') && (
               <Button type="button" variant="ghost" size="sm" onClick={() => { setPieceSearch(''); setPieceCategory('all'); }}>{localText("Filter zurücksetzen", "Réinitialiser les filtres")}</Button>
@@ -402,7 +402,7 @@ function TeamPlaybook({ teamId }: { teamId: string }) {
                 </Link>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button type="button" variant="ghost" size="icon" aria-label={`Aktionen für ${sp.title}`} disabled={busyId === sp.id} className="size-11 shrink-0 text-muted-foreground">
+                    <Button type="button" variant="ghost" size="icon" aria-label={localText(`Aktionen für ${sp.title}`, `Actions pour ${sp.title}`)} disabled={busyId === sp.id} className="size-11 shrink-0 text-muted-foreground">
                       {busyId === sp.id ? <Loader2 className="size-4 animate-spin" /> : <MoreHorizontal className="size-5" />}
                     </Button>
                   </DropdownMenuTrigger>

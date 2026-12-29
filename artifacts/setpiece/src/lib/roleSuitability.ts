@@ -46,22 +46,30 @@ export const BADGE_STYLES: Record<
  * artifacts/api-server/src/lib/roleSuitability.ts (Server prüft die Liste).
  */
 export const STANDARD_PROFILE_TAG_OPTIONS = [
-  { key: 'delivery_specialist', label: 'Schütze (Ecke/Freistoss)' },
-  { key: 'aerial_threat', label: 'Kopfballspieler' },
-  { key: 'runner', label: 'Läufer' },
-  { key: 'blocker', label: 'Blocker' },
-  { key: 'marker', label: 'Manndecker' },
-  { key: 'zonal', label: 'Raumdecker' },
-  { key: 'rest_defense', label: 'Absicherung' },
-  { key: 'rebound', label: 'Abpraller/Rückraum' },
-  { key: 'counter', label: 'Konter' },
+  { key: 'delivery_specialist', label: localText('Schütze (Ecke/Freistoss)', 'Tireur (corner/coup franc)') },
+  { key: 'aerial_threat', label: localText('Kopfballspieler', 'Joueur de tête') },
+  { key: 'runner', label: localText('Läufer', 'Coureur') },
+  { key: 'blocker', label: localText('Blocker', 'Écran') },
+  { key: 'marker', label: localText('Manndecker', 'Marquage individuel') },
+  { key: 'zonal', label: localText('Raumdecker', 'Marquage en zone') },
+  { key: 'rest_defense', label: localText('Absicherung', 'Couverture') },
+  { key: 'rebound', label: localText('Abpraller/Rückraum', 'Rebond/second ballon') },
+  { key: 'counter', label: localText('Konter', 'Contre-attaque') },
 ] as const;
 
 export const SELF_REPORTED_TAG = 'self_reported';
 
 const TAG_LABELS: Record<string, string> = {
   ...Object.fromEntries(STANDARD_PROFILE_TAG_OPTIONS.map(o => [o.key, o.label])),
-  [SELF_REPORTED_TAG]: 'Selbstangabe',
+  [SELF_REPORTED_TAG]: localText('Selbstangabe', 'Déclaré par le joueur'),
+  tall: localText('Gross', 'Grand'),
+  fast: localText('Schnell', 'Rapide'),
+  captain: localText('Captain', 'Capitaine'),
+  penalty_taker: localText('Elfmeterschütze', 'Tireur de penalty'),
+  goalkeeper: localText('Torwart', 'Gardien'),
+  defender: localText('Verteidiger', 'Défenseur'),
+  midfielder: localText('Mittelfeld', 'Milieu'),
+  forward: localText('Stürmer', 'Attaquant'),
 };
 
 export function tagLabel(tag: string): string {

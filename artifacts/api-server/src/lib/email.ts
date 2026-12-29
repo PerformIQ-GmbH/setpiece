@@ -57,11 +57,24 @@ async function getResendClient(): Promise<{
   };
 }
 
+export type MailLang = "de" | "fr";
+
+const VERIFY_COPY = {
+  de: { subject: "Bestätige dein SETPIECE-Konto", text: "Bestätige deine E-Mail-Adresse, um loszulegen.", button: "E-Mail bestätigen", note: "Der Link ist 24 Stunden gültig. Wenn du kein Konto erstellt hast, kannst du diese E-Mail ignorieren." },
+  fr: { subject: "Confirme ton compte SETPIECE", text: "Confirme ton adresse e-mail pour commencer.", button: "Confirmer l’e-mail", note: "Ce lien est valable 24 heures. Si tu n’as pas créé de compte, ignore cet e-mail." },
+};
+const RESET_COPY = {
+  de: { subject: "Setze dein SETPIECE-Passwort zurück", text: "Tippe auf den Knopf, um ein neues Passwort zu wählen.", button: "Passwort zurücksetzen", note: "Der Link ist 1 Stunde gültig. Wenn du das nicht angefordert hast, kannst du diese E-Mail ignorieren." },
+  fr: { subject: "Réinitialise ton mot de passe SETPIECE", text: "Touche le bouton pour choisir un nouveau mot de passe.", button: "Réinitialiser le mot de passe", note: "Ce lien est valable 1 heure. Si tu n’as rien demandé, ignore cet e-mail." },
+};
+
 export async function sendVerificationEmail(
   to: string,
   token: string,
   origin: string,
+  lang: MailLang = "de",
 ): Promise<void> {
+  const copy = VERIFY_COPY[lang];
   const verifyUrl = `${origin}/api/auth/verify-email?token=${token}`;
 
   try {
@@ -69,13 +82,13 @@ export async function sendVerificationEmail(
     const { error } = await client.emails.send({
       from: `SETPIECE <${fromEmail}>`,
       to,
-      subject: "Verify your SETPIECE account",
+      subject: copy.subject,
       html: `
-        <div style="font-family: 'Inter', Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
+        <div lang="${lang}" style="font-family: 'Inter', Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
           <h2 style="color: #10b981; font-size: 24px; margin-bottom: 8px;">SETPIECE</h2>
-          <p style="color: #333; font-size: 16px; margin-bottom: 24px;">Verify your email to get started.</p>
-          <a href="${verifyUrl}" style="display: inline-block; background: #10b981; color: white; padding: 12px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Verify Email</a>
-          <p style="color: #888; font-size: 13px; margin-top: 24px;">This link expires in 24 hours. If you didn't create an account, you can ignore this email.</p>
+          <p style="color: #333; font-size: 16px; margin-bottom: 24px;">${copy.text}</p>
+          <a href="${verifyUrl}" style="display: inline-block; background: #10b981; color: white; padding: 12px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">${copy.button}</a>
+          <p style="color: #888; font-size: 13px; margin-top: 24px;">${copy.note}</p>
         </div>
       `,
     });
@@ -89,7 +102,9 @@ export async function sendPasswordResetEmail(
   to: string,
   token: string,
   origin: string,
+  lang: MailLang = "de",
 ): Promise<void> {
+  const copy = RESET_COPY[lang];
   const resetUrl = `${origin}/reset-password?token=${token}`;
 
   try {
@@ -97,13 +112,13 @@ export async function sendPasswordResetEmail(
     const { error } = await client.emails.send({
       from: `SETPIECE <${fromEmail}>`,
       to,
-      subject: "Reset your SETPIECE password",
+      subject: copy.subject,
       html: `
-        <div style="font-family: 'Inter', Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
+        <div lang="${lang}" style="font-family: 'Inter', Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
           <h2 style="color: #10b981; font-size: 24px; margin-bottom: 8px;">SETPIECE</h2>
-          <p style="color: #333; font-size: 16px; margin-bottom: 24px;">Click below to reset your password.</p>
-          <a href="${resetUrl}" style="display: inline-block; background: #10b981; color: white; padding: 12px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">Reset Password</a>
-          <p style="color: #888; font-size: 13px; margin-top: 24px;">This link expires in 1 hour. If you didn't request a reset, you can ignore this email.</p>
+          <p style="color: #333; font-size: 16px; margin-bottom: 24px;">${copy.text}</p>
+          <a href="${resetUrl}" style="display: inline-block; background: #10b981; color: white; padding: 12px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px;">${copy.button}</a>
+          <p style="color: #888; font-size: 13px; margin-top: 24px;">${copy.note}</p>
         </div>
       `,
     });

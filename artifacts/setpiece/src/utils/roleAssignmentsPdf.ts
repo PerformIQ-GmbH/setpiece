@@ -1,4 +1,5 @@
 import type { jsPDF } from 'jspdf';
+import { localText } from '../lib/frEditor.ts';
 
 export interface RoleAssignmentRow {
   role: string;
@@ -17,7 +18,7 @@ export function drawRoleAssignments(pdf: jsPDF, title: string, variant: string, 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(20);
     pdf.setTextColor(24, 34, 29);
-    pdf.text('Rollenvergabe', margin, 21);
+    pdf.text(localText('Rollenvergabe', 'Répartition des rôles'), margin, 21);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(11);
     const context: string[] = pdf.splitTextToSize([title, variant].filter(Boolean).join(' · '), width);
@@ -27,7 +28,7 @@ export function drawRoleAssignments(pdf: jsPDF, title: string, variant: string, 
     pdf.rect(margin, headerY, width, 9, 'F');
     pdf.setFont('helvetica', 'bold');
     pdf.setTextColor(255, 255, 255);
-    ['Rolle', 'Spieler', 'Ersatz'].forEach((label, i) => {
+    [localText('Rolle', 'Rôle'), localText('Spieler', 'Joueur'), localText('Ersatz', 'Remplaçant')].forEach((label, i) => {
       pdf.text(label, margin + columns[i] + 3, headerY + 6);
     });
     return headerY + 9;
@@ -56,6 +57,6 @@ export function drawRoleAssignments(pdf: jsPDF, title: string, variant: string, 
   if (!rows.length) {
     pdf.setFont('helvetica', 'normal');
     pdf.setTextColor(80, 89, 84);
-    pdf.text('Noch keine Rollen angelegt.', margin + 3, y + 6);
+    pdf.text(localText('Noch keine Rollen angelegt.', 'Aucun rôle pour le moment.'), margin + 3, y + 6);
   }
 }

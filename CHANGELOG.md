@@ -1,5 +1,13 @@
 # Änderungen
 
+## Schneller laden, klare Fehlermeldungen, mehr Französisch · 29.12.2026
+
+- Die App lädt beim ersten Öffnen deutlich weniger Daten und danach nur noch, was sich geändert hat.
+- Kader, Spieltag, Einladungslinks und Einstellungen sagen, wenn etwas nicht gespeichert wurde.
+- Im Quiz zählt auch ein Tipp knapp neben dem Spielfeld, zum Beispiel an der Eckfahne.
+- Spieler sehen die Quizfragen auf Französisch. Konto-Mails kommen auf Deutsch oder Französisch.
+- Merkmale wie «Gross» oder «Captain» stehen auf Deutsch, Duplikate heissen «(Kopie)».
+
 ## Ecken und Freistösse am Handy grösser · 29.12.2026
 
 - Ecken und Freistösse öffnen am Handy und Tablet in der «Torzone»: rund ein Drittel grösser bei Ecken, gut die Hälfte bei Freistössen. «Ganzes Feld» ist einen Tipp entfernt.

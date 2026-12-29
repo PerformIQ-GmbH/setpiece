@@ -19,7 +19,8 @@ export default function ForgotPassword() {
     try {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The mail comes in the language of the app, not of the browser.
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': LANG },
         body: JSON.stringify({ email }),
       });
 
