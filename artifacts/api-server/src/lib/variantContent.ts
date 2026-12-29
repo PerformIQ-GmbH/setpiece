@@ -37,6 +37,13 @@ export function preservePublication(board: Json, previous?: Json | null): Json {
   return { ...withoutPublication(board), ...(previous?.publishedContent ? { publishedContent: previous.publishedContent } : {}) };
 }
 
+/** Match results name opponents. They belong to the coaches and to this one set piece, not to copies or players. */
+export function withoutOutcomes<T extends Json | null | undefined>(board: T): T {
+  if (!board) return board;
+  const { outcomes: _outcomes, ...rest } = board;
+  return rest as T;
+}
+
 /** A format-only autosave must not withdraw an already shared legacy routine. */
 export function preserveLegacyPublication(piece: Piece, roles: ContentRole[]): PublishedContent {
   const content = { boardData: withoutPublication(piece.boardData), roles: structuredClone(roles), title: piece.title,
@@ -46,7 +53,7 @@ export function preserveLegacyPublication(piece: Piece, roles: ContentRole[]): P
 
 /** Cloning a set piece creates new DB role IDs, unlike copying a variant. */
 export function remapBoardRoleIds(board: Json, roleIds: Map<string, string>): Json {
-  const copy = withoutPublication(board);
+  const copy = withoutOutcomes(withoutPublication(board));
   const remap = (id: string) => roleIds.get(id) ?? id;
   function remapVariant(value: Json) {
     if (Array.isArray(value.annotations)) for (const annotation of value.annotations) {
@@ -99,13 +106,13 @@ export function playerContent(piece: Piece, roles: ContentRole[]): { piece: Piec
     // Deleted/reassigned roles cannot be resurrected by a publication snapshot.
     return {
       publication,
-      piece: { ...piece, boardData: publication.boardData, title: publication.title,
+      piece: { ...piece, boardData: withoutOutcomes(publication.boardData), title: publication.title,
         description: publication.description ?? null, coachingNotes: publication.coachingNotes ?? null },
       roles: publication.roles.filter(role => roles.some(current => current.id === role.id)),
     };
   }
   if (isVariantBoard(piece.boardData)) return null;
-  return { piece, roles };
+  return { piece: { ...piece, boardData: withoutOutcomes(piece.boardData) }, roles };
 }
 
 /** Signed-in team players may read the published drawing, while coach history stays private. */

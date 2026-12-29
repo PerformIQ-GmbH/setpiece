@@ -159,10 +159,11 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     await addUser('kopie');
     await addTeam('kopie', 'kopie', 'team');
     const media = [{ url: 'https://youtu.be/dQw4w9WgXcQ', provider: 'youtube', videoId: 'dQw4w9WgXcQ', startSec: 3, endSec: 9, title: 'Block' }];
-    await insert('set_pieces', { id: 'vorlage', team_id: 'kopie', title: 'Ecke', category: 'offensive_corner_left', media: JSON.stringify(media) });
+    await insert('set_pieces', { id: 'vorlage', team_id: 'kopie', title: 'Ecke', category: 'offensive_corner_left', media: JSON.stringify(media), board_data: JSON.stringify({ annotations: [], outcomes: [{ id: 'tor', result: 'goal', opponent: 'FC Fiktiv' }] }) });
     const copy = await request('kopie', 'POST', '/teams/kopie/set-pieces/vorlage/clone');
     assert.equal(copy.status, 201);
     assert.deepEqual(copy.body.media, media);
+    assert.deepEqual(copy.body.boardData, { annotations: [] });
 
     await insert('players', { id: 'gia', team_id: 'kopie', first_name: 'Gia', last_name: 'Muster', shirt_number: 7, dominant_foot: 'left', height: 170, heading_strength: 6, speed: 8, notes: 'Nur links' });
     const cleared = { shirtNumber: null, dominantFoot: null, height: null, headingStrength: null, speed: null, notes: null };

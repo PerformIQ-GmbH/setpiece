@@ -18,7 +18,7 @@ import { inArray } from "drizzle-orm";
 import { z } from "zod/v4";
 import { normalizeMedia } from "../lib/videoClip";
 import { isAdminUser, slugify } from "../lib/platformAdmin";
-import { isVariantBoard, publishContent, preservePublication, preserveLegacyPublication, remapBoardRoleIds, withoutPublication, teamPlayerContent, PublicationValidationError } from "../lib/variantContent";
+import { isVariantBoard, publishContent, preservePublication, preserveLegacyPublication, remapBoardRoleIds, withoutOutcomes, withoutPublication, teamPlayerContent, PublicationValidationError } from "../lib/variantContent";
 
 const router: IRouter = Router();
 
@@ -429,7 +429,7 @@ router.post("/teams/:teamId/set-pieces/:setPieceId/clone", async (req, res): Pro
         title: clonedTitle,
         category: source.category,
         description: source.description,
-        boardData: source.boardData ? withoutPublication(source.boardData) : null,
+        boardData: source.boardData ? withoutOutcomes(withoutPublication(source.boardData)) : null,
         coachingNotes: source.coachingNotes,
         media: source.media,
         status: "draft",
@@ -614,7 +614,7 @@ router.put("/teams/:teamId/set-pieces/:setPieceId/save-as-template", async (req,
     media: piece.media,
     defaultRoles: roles.map((r) => ({ id: r.id, name: r.name, description: r.description ?? "", startPosition: { x: r.startPosition?.x ?? 50, y: r.startPosition?.y ?? 50 }, coachingPoint: r.coachingPoint ?? "" })),
     // Marker: the library sync must not overwrite a template an admin drew by hand.
-    boardData: piece.boardData ? { ...withoutPublication(piece.boardData), editedByAdminAt: new Date().toISOString() } : null,
+    boardData: piece.boardData ? { ...withoutOutcomes(withoutPublication(piece.boardData)), editedByAdminAt: new Date().toISOString() } : null,
   };
 
   if (parsed.data.templateId) {
