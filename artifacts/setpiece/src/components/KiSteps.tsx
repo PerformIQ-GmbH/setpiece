@@ -17,15 +17,15 @@ type Guide = 'connect' | 'import';
 
 const STEPS: Record<Guide, { title: string; text: string }[]> = {
   connect: [
-    { title: localText("Zugriff im Team aktivieren", "Activer l’accès pour l’équipe"), text: localText("Der Head Coach öffnet Einstellungen, wählt das Team und aktiviert «KI-Assistenten verbinden (MCP)». Danach erscheint die Adresse zum Kopieren.", "Dans les paramètres, l’entraîneur principal sélectionne l’équipe et active « Connecter des assistants IA (MCP) ». L’adresse à copier s’affiche alors.") },
-    { title: localText("Connector in Claude anlegen", "Créer un connecteur dans Claude"), text: localText("In claude.ai unter Einstellungen, Connectors «Add custom connector» wählen. Name SETPIECE, Adresse einfügen. Unter «Advanced settings» die Client-ID eintragen, die du von uns erhältst.", "Dans les paramètres de claude.ai, ouvrez Connectors puis « Add custom connector ». Saisissez le nom SETPIECE et collez l’adresse. Dans « Advanced settings », entrez l’identifiant client que nous vous avons fourni.") },
+    { title: localText("Zugriff im Team aktivieren", "Activer l’accès pour l’équipe"), text: localText("Der Head Coach öffnet Einstellungen, wählt das Team und aktiviert «KI-Assistenten verbinden (MCP)». Danach erscheinen Adresse und Client-ID zum Kopieren.", "Dans les paramètres, l’entraîneur principal sélectionne l’équipe et active « Connecter des assistants IA (MCP) ». L’adresse et l’identifiant client à copier s’affichent alors.") },
+    { title: localText("Connector in Claude anlegen", "Créer un connecteur dans Claude"), text: localText("In claude.ai unter Einstellungen, Connectors «Add custom connector» wählen. Name SETPIECE, Adresse einfügen. Unter «Advanced settings» die Client-ID aus den SETPIECE-Einstellungen eintragen.", "Dans les paramètres de claude.ai, ouvrez Connectors puis « Add custom connector ». Saisissez le nom SETPIECE et collez l’adresse. Dans « Advanced settings », entrez l’identifiant client affiché dans les paramètres de SETPIECE.") },
     { title: localText("Team wählen und zustimmen", "Choisir l’équipe et autoriser l’accès"), text: localText("Beim SETPIECE-Login wählst du das Team, mit dem der Assistent arbeiten darf, und bestätigst den Zugriff. Die Verbindung gilt für genau dieses Team.", "Lors de la connexion à SETPIECE, sélectionnez l’équipe et confirmez l’accès. L’autorisation se limite à cette équipe.") },
     { title: localText("Verbindung testen", "Tester la connexion"), text: localText("Frag Claude, welche SETPIECE-Werkzeuge es hat. Kommt eine Liste, steht die Verbindung.", "Demandez à Claude de lister ses outils SETPIECE. Si la liste apparaît, la connexion fonctionne.") },
     { title: localText("Entwurf erstellen lassen", "Créer un brouillon avec Claude"), text: localText("Claude legt einen privaten Entwurf an und gibt dir den Editor-Link. Du prüfst Rollen und Laufwege, bevor du etwas freigibst.", "Claude crée un brouillon privé et fournit le lien vers l’éditeur. Vérifiez les rôles et les courses avant de partager la combinaison.") },
   ],
   import: [
     { title: localText("Playbook öffnen", "Ouvrir le playbook"), text: localText("Im Playbook deines Teams auf «Mit KI importieren» tippen. Du siehst den Knopf nur, wenn dein Team im Team-Tarif ist und der KI-Import freigeschaltet wurde.", "Dans le playbook de votre équipe, sélectionnez « Importer avec l’IA ». Ce bouton apparaît si votre équipe dispose de l’offre Team et si l’import par IA est activé.") },
-    { title: localText("Foto oder Text wählen", "Choisir une photo ou un texte"), text: localText("Lade ein Foto einer Skizze oder Taktiktafel hoch oder beschreibe die Ecke mit Text. Wähle bei Bedarf den Bildausschnitt und tippe auf «Analysieren».", "Ajoutez une photo du croquis ou du tableau tactique, ou décrivez le corner. Recadrez l’image si besoin et sélectionnez « Analyser ».") },
+    { title: localText("Foto oder Text wählen", "Choisir une photo ou un texte"), text: localText("Lade ein Foto einer Skizze oder Taktiktafel hoch oder beschreibe die Ecke, den Freistoss oder den Einwurf mit Text. Wähle den Standardtyp und tippe auf «Vorschau erstellen».", "Ajoutez une photo du croquis ou du tableau tactique, ou décrivez le corner, le coup franc ou la touche. Choisissez le type de combinaison, puis « Créer l’aperçu ».") },
     { title: localText("Prüfen und speichern", "Vérifier et enregistrer"), text: localText("Du siehst Rollen, Gegner, Ball und bis zu drei Phasen als Vorschau. Korrigiere, was nicht stimmt, und speichere. Der Entwurf öffnet sich im Editor und bleibt privat.", "L’aperçu montre les rôles, les adversaires, le ballon et jusqu’à trois phases. Corrigez les détails et enregistrez. Le brouillon s’ouvre dans l’éditeur et reste privé.") },
   ],
 };
@@ -301,7 +301,7 @@ function ImportScene({ i, p }: { i: number; p: number }) {
         </div>
         <Reveal show={p >= 1} className="absolute inset-x-3 bottom-3 top-20 rounded-lg border border-border bg-card p-3 shadow-2xl sm:inset-x-10 sm:p-4">
           <p className="font-semibold">{localText("Standard mit KI importieren", "Importer avec l’IA")}</p>
-          <p className="text-[11px] text-muted-foreground">{localText("Übertrage eine Ecke als privaten Entwurf in den Editor.", "Importez un corner dans l’éditeur en brouillon privé.")}</p>
+          <p className="text-[11px] text-muted-foreground">{localText("Übertrage eine Ecke, einen Freistoss oder einen Einwurf als privaten Entwurf in den Editor.", "Importez un corner, un coup franc ou une touche dans l’éditeur en brouillon privé.")}</p>
         </Reveal>
       </Chrome>
     );
@@ -330,7 +330,7 @@ function ImportScene({ i, p }: { i: number; p: number }) {
         </Reveal>
         <div className="mt-3">
           <Btn primary on={p === 2}>
-            {localText("Analysieren", "Analyser")}
+            {localText("Vorschau erstellen", "Créer l’aperçu")}
           </Btn>
         </div>
       </Chrome>

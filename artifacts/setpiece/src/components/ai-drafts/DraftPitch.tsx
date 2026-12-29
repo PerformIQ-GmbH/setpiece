@@ -1,11 +1,14 @@
 import { useId } from 'react';
 import type { AiDraft, AiDraftPoint } from '@/lib/aiDraft';
-import { arcToSvgPath, buildPitchGeometry } from '@/utils/pitchGeometry';
+import { localText } from '@/lib/frEditor';
+import { arcToSvgPath, buildPitchGeometry, pitchOrientationForCategory } from '@/utils/pitchGeometry';
 
 const width = 420;
-const height = 328;
-const pitch = buildPitchGeometry({ width, height, orientation: 'half', pad: 12 });
-const point = ({ x, y }: AiDraftPoint) => pitch.percentToPixel({ x: x * 100, y: y * 100 });
+const heights = { half: 328, full: 636 };
+const pitches = {
+  half: buildPitchGeometry({ width, height: heights.half, orientation: 'half', pad: 12 }),
+  full: buildPitchGeometry({ width, height: heights.full, orientation: 'full', pad: 12 }),
+};
 
 export function DraftPitch({ draft, stepIndex, markedArrows }: {
   draft: AiDraft;
@@ -13,6 +16,10 @@ export function DraftPitch({ draft, stepIndex, markedArrows }: {
   markedArrows: string[];
 }) {
   const markerId = useId();
+  const orientation = pitchOrientationForCategory(draft.category);
+  const height = heights[orientation];
+  const pitch = pitches[orientation];
+  const point = ({ x, y }: AiDraftPoint) => pitch.percentToPixel({ x: x * 100, y: y * 100 });
   const step = draft.steps[stepIndex];
   // A phase may override only the markers it moves. Carry the previous state forward.
   const positions: Record<string, AiDraftPoint> = Object.create(null);
@@ -28,8 +35,8 @@ export function DraftPitch({ draft, stepIndex, markedArrows }: {
 
   return (
     <figure className="min-w-0 space-y-2">
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Halbfeld, ${step.label}, ${draft.roles.length} eigene Spieler und ${draft.opponents.length} Gegner`}
-        className="block w-full rounded-lg border border-white/15 bg-[#0d3229]">
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${orientation === 'half' ? localText('Halbfeld', 'Demi-terrain') : localText('Ganzes Feld', 'Terrain entier')}, ${step.label}, ${draft.roles.length} ${localText('eigene Spieler und', 'joueurs de l’équipe et')} ${draft.opponents.length} ${localText('Gegner', 'adversaires')}`}
+        className="mx-auto block w-full max-w-md rounded-lg border border-white/15 bg-[#0d3229]">
         <defs>
           <marker id={`${markerId}-pass`} markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto" markerUnits="userSpaceOnUse">
             <path d="M0 0 L6 3 L0 6 Z" fill="#f8fafc" />
@@ -45,6 +52,8 @@ export function DraftPitch({ draft, stepIndex, markedArrows }: {
         <g fill="none" stroke="#a7c9b9" strokeWidth="1.4">
           {[pitch.boundary, ...pitch.goals, ...pitch.goalAreas, ...pitch.penaltyAreas].map((rect, index) => <rect key={index} {...rect} />)}
           {[...pitch.cornerArcs, ...pitch.penaltyArcs, ...pitch.centerArcs].map((arc, index) => <path key={index} d={arcToSvgPath(arc)} />)}
+          {orientation === 'full' && <line {...pitch.halfwayLine} />}
+          {pitch.centerCircle && <circle {...pitch.centerCircle} />}
           {pitch.penaltySpots.map((spot, index) => <circle key={index} cx={spot.x} cy={spot.y} r="1" fill="#a7c9b9" />)}
         </g>
         <g>
@@ -84,12 +93,12 @@ export function DraftPitch({ draft, stepIndex, markedArrows }: {
         <circle cx={ball.x} cy={ball.y} r="5" fill="white" stroke="#19222c" strokeWidth="1.4" />
       </svg>
       <figcaption className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span><span className="text-sky-300">●</span> Eigene</span>
-        <span><span className="text-rose-300">●</span> Gegner</span>
-        <span><span className="text-foreground">●</span> Ball</span>
-        <span><span className="text-foreground">━</span> Pass</span>
-        <span><span className="text-cyan-200">╍</span> Laufweg</span>
-        {!!markedArrows.length && <span><span className="text-amber-200">●</span> Unklarer Pfeil</span>}
+        <span><span className="text-sky-300">●</span> {localText('Eigene', 'Équipe')}</span>
+        <span><span className="text-rose-300">●</span> {localText('Gegner', 'Adversaires')}</span>
+        <span><span className="text-foreground">●</span> {localText('Ball', 'Ballon')}</span>
+        <span><span className="text-foreground">━</span> {localText('Pass', 'Passe')}</span>
+        <span><span className="text-cyan-200">╍</span> {localText('Laufweg', 'Course')}</span>
+        {!!markedArrows.length && <span><span className="text-amber-200">●</span> {localText('Unklarer Pfeil', 'Flèche à vérifier')}</span>}
       </figcaption>
     </figure>
   );

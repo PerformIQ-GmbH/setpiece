@@ -17,6 +17,14 @@ export type McpConfig = {
   allowedOrigins: Set<string>;
 };
 
+const claudeCallback = "https://claude.ai/api/mcp/auth_callback";
+
+/** Coaches enter this ID in Claude. Only a client without a secret works, because a secret is never shown. */
+export function claudeClientId({ clients }: McpConfig): string | null {
+  const client = [...clients.values()].find(({ client_secret, redirect_uris }) => !client_secret && redirect_uris.includes(claudeCallback));
+  return client?.client_id ?? null;
+}
+
 export function readMcpConfig(env: NodeJS.ProcessEnv = process.env): McpConfig | null {
   if (env.SETPIECE_AI_DRAFTS_ENABLED !== "true" || env.SETPIECE_MCP_ENABLED !== "true") return null;
   try {

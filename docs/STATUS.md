@@ -1,5 +1,14 @@
 # Status · SETPIECE
 
+## Handskizzen und Claude-Verbindung · 29.12.2026, nicht live
+
+- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.
+- **Positionen:** Bei Fotos nennt die KI nur noch Punkte im Bild und die Ecken der gezeichneten Linien. Die App rechnet daraus die Positionen auf dem Spielfeld (`aiDraftGeometry.ts`). Schräge Fotos und Teilskizzen werden so ausgeglichen.
+- **Messung vom 29.12.2026 mit Gemini 3.8 Flash:** 18 fotoähnliche Handskizzen (Notizblock, Whiteboard, Karopapier, Klemmbrett, Schatten, schräg), zweimal gelesen, und 12 gezeichnete Skizzen. Alle 48 Analysen ergaben einen Entwurf. Die eigenen Spieler lagen im Mittel 0,4 Meter daneben, im schlechtesten Fall im Schnitt 1,4 Meter. Bei sechs weiteren, stark unproportional gezeichneten Feldern waren es 2,1 Meter. Vier unlesbare Bilder wurden abgewiesen. Eine Analyse dauerte meist 15 bis 45 Sekunden, höchstens 58.
+- **Grenze der Messung:** Die fotoähnlichen Skizzen stammen aus einem Bildmodell von Google, nicht von Trainern. Liegen Laufweg und Pass übereinander oder ein Kreuz auf einem roten Pfeil, fehlt manchmal ein Element.
+- **Offen vor dem Livegang:** echte Handys, echtes Claude-Konto, Nutzungsbedingungen des KI-Anbieters, Gemini-Schlüssel aus einem Projekt mit aktiver Abrechnung. Echte Trainerskizzen folgen aus der Nutzung.
+- **Live am 29.12.2026:** Import und Claude-Verbindung sind ausgeschaltet.
+
 ## «An Spieler senden» im Editor · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben für Umbau, Prüfung und Pull Request. Merge und Deployment sind nicht freigegeben.
@@ -148,7 +157,7 @@ Lokal umgesetzt auf `plan/ki-standardentwurf-und-mcp`. Nora verantwortete Entwur
 
 Trainer können eine offensive oder defensive Ecke aus einer einzelnen Skizze oder einem Text übernehmen. Der Import zeichnet Rollen, Gegner, Ball und bis zu drei Phasen im bestehenden Editor. Kameraausschnitt, Korrekturen und gewählte Vorschläge sind vor dem Speichern prüfbar. Ein erneuter Aufruf mit derselben UUID erzeugt keinen zweiten Entwurf. Beim Variantenimport bleiben bestehende Veröffentlichungen bis zur nächsten Freigabe bestehen. MCP bietet die kuratierte Bibliothek und private Entwürfe im gewählten Team an. Der Head Coach kann die Verbindung für das Team aktivieren oder widerrufen.
 
-Die Abnahme auf isoliertem PostgreSQL und in Edge umfasste Rechte, Fremdteam, Downgrade, Widerruf, mehrere gleichzeitige Anfragen, Kontingent, atomare Speicherung, Spieleransicht und OAuth mit PKCE. 218 Tests bestanden, drei bestehende bedingte Tests wurden übersprungen. Foto-/Textvorschau, Variantenübergabe und MCP-Einstellungen wurden bei 390 und 1280 px mit fiktiver API geprüft. Produktionsbuild und lokaler Start mit Einstellungsseite und MCP-Discovery waren erfolgreich. Der Bildanbieter war in den Tests simuliert. Die Qualitätsprobe mit 30 Skizzen, der Vergleich in vier Teams und die Verbindung mit je einem echten Claude- und ChatGPT-Workspace stehen aus. Merge, Deployment und Live-Abnahme stehen aus. [Pilotbetrieb](DEPLOYMENT.md#team-pilot-für-ki-import-und-mcp)
+Die Abnahme auf isoliertem PostgreSQL und in Edge umfasste Rechte, Fremdteam, Downgrade, Widerruf, mehrere gleichzeitige Anfragen, Kontingent, atomare Speicherung, Spieleransicht und OAuth mit PKCE. 218 Tests bestanden, drei bestehende bedingte Tests wurden übersprungen. Foto-/Textvorschau, Variantenübergabe und MCP-Einstellungen wurden bei 390 und 1280 px mit fiktiver API geprüft. Produktionsbuild und lokaler Start mit Einstellungsseite und MCP-Discovery waren erfolgreich. Der Bildanbieter war in den Tests simuliert. Die Qualitätsprobe mit 30 Skizzen, der Vergleich in vier Teams und die Verbindung mit je einem echten Claude- und ChatGPT-Workspace stehen aus. Merge, Deployment und Live-Abnahme stehen aus. [Pilotbetrieb](DEPLOYMENT.md#ki-import-und-mcp-im-team-tarif)
 
 ## 13 Spielszenen und Vorlagen vom 01.12.2026
 
