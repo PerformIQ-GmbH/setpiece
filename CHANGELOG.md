@@ -1,6 +1,6 @@
 # Änderungen
 
-## Handskizzen und Claude-Verbindung · unveröffentlicht
+## Handskizzen und Claude-Verbindung · 29.12.2026
 
 - «Mit KI importieren» liest neben Ecken auch Freistösse und Einwürfe. Bei Einwürfen zeigt die Vorschau das ganze Feld.
 - Die App rechnet die Positionen anhand der gezeichneten Spielfeldlinien um. Schräge Fotos und Skizzen, die nur den Strafraum zeigen, landen dadurch viel genauer an der richtigen Stelle.
@@ -9,7 +9,7 @@
 - Die Client-ID für Claude steht zum Kopieren in den Einstellungen. Claude kann dieselben Standards anlegen wie der Foto-Import.
 - Import-Fenster und Claude-Einstellungen gibt es auf Französisch. Die Datenschutzseite nennt Google als Anbieter.
 
-## Standard direkt an die Spieler senden · unveröffentlicht
+## Standard direkt an die Spieler senden · 29.12.2026
 
 - Im Editor gibt es «An Spieler senden», am Handy ohne Umweg über das Menü. Der Knopf veröffentlicht den Standard und zeigt den Teamlink zum Teilen, Kopieren und Scannen.
 - Der Teamlink bleibt gleich, zeigt alle veröffentlichten Standards und zählt nur einmal zum Limit.

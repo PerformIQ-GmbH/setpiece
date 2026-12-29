@@ -1,23 +1,31 @@
 # Status · SETPIECE
 
-## Handskizzen und Claude-Verbindung · 29.12.2026, nicht live
+## Handskizzen und Claude-Verbindung · live seit 29.12.2026
 
 - **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.
 - **Positionen:** Bei Fotos nennt die KI nur noch Punkte im Bild und die Ecken der gezeichneten Linien. Die App rechnet daraus die Positionen auf dem Spielfeld (`aiDraftGeometry.ts`). Schräge Fotos und Teilskizzen werden so ausgeglichen.
 - **Messung vom 29.12.2026 mit Gemini 3.8 Flash:** 18 fotoähnliche Handskizzen (Notizblock, Whiteboard, Karopapier, Klemmbrett, Schatten, schräg), zweimal gelesen, und 12 gezeichnete Skizzen. Alle 48 Analysen ergaben einen Entwurf. Die eigenen Spieler lagen im Mittel 0,4 Meter daneben, im schlechtesten Fall im Schnitt 1,4 Meter. Bei sechs weiteren, stark unproportional gezeichneten Feldern waren es 2,1 Meter. Vier unlesbare Bilder wurden abgewiesen. Eine Analyse dauerte meist 15 bis 45 Sekunden, höchstens 58.
 - **Grenze der Messung:** Die fotoähnlichen Skizzen stammen aus einem Bildmodell von Google, nicht von Trainern. Liegen Laufweg und Pass übereinander oder ein Kreuz auf einem roten Pfeil, fehlt manchmal ein Element.
-- **Offen vor dem Livegang:** echte Handys, echtes Claude-Konto, Nutzungsbedingungen des KI-Anbieters, Gemini-Schlüssel aus einem Projekt mit aktiver Abrechnung. Echte Trainerskizzen folgen aus der Nutzung.
-- **Live am 29.12.2026:** Import und Claude-Verbindung sind ausgeschaltet.
+- **Abnahme in der Testumgebung** am 29.12.2026 mit fiktivem Team, Revision `setpiece-staging-abnahme-1717332` (0 % Traffic):
+  - 10 am Computer erzeugte Handskizzen (Ecken, Freistösse, Einwürfe) ergaben 10 Entwürfe in 12 bis 23 Sekunden. Die eigenen Spieler lagen je Skizze im Schnitt höchstens 0,5 Meter daneben, die Gegner 0,6 Meter.
+  - Freitext, Speichern, Kontingent und Ablehnung bei leerem Guthaben (402) stimmen. Unlesbare und zu grosse Bilder, fremde Teams und Teams ohne Team-Tarif werden abgewiesen. Spieler sehen den Entwurf nicht.
+  - Claude-Verbindung mit PKCE, Entwurf und Widerruf nachgespielt, nicht aus dem echten Claude.
+- **Live seit 29.12.2026, 22:06 Uhr:** PR #53 bis #55 (`1717332`), Revision `setpiece-production-main-1717332`, 100 % des Traffics, dasselbe Image wie in der Testumgebung. Import und Claude-Verbindung sind für alle Teams im Team-Tarif eingeschaltet. Backup vorher erstellt, die KI- und MCP-Tabellen waren schon vorhanden. Rückweg: `setpiece-production-main-9ff41cb`.
+- **Live geprüft:** Startseite, Login-Seite, Preise, Demo, `/ki-verbinden` und `/datenschutz` in Handygrösse, OAuth-Metadaten, 401 ohne Anmeldung, keine Warnungen in den ersten drei Minuten.
+- **Nicht geprüft:** Analyse mit dem Live-Schlüssel, Login mit echtem Konto, echtes Claude-Konto, echte Handys und echte Trainerskizzen. Vince hat den Livegang für alle Team-Tarife trotzdem freigegeben.
+- **Betrieb:** Das Gemini-Guthaben ist vorausbezahlt und von der normalen Cloud-Abrechnung getrennt. Ist es leer, fällt der Import für alle Teams aus.
+- **Aufgefallen, offen:** Einmal erfand die KI einen Laufweg, ohne ihn als unsicher zu markieren. Bei einer Ecke von links verdeckte die Werkzeugleiste im Editor den Spielfeldrand.
 
 ## «An Spieler senden» im Editor · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben für Umbau, Prüfung und Pull Request. Merge und Deployment sind nicht freigegeben.
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben.
+- **Live seit 29.12.2026:** PR #53 (`4cb9744`), siehe Abschnitt oben.
 - **Anlass:** Nach der Einrichtung entstand ein Spielerlink nur über einen Spieltag. Im Adminbereich hatten 6 von 8 Trainern einen Standard, 3 je einen Link geteilt.
 - **Umgesetzt**, nur im Frontend: `SendToPlayersDialog.tsx` ersetzt «Für Spieler veröffentlichen». Ein unbefristeter Teamlink ohne Spieltag wird wiederverwendet (`lib/teamLinks.ts`), auch in der Einrichtung. Der Einladungsblock der Einrichtung steht neu in `components/InviteCard.tsx`.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/send-to-players.test.mjs` bei 390 und 1280 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari, insbesondere das Teilen-Menü des Geräts.
 
-## Livestand geprüft · 29.12.2026
+## Livestand geprüft · 29.12.2026, vormittags
 
 - **Live:** PR #47 bis #51 sind auf setpiece.performiq.ch. Die ausgelieferte Startseite trägt das Datum 28.12.2026, 10:46 Uhr.
 - **Belegt** am 29.12.2026 ab 11:05 Uhr, nur lesend im Browser: Health 200, `?lang=fr` auf Französisch, Editor mit `expectedVersion` (#48), JSON-Fehlerantwort der API (#49), 61 Vorlagen mit «Kurze Ecke mit Doppelpass» (#50). Zwölf Programmdateien sind gleich lang wie im Build von `9ff41cb`, ihre Kennungen weichen ab.
