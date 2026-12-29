@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw, Loader2, HelpCircle } from 'lucide-react';
+import { UserPlus, Search, Trash2, Edit2, QrCode, Link2, Copy, Check, RefreshCw, Loader2, HelpCircle, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import { useConfirm } from '@/hooks/use-confirm';
@@ -27,11 +27,23 @@ const TAG_OPTIONS = [
 /** Speichert der Trainer, gelten die Werte als von ihm bestätigt. */
 const withoutSelfReport = (tags?: string[] | null) => (tags ?? []).filter(t => t !== SELF_REPORTED_TAG);
 type ProfileField = 'height' | 'headingStrength' | 'speed';
-const QUICK_FIELDS: Array<{ field: ProfileField; label: string; min: number; max: number }> = [
-  { field: 'height', label: localText("Height (cm)", "Taille (cm)"), min: 100, max: 230 },
-  { field: 'headingStrength', label: localText("Heading 1-10", "Jeu de tête de 1 à 10"), min: 1, max: 10 },
-  { field: 'speed', label: localText("Speed 1-10", "Vitesse de 1 à 10"), min: 1, max: 10 },
+const QUICK_FIELDS: Array<{ field: ProfileField; label: string; short: string; unit?: string; min: number; max: number }> = [
+  { field: 'height', label: localText("Height (cm)", "Taille (cm)"), short: localText("Grösse", "Taille"), unit: 'cm', min: 100, max: 230 },
+  { field: 'headingStrength', label: localText("Heading 1-10", "Jeu de tête de 1 à 10"), short: localText("Kopfball", "Tête"), min: 1, max: 10 },
+  { field: 'speed', label: localText("Speed 1-10", "Vitesse de 1 à 10"), short: localText("Tempo", "Vitesse"), min: 1, max: 10 },
 ];
+
+function PlayerTags({ tags }: { tags?: string[] | null }) {
+  return <>{tags?.map(t => (
+    <span
+      key={t}
+      title={t === SELF_REPORTED_TAG ? localText("Vom Spieler beim Beitritt angegeben. Speichern bestätigt die Werte.", "Données saisies par le joueur à son arrivée. Enregistre pour confirmer.") : undefined}
+      className={`px-1.5 py-0.5 text-[9px] rounded border font-medium ${t === SELF_REPORTED_TAG ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' : 'bg-primary/10 text-primary border-primary/20'}`}
+    >
+      {tagLabel(t)}
+    </span>
+  ))}</>;
+}
 
 function getAppBaseUrl() {
   if (typeof window !== 'undefined') {
@@ -77,7 +89,8 @@ export default function Players() {
     const matchesSearch = !search || `${p.firstName} ${p.lastName}`.toLowerCase().includes(search.toLowerCase());
     const matchesTag = !filterTag || p.tags?.includes(filterTag);
     return matchesSearch && matchesTag;
-  }) || [];
+    // The API has no fixed order: without this, a player jumps in the list after every save.
+  }).sort((a, b) => `${a.createdAt}${a.id}`.localeCompare(`${b.createdAt}${b.id}`)) || [];
 
   const activeInvite = invites?.find(i => {
     if (i.revokedAt) return false;
@@ -146,6 +159,24 @@ export default function Players() {
     }
     refetch();
   };
+  const removePlayer = async (p: RosterPlayer) => {
+    const ok = await confirm({
+      title: localText("Remove player?", "Retirer ce joueur ?"),
+      description: `${p.firstName} ${p.lastName} ${localText('will be removed from this team.', 'sera retiré de l’équipe.')}`,
+      confirmText: localText("Remove", "Retirer"),
+      destructive: true,
+    });
+    if (!ok) return;
+    try {
+      await deletePlayer.mutateAsync({ teamId, playerId: p.id });
+    } catch (err) {
+      toast({ title: `${p.firstName} ${p.lastName} ${localText('wurde nicht gelöscht', 'n’a pas été supprimé')}`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
+      return;
+    }
+    setDialogOpen(false);
+    refetch();
+  };
+  const editingPlayer = players?.find(p => p.id === editingId);
   const onQuickBlur = (p: RosterPlayer, field: ProfileField) => (e: React.FocusEvent<HTMLInputElement>) => {
     const input = e.currentTarget;
     if (!input.checkValidity()) { input.reportValidity(); return; }
@@ -238,7 +269,35 @@ export default function Players() {
       </div>
 
       <TutorialOverlay open={tour.open} onClose={tour.close} tour={ROSTER_TOUR} />
-      <Card data-tutorial="roster-table" className="bg-card border-border overflow-hidden">
+      <ul data-tutorial="roster-cards" className="space-y-2.5 md:hidden">
+        {filtered.map(p => (
+          <li key={p.id}>
+            <button type="button" onClick={() => openEdit(p)} className="w-full rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-secondary/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="flex items-center gap-3">
+                <span className="w-7 shrink-0 text-center font-mono text-xl font-bold text-primary">{p.shirtNumber || '-'}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-semibold text-white">{p.firstName} {p.lastName}</span>
+                  <span className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                    {p.dominantFoot
+                      ? <span>{localText(p.dominantFoot, FOOT_FR[p.dominantFoot] ?? p.dominantFoot)}</span>
+                      : <span className="text-amber-300">{localText("Fuss fehlt", "Pied manquant")}</span>}
+                    {QUICK_FIELDS.map(q => p[q.field] == null
+                      ? <span key={q.field} className="text-amber-300">{q.short} {localText("fehlt", "à compléter")}</span>
+                      : <span key={q.field}>{q.unit ? `${p[q.field]} ${q.unit}` : `${q.short} ${p[q.field]}`}</span>)}
+                  </span>
+                </span>
+                <ChevronRight aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
+              </span>
+              <span className="mt-2 flex flex-wrap items-center gap-1">
+                <StatusBadge status={p.status} />
+                <PlayerTags tags={p.tags} />
+              </span>
+            </button>
+          </li>
+        ))}
+        {filtered.length === 0 && <li className="rounded-xl border border-border bg-card px-4 py-8 text-center text-sm text-muted-foreground">{localText("No players found.", "Aucun joueur trouvé.")}</li>}
+      </ul>
+      <Card data-tutorial="roster-table" className="hidden md:block bg-card border-border overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-secondary/50 text-muted-foreground text-xs uppercase font-bold">
@@ -286,15 +345,7 @@ export default function Players() {
                   <td className="px-4 py-3"><StatusBadge status={p.status} /></td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
-                      {p.tags?.map(t => (
-                        <span
-                          key={t}
-                          title={t === SELF_REPORTED_TAG ? localText("Vom Spieler beim Beitritt angegeben. Speichern bestätigt die Werte.", "Données saisies par le joueur à son arrivée. Enregistre pour confirmer.") : undefined}
-                          className={`px-1.5 py-0.5 text-[9px] rounded border font-medium ${t === SELF_REPORTED_TAG ? 'bg-amber-500/10 text-amber-300 border-amber-500/30' : 'bg-primary/10 text-primary border-primary/20'}`}
-                        >
-                          {tagLabel(t)}
-                        </span>
-                      ))}
+                      <PlayerTags tags={p.tags} />
                     </div>
                   </td>
                   <td className="px-4 py-3 text-right">
@@ -302,21 +353,7 @@ export default function Players() {
                       <Button variant="ghost" size="icon" aria-label={`${localText('Edit', 'Modifier')} ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-white" onClick={() => openEdit(p)}>
                         <Edit2 className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`${localText('Remove', 'Retirer')} ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={async () => {
-                        const ok = await confirm({
-                          title: localText("Remove player?", "Retirer ce joueur ?"),
-                          description: `${p.firstName} ${p.lastName} ${localText('will be removed from this team.', 'sera retiré de l’équipe.')}`,
-                          confirmText: localText("Remove", "Retirer"),
-                          destructive: true,
-                        });
-                        if (!ok) return;
-                        try {
-                          await deletePlayer.mutateAsync({ teamId, playerId: p.id });
-                          refetch();
-                        } catch (err) {
-                          toast({ title: `${p.firstName} ${p.lastName} ${localText('wurde nicht gelöscht', 'n’a pas été supprimé')}`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
-                        }
-                      }}>
+                      <Button variant="ghost" size="icon" aria-label={`${localText('Remove', 'Retirer')} ${p.firstName} ${p.lastName}`} className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removePlayer(p)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -390,6 +427,11 @@ export default function Players() {
             <Button type="submit" className="w-full" disabled={createPlayer.isPending || updatePlayer.isPending}>
               {editingId ? localText("Save Changes", "Enregistrer") : localText("Add Player", "Ajouter un joueur")}
             </Button>
+            {editingPlayer && (
+              <Button type="button" variant="ghost" className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={deletePlayer.isPending} onClick={() => removePlayer(editingPlayer)}>
+                <Trash2 className="h-4 w-4 mr-2" /> {localText("Spieler löschen", "Supprimer le joueur")}
+              </Button>
+            )}
           </form>
         </DialogContent>
       </Dialog>
