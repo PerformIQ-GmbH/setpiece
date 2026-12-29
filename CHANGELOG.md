@@ -1,6 +1,6 @@
 # Änderungen
 
-## Einrichten, Spielerlinks und Spieltag zuverlässiger · unveröffentlicht
+## Einrichten, Spielerlinks und Spieltag zuverlässiger · 28.12.2026
 
 - Wer beim Einrichten neu lädt oder zweimal Enter drückt, macht im gleichen Team weiter. Pro Trainer gibt es ein Gratisteam, bestehende Teams bleiben.
 - Spieler sehen bei einer Störung «Erneut versuchen» statt «Link nicht verfügbar». Korrigiert der Trainer einen Standard, lädt das Quiz die neue Aufgabe. Ein Symbol, das vom Spielerlink aus auf den Startbildschirm kommt, öffnet diesen Link.
@@ -10,7 +10,7 @@
 - Rollen, Spielerauswahl und die Tippfrage im Quiz lassen sich mit der Tastatur bedienen, Symbolknöpfe haben Namen für Vorleseprogramme.
 - Ein neues Passwort trennt auch verbundene KI-Assistenten. Der Team-Tarif nennt nur noch Funktionen, die es gibt.
 
-## Sicheres Speichern, Spielerlinks und Tarifwechsel · unveröffentlicht
+## Sicheres Speichern, Spielerlinks und Tarifwechsel · 28.12.2026
 
 - Gespeicherte Zeichnungen bleiben erhalten, auch wenn ein Standard gleich wieder geöffnet wird oder auf der Teamseite ein Resultat dazukommt. Haben zwei Geräte gezeichnet, fragt der Editor, welche Version gelten soll.
 - Wer die App benutzt, bleibt angemeldet. Fehlt trotzdem die Anmeldung oder das Netz, bleibt die Zeichnung da, solange die Seite offen ist, und wird danach gespeichert. Beim Wechsel in eine andere App speichert der Editor sofort.
@@ -18,7 +18,7 @@
 - Spielerlinks stehen beim Teilen und unter «Spieltage» und lassen sich widerrufen. Ein passender Link wird wieder angezeigt und zählt nicht nochmals zum Limit. Mit einem gelöschten Spieltag enden auch seine Links.
 - Ersatzspieler lassen sich löschen. Beim Bezahlen lässt sich der Plan noch wechseln.
 
-## Gratistarif: Quiz für einen Standard · unveröffentlicht
+## Gratistarif: Quiz für einen Standard · 28.12.2026
 
 - Im Gratistarif gibt es das Quiz für den ältesten freigegebenen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach.
 - Teams, die vor dem 1. Januar 2027 angelegt wurden, behalten alle Funktionen bis 31. Januar 2027 und sehen die Änderung vorher in der App.

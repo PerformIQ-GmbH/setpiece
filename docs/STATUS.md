@@ -1,5 +1,17 @@
 # Status · SETPIECE
 
+## Livestand geprüft · 29.12.2026
+
+- **Live:** PR #47 bis #51 sind auf setpiece.performiq.ch. Die ausgelieferte Startseite trägt das Datum 28.12.2026, 10:46 Uhr.
+- **Belegt** am 29.12.2026 ab 11:05 Uhr, nur lesend im Browser: Health 200, `?lang=fr` auf Französisch, Editor mit `expectedVersion` (#48), JSON-Fehlerantwort der API (#49), 61 Vorlagen mit «Kurze Ecke mit Doppelpass» (#50). Zwölf Programmdateien sind gleich lang wie im Build von `9ff41cb`, ihre Kennungen weichen ab.
+- **Nicht belegt:** Cloud-Run-Revision, Trafficanteil und Rückweg. In der Google Cloud Console nachsehen und hier eintragen.
+- **Fristen Gratistarif:** Der Release kam vor dem 1.1.2027, die Daten in `planFeatures.ts` bleiben.
+- **Offen:**
+  - Tarifwechsel bei offenem Checkout im Stripe-Testmodus abnehmen.
+  - Kundenportal im Stripe-Livemodus prüfen.
+  - Text des Stripe-Produkts «Team» an die Preisliste anpassen.
+  - Bestätigte E-Mail-Adressen bei Gratis-Solo unter Admin → Benutzer prüfen.
+
 ## Die übrigen 32 Befunde aus dem App-Review · 25.12.2026
 
 - **Auftrag:** Alle 32 mittleren und kleinen Befunde mit Tests beheben, auf einem eigenen Zweig. Merge und Deployment sind nicht freigegeben.
@@ -18,26 +30,27 @@
   - Gratis-Solo über `SETPIECE_COMPLIMENTARY_SOLO_EMAILS` gilt erst mit bestätigter E-Mail-Adresse. Wer sie nicht bestätigt hat, fällt bis dahin auf den Gratistarif. Vorher unter Admin → Benutzer nachsehen. Auch «Passwort vergessen» und die Google-Anmeldung bestätigen die Adresse.
   - Ein neues Passwort trennt verbundene KI-Assistenten, sie müssen neu verbunden werden.
   - Symbole, die schon auf einem Startbildschirm liegen, öffnen weiter die Startseite.
-- **Offen:** Merge und Deployment. Der Text des Produkts «Team» im bestehenden Stripe-Konto muss von Hand an die Preisliste angepasst werden, das Skript ändert vorhandene Produkte nicht.
+- **Live:** PR #49 (`5c1b5b4`), siehe Livestand vom 29.12.2026.
+- **Offen:** Der Text des Produkts «Team» im bestehenden Stripe-Konto muss von Hand an die Preisliste angepasst werden, das Skript ändert vorhandene Produkte nicht.
 - **Entscheid Vince:** Ein zweites Team lässt sich in der App weder auswählen noch löschen, Preise und Einstellungen verwenden immer das erste. Mehrere Teams, Zugang für Co-Trainer und Änderungsprotokoll sind darum aus dem Team-Tarif gestrichen, bis es sie gibt. KI-Import und MCP gehören zum Team-Tarif, stehen aber nicht auf der Preisliste.
 - **Bekannt, nicht geändert:** Ein Standard, der von früher auf «Am Spieltag» steht, bleibt so; einmal in einen Spieltag aufnehmen und wieder entfernen stellt ihn zurück. Bei 28 Speicherknöpfen kann ein sehr schneller zweiter Klick zweimal speichern. Scheitert das Speichern in der Kaderliste, fehlt eine Meldung.
 
 ## Zehn schwere Fehler aus dem App-Review · 25.12.2026
 
 - **Auftrag:** Review der ganzen App auf Stand `ed1645d` mit 42 Befunden. Freigegeben war zuerst die Korrektur der zehn schweren mit Tests, danach der Merge.
-- **Gemergt am 25.12.2026:** PR #48 (`2ec192e`). Nicht deployed.
+- **Gemergt am 25.12.2026:** PR #48 (`2ec192e`). Live, siehe Livestand vom 29.12.2026.
 - **Umgesetzt** auf `claude/cool-wozniak-hy4383`, ohne Änderung am Datenbankschema: Zeichnungen gehen beim Speichern, beim Verlassen, bei abgelaufener Anmeldung und auf zwei Geräten nicht mehr verloren (`artifacts/setpiece/src/lib/boardSync.ts`, `expectedVersion` in der API). Sitzungen verlängern sich bei Nutzung. Rollenliste auf Touch bedienbar. Nach einem Release lädt die App einmal neu. Ersatzspieler löschbar. Spielerlinks sichtbar und widerrufbar. Tarifwechsel bei offenem Checkout. Höchstens 600 Schreibzugriffe je Spielerlink in 15 Minuten.
 - **Mitbehoben:** Ein Resultat auf der Teamseite konnte die Zeichnung mit einem bis zu fünf Minuten alten Stand überschreiben.
 - **Geprüft** mit erfundenen Daten: CI-Tests, Datenbanktests und Pilotdurchlauf gegen lokales PostgreSQL, Browsertests bei 390, 820 und 1280 Pixeln. Am gebauten Server: Links, Schreiblimit, zwei Geräte, verlorene Antwort, abgelaufene Anmeldung, zweite Person im selben Browser, Neuladen, Schliessen des Tabs und Wechsel in eine andere App. Dazu unabhängige Prüfungen von Server und Editor. Der Test zum Fotoimport ist unter hoher Last manchmal rot, allein grün: In `AiDraftImport.tsx` läuft der Fokus auf «Entwurf prüfen» manchmal vor dem Bildaufbau. Mit den 32 Befunden behoben.
 - **Nicht geprüft:** Stripe-Testmodus, echte Handys, Bildschirmtastatur und Safari.
-- **Offen:** Deployment. Vorher im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert.
+- **Offen:** Im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert.
 
 ## Gratistarif: Quiz für einen Standard · 22.12.2026
 
 - **Entscheid (Vince):** Quiz gratis für einen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach. Rückmeldungen bleiben im Gratistarif sichtbar.
 - **Umgesetzt** auf `feature/solo-funktionen`: Regel und Fristen in `artifacts/api-server/src/lib/planFeatures.ts`. Gratis ist das Quiz des ältesten freigegebenen Standards. Teams von vor dem 1.1.2027 behalten alles bis 31.1.2027.
 - **Grenze:** Quiz und Wechselvorschau sperrt der Server. PDFs entstehen im Browser, dort sperrt nur die Oberfläche.
-- **Offen:** Merge und Deployment. Bei einem Deployment nach dem 1.1.2027 die beiden Daten vorher anpassen.
+- **Live:** PR #47 (`ed1645d`), siehe Livestand vom 29.12.2026.
 
 ## Gratistarif auf 15 / 3 / 2 / 3 · 22.12.2026
 
@@ -328,8 +341,8 @@ Kein Ads-Kauf und kein neuer kostenpflichtiger Replit-Agentauftrag erfolgt. Letz
 
 Die Szene Aston Villa gegen Bournemouth zeigt einen Kurzpass auf die entgegenkommende 30, die den Eckschützen an der Grundlinie wieder einsetzt. Nach dem flachen Zuspiel schliesst Cook mit der Hacke ab. Vorlage, Rollen, Ablauf, Clipbeschreibung und Profil wurden auf dem Zweig fix/cook-corner korrigiert. Die Laufwege sind aus der Szene abgeleitet. Der bestehende Schlüssel und die Video-URL bleiben erhalten.
 
-57 lokale Tests bestanden (library-data, template-filters, editor-interaction, editor-snap-feedback). Die Auswahl über --slug=ecke-angetippt-dribbling wurde gegen eine Testdatenbank im Speicher geprüft. Erst nach Releasefreigabe den gezielten Bibliotheksabgleich vornehmen. Zuerst den Trockenlauf ohne --apply prüfen. Bei «skip» einen manuellen Editorstand vergleichen. Kein automatisches Überschreiben bestehender Teamkopien. Weder Deployment noch Schreibzugriff auf die Live-Datenbank.
+57 lokale Tests bestanden (library-data, template-filters, editor-interaction, editor-snap-feedback). Die Auswahl über --slug=ecke-angetippt-dribbling wurde gegen eine Testdatenbank im Speicher geprüft. Erst nach Releasefreigabe den gezielten Bibliotheksabgleich vornehmen. Zuerst den Trockenlauf ohne --apply prüfen. Bei «skip» einen manuellen Editorstand vergleichen. Kein automatisches Überschreiben bestehender Teamkopien. Weder Deployment noch Schreibzugriff auf die Live-Datenbank. Nachtrag 29.12.2026: Die korrigierte Vorlage ist live.
 
 ## Français · 28.12.2026
 
-Französisch für öffentliche Seiten, Demo, Einrichtung, Dashboard, Bibliothek, Editor und die kurze Ecke mit Doppelpass. Aufruf über ?lang=fr wählt die Sprache für diesen Tab, die manuelle Wahl bleibt gespeichert. Die erste Kampagnenkennung bleibt beim Sprachwechsel erhalten. Keine Migration, keine Änderungen an Teamkopien. Andere Vorlagen, Teile des Spieler- und Spieltagbereichs und Servertexte können weiter auf Deutsch erscheinen. Lokaler Produktionsbuild und TypeScript erfolgreich. Live-Freigabe gilt für diesen Stand einschliesslich #48 und #49, nicht für Mailversand.
+Französisch für öffentliche Seiten, Demo, Einrichtung, Dashboard, Bibliothek, Editor und die kurze Ecke mit Doppelpass. Aufruf über ?lang=fr wählt die Sprache für diesen Tab, die manuelle Wahl bleibt gespeichert. Die erste Kampagnenkennung bleibt beim Sprachwechsel erhalten. Keine Migration, keine Änderungen an Teamkopien. Andere Vorlagen, Teile des Spieler- und Spieltagbereichs und Servertexte können weiter auf Deutsch erscheinen. Lokaler Produktionsbuild und TypeScript erfolgreich. Live-Freigabe gilt für diesen Stand einschliesslich #48 und #49, nicht für Mailversand. Nachtrag 29.12.2026: live.
