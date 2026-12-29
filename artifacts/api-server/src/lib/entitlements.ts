@@ -38,7 +38,7 @@ export function getTierLimits(tier: string): TierLimits {
 }
 
 type EntityType = "players" | "set_pieces" | "matchdays" | "share_links";
-type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+export type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 async function getEntityCount(tx: Transaction, entityType: EntityType, teamId: string): Promise<number> {
   const table = {

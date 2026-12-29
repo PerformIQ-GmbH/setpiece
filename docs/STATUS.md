@@ -1,5 +1,12 @@
 # Status · SETPIECE
 
+## Spieltag übernehmen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration. `POST /teams/:teamId/matchdays` nimmt zusätzlich `copyFrom` entgegen und legt alles in einer Transaktion an.
+- **Regeln:** zählt wie jeder Spieltag ins Planlimit. Standards, die nicht mehr zum alten Spieltag gehören, fallen weg. Entwürfe bleiben Entwürfe.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein alter Server ignoriert `copyFrom` und legt einen leeren Spieltag an.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Rechte, Limit, gleichzeitiges Löschen), `artifacts/setpiece/tests/matchday-copy.test.mjs`, `scripts/tests/matchday-copy.test.mjs`.
 ## Gegenspieler zuordnen · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.

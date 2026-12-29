@@ -1,5 +1,10 @@
 # Änderungen
 
+## Spieltag übernehmen · 29.12.2026
+
+- Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
+- Jeder Standard steht mit seinem Ergebnis aus diesem Spiel in der Liste und lässt sich abwählen.
+- Wer verletzt, gesperrt oder inaktiv ist, kommt nicht ins neue Aufgebot. Notizen, Ergebnisse und Spielerlinks bleiben beim alten Spieltag.
 ## Gegenspieler zuordnen · 29.12.2026
 
 - Am Spieltag lässt sich pro Spieler in der Abwehr festhalten, welche Nummer des Gegners er deckt, mit einem kurzen Hinweis wie «kopfballstark».

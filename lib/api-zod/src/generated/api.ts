@@ -1370,6 +1370,19 @@ export const CreateMatchdayBody = zod.object({
   date: zod.coerce.date().optional(),
   opponent: zod.string().optional(),
   notes: zod.string().optional(),
+  copyFrom: zod
+    .object({
+      matchdayId: zod.string(),
+      setPieceIds: zod
+        .array(zod.string())
+        .describe(
+          "Set pieces to take over, in the order to keep. Ones no longer in the earlier matchday are left out.",
+        ),
+    })
+    .optional()
+    .describe(
+      "Takes over set pieces, line-up and takers of an earlier matchday, without its notes or player links.",
+    ),
 });
 
 /**

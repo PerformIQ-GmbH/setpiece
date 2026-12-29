@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute, Link } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetTeam, useListMatchdays, useCreateMatchday, useDeleteMatchday, getListShareLinksQueryKey } from '@workspace/api-client-react';
+import { useGetTeam, useListMatchdays, useCreateMatchday, useDeleteMatchday, useGetMatchday, useListPlayers, getGetMatchdayQueryKey, getListPlayersQueryKey, getListSetPiecesQueryKey, getListShareLinksQueryKey } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -13,6 +13,8 @@ import { motion } from 'framer-motion';
 import { useConfirm } from '@/hooks/use-confirm';
 import { useToast } from '@/hooks/use-toast';
 import { describeError } from '@/lib/apiErrors';
+import { MatchdayCopyFields } from '@/components/MatchdayCopyFields';
+import { lastMatch } from '@/lib/matchdayCopy';
 import { ShareLinkList } from '@/components/ShareLinkList';
 
 export default function Matchdays() {
@@ -28,20 +30,31 @@ export default function Matchdays() {
   const [open, setOpen] = useState(false);
   const [createError, setCreateError] = useState('');
   const [form, setForm] = useState({ title: '', opponent: '', date: '', notes: '' });
+  // Until the coach chooses, the last match is preselected. '' means starting empty.
+  const [chosenSource, setChosenSource] = useState<string | null>(null);
+  const [left, setLeft] = useState<string[]>([]);
+  const sourceId = chosenSource ?? lastMatch(matchdays ?? [])?.id ?? '';
+  // Always fresh: another coach may have changed the matchday or entered results.
+  const source = useGetMatchday(teamId, sourceId, { query: { queryKey: getGetMatchdayQueryKey(teamId, sourceId), enabled: open && !!sourceId, staleTime: 0 } });
+  const { data: players } = useListPlayers(teamId, undefined, { query: { queryKey: getListPlayersQueryKey(teamId), enabled: open } });
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.title) return;
+    if (!form.title || (sourceId && !source.data) || queryClient.isMutating({ mutationKey: ['createMatchday'] })) return;
     setCreateError('');
     try {
-      await createMatchday.mutateAsync({ teamId, data: { ...form, date: form.date || undefined, notes: form.notes || undefined } });
+      await createMatchday.mutateAsync({ teamId, data: { ...form, date: form.date || undefined, notes: form.notes || undefined,
+        copyFrom: source.data && { matchdayId: sourceId, setPieceIds: source.data.setPieces.map(piece => piece.id).filter(id => !left.includes(id)) } } });
     } catch (err) {
       setCreateError(describeError(err, localText("Der Spieltag konnte nicht gespeichert werden. Prüfe die Verbindung und versuche es nochmals.", "Impossible d’enregistrer le match. Vérifie ta connexion et réessaie."), localText("Lösche einen nicht mehr benötigten Spieltag oder wechsle unter «Preise» auf einen grösseren Plan.", "Supprime un ancien match ou change d’offre dans les tarifs.")));
       return;
     }
     setOpen(false);
     setForm({ title: '', opponent: '', date: '', notes: '' });
+    setChosenSource(null);
+    setLeft([]);
     refetch();
+    void queryClient.invalidateQueries({ queryKey: getListSetPiecesQueryKey(teamId) });
   };
 
   return (
@@ -114,7 +127,7 @@ export default function Matchdays() {
       <div className="mt-8"><ShareLinkList teamId={teamId} /></div>
 
       <Dialog open={open} onOpenChange={next => { setOpen(next); setCreateError(''); }}>
-        <DialogContent className="bg-card border-border sm:max-w-md">
+        <DialogContent className="max-h-[90dvh] overflow-y-auto bg-card border-border sm:max-w-md">
           <DialogHeader><DialogTitle>{localText("Create Matchday", "Créer un match")}</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
@@ -135,8 +148,10 @@ export default function Matchdays() {
               <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
+            {!!matchdays?.length && <MatchdayCopyFields matchdays={matchdays} sourceId={sourceId} onSourceChange={id => { setChosenSource(id); setLeft([]); }}
+              source={sourceId ? source.data : undefined} failed={source.isError && !source.data} players={players ?? []} left={left} onLeftChange={setLeft} />}
             {createError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{createError}</p>}
-            <Button type="submit" className="w-full" disabled={createMatchday.isPending}>{localText("Create Matchday", "Créer un match")}</Button>
+            <Button type="submit" className="w-full" disabled={createMatchday.isPending || (!!sourceId && !source.data)}>{localText("Create Matchday", "Créer un match")}</Button>
           </form>
         </DialogContent>
       </Dialog>

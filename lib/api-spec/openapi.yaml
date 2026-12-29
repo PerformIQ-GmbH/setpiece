@@ -2413,6 +2413,20 @@ components:
           type: string
         notes:
           type: string
+        copyFrom:
+          $ref: "#/components/schemas/MatchdayCopy"
+    MatchdayCopy:
+      type: object
+      description: Takes over set pieces, line-up and takers of an earlier matchday, without its notes or player links.
+      required: [matchdayId, setPieceIds]
+      properties:
+        matchdayId:
+          type: string
+        setPieceIds:
+          type: array
+          description: Set pieces to take over, in the order to keep. Ones no longer in the earlier matchday are left out.
+          items:
+            type: string
     UpdateMatchdayBody:
       type: object
       properties:
