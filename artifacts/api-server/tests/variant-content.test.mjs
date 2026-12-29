@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { publishContent, preservePublication, playerContent, variantTask, taskScopeAnswer, taskReadiness, aggregateTaskStatus } from '../src/lib/variantContent.ts';
+import { publishContent, preservePublication, playerContent, remapBoardRoleIds, variantTask, taskScopeAnswer, taskReadiness, aggregateTaskStatus } from '../src/lib/variantContent.ts';
 
 const role = { id: 'role-9', name: 'Near post', description: 'Run', coachingPoint: null, startPosition: { x: 10, y: 20 }, movementPath: null };
 const variant = id => ({ id, name: id, recognitionCue: 'Zonal', teamSignal: 'One arm', roleTasks: { 'role-9': { description: 'Front' } }, steps: [{ id: 'phase-1', sortOrder: 0 }], annotations: [], entities: [{ id: 'opponent', position: { x: 40, y: 50 } }], stepPositions: { 'phase-1': { 'role-9': { x: 12, y: 25 } } }, entityStepPositions: { 'phase-1': { opponent: { x: 40, y: 50 } } } });
@@ -89,4 +89,16 @@ test('player task board contains only selected geometry and signals, while legac
   }
   const legacy = { ...piece, boardData: { annotations: [], entities: [], extension: 'legacy' } };
   assert.deepEqual(variantTask(legacy, role).boardData, legacy.boardData);
+});
+
+test('match results stay with the coach and the original set piece', () => {
+  const outcomes = [{ id: 'goal', result: 'goal', opponent: 'FC Fiktiv' }];
+  const piece = fixture();
+  piece.boardData.outcomes = outcomes;
+  assert.equal('outcomes' in remapBoardRoleIds(piece.boardData, new Map()), false);
+  piece.boardData.publishedContent = publishContent(piece, [role]);
+  assert.equal('outcomes' in playerContent(piece, [role]).piece.boardData, false);
+  const legacy = { ...piece, boardData: { annotations: [], outcomes } };
+  assert.deepEqual(playerContent(legacy, [role]).piece.boardData, { annotations: [] });
+  assert.deepEqual(legacy.boardData.outcomes, outcomes);
 });
