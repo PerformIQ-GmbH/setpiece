@@ -8,6 +8,14 @@
 - **Regression:** `scripts/tests/print-phase.test.mjs`.
 - **Nicht geprüft:** Ausdruck auf einem echten Drucker.
 
+## Kader als Liste einfügen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Nur Oberfläche: `RosterPasteDialog.tsx`, Erkennung in `lib/rosterPaste.ts`.
+- **Regeln:** Gleicher Name heisst gleicher Spieler, auch mit vertauschtem Vor- und Nachnamen oder ohne Akzente. Übernommen werden bei bekannten Spielern nur neue Nummern.
+- **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
+- **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
+- **Nicht geprüft:** echte Handys, Safari und das Einfügen aus einem echten Excel.
 ## Spieltag übernehmen · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
