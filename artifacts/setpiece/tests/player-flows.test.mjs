@@ -9,7 +9,7 @@ after(() => browser?.close());
 const role = { id: 'r1', name: 'Erster Pfosten', description: 'Lauf an den kurzen Pfosten.', startPosition: { x: 40, y: 20 } };
 
 /** Spielerlink mit einer Aufgabe. `state.version` steht für die Freigabe des Trainers, `fail` für den Status je Pfad. */
-async function playerLink(url = '/p/link', { fail = {} } = {}) {
+async function playerLink(url = '/p/link', { fail = {}, marking = null } = {}) {
   const live = { version: 'alt', fail };
   const failing = key => (live.fail[key] ? { status: live.fail[key], json: { error: 'fixture failure' } } : null);
   const piece = (id, title) => ({ id, title, category: 'offensive_corner_left', status: 'ready', roles: [role], assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1' }], media: [] });
@@ -18,7 +18,7 @@ async function playerLink(url = '/p/link', { fail = {} } = {}) {
     'GET /p/link': () => failing('team') ?? { json: { team: { id: 'fixture', name: 'FC Beispiel U15' }, players: [{ id: 'p1', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7 }], setPieces: pieces(), shareScope: 'all' } },
     'GET /p/link/player/p1': () => failing('player') ?? { json: {
       player: { id: 'p1', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7 },
-      setPieces: pieces().map(item => ({ ...item, playerRole: role, quizAvailable: true, readiness: null, tasks: [{ id: `t-${item.id}`, playerId: 'p1', setPieceId: item.id, roleId: 'r1', roleName: role.name, variantId: 'v1', variantName: 'Kurz', contentVersion: live.version, status: 'not_opened', required: true, playerRole: role, boardData: {} }] })),
+      setPieces: pieces().map(item => ({ ...item, playerRole: role, quizAvailable: true, marking, readiness: null, tasks: [{ id: `t-${item.id}`, playerId: 'p1', setPieceId: item.id, roleId: 'r1', roleName: role.name, variantId: 'v1', variantName: 'Kurz', contentVersion: live.version, status: 'not_opened', required: true, playerRole: role, boardData: {} }] })),
     } },
     'GET /p/link/quiz': () => failing('quiz') ?? ({ json: { setPieceId: 'sp', roleId: 'r1', variantId: 'v1', contentVersion: live.version, questions: [{ id: 'q1', type: 'tap_zone', prompt: 'Wo beginnst du?' }] } }),
     'POST /p/link/ready': () => ({ json: {} }),
@@ -57,6 +57,19 @@ test('Nach einer neuen Freigabe führt jeder Weg zurück zur aktuellen Aufgabe',
   await openTask(page, 'Ecke neuer');
   await page.getByRole('link', { name: 'Zurück zu den Aufgaben' }).click();
   await page.getByRole('button', { name: /Ecke zuletzt/ }).waitFor();
+  assert.deepEqual(state.pageErrors, []);
+  await context.close();
+});
+
+test('Der Spieler sieht seinen Gegenspieler in der Liste und in der Aufgabe', async () => {
+  const { context, page, state } = await playerLink('/p/link', { marking: { number: 9, hint: 'kopfballstark, startet spät' } });
+  await page.getByRole('button', { name: /Robin Muster/ }).click();
+  await page.getByText('Du deckst: Nr. 9').waitFor();
+  await page.getByRole('button', { name: /Ecke alt/ }).click();
+  await page.getByRole('heading', { name: 'Du deckst' }).waitFor();
+  await page.getByText('Nr. 9', { exact: true }).waitFor();
+  await page.getByText('kopfballstark, startet spät').waitFor();
+  if (process.env.SETPIECE_EDITOR_TEST_SCREENSHOTS) await page.screenshot({ path: `${process.env.SETPIECE_EDITOR_TEST_SCREENSHOTS}/gegenspieler-spieler.png` });
   assert.deepEqual(state.pageErrors, []);
   await context.close();
 });

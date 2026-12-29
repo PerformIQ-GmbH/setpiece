@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, and, inArray, isNull } from "drizzle-orm";
 import { db, shareLinksTable, matchdaysTable, matchdaySetPiecesTable, setPiecesTable, setPieceRolesTable, roleAssignmentsTable, playersTable } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireTeamMembership, parseParam } from "../lib/authorization";
-import { createWithinPlan } from "../lib/entitlements";
+import { createWithinPlan, type Transaction } from "../lib/entitlements";
 import { suggestAssignments, type SuggestionMode } from "../lib/roleSuitability";
 import { z } from "zod/v4";
 import { teamPlayerContent } from "../lib/variantContent";
@@ -17,6 +17,10 @@ const createMatchdaySchema = z.object({
   date: dateInput.optional(),
   opponent: z.string().max(255).optional(),
   notes: z.string().optional(),
+  copyFrom: z.object({
+    matchdayId: z.string().min(1),
+    setPieceIds: z.array(z.string().min(1)).max(100),
+  }).optional(),
 });
 
 const squadSchema = z.object({
@@ -26,6 +30,11 @@ const squadSchema = z.object({
     penalty: z.array(z.string().min(1)).max(3),
     directFreeKick: z.array(z.string().min(1)).max(3),
   }).optional(),
+  marking: z.array(z.object({
+    playerId: z.string().min(1),
+    number: z.number().int().min(1).max(99),
+    hint: z.string().max(60).optional(),
+  })).max(30).optional(),
 });
 
 const updateMatchdaySchema = z.object({
@@ -50,6 +59,39 @@ function matchdayFor(role: string, matchday: typeof matchdaysTable.$inferSelect)
   return role === "player" ? { ...matchday, notes: null, squad: null } : matchday;
 }
 
+/** Set pieces and line-up another matchday starts with. Undefined if that matchday does not exist in this team. */
+async function readForCopy(tx: Transaction, teamId: string, { matchdayId, setPieceIds }: { matchdayId: string; setPieceIds: string[] }) {
+  // Same order as adding and deleting: set pieces first, by id, then the matchday.
+  const pieces = await tx
+    .select({ id: setPiecesTable.id, status: setPiecesTable.status })
+    .from(setPiecesTable)
+    .where(and(inArray(setPiecesTable.id, setPieceIds), eq(setPiecesTable.teamId, teamId)))
+    .orderBy(setPiecesTable.id)
+    .for("update");
+  const [source] = await tx
+    .select()
+    .from(matchdaysTable)
+    .where(and(eq(matchdaysTable.id, matchdayId), eq(matchdaysTable.teamId, teamId)))
+    .for("update");
+  if (!source) return undefined;
+  const entries = await tx.select().from(matchdaySetPiecesTable).where(eq(matchdaySetPiecesTable.matchdayId, matchdayId));
+  const copied = [...new Set(setPieceIds)].flatMap(id => entries.some(entry => entry.setPieceId === id) ? pieces.find(piece => piece.id === id) ?? [] : []);
+  if (!source.squad) return { pieces: copied, squad: null };
+
+  const active = await tx.select({ id: playersTable.id }).from(playersTable)
+    .where(and(eq(playersTable.teamId, teamId), eq(playersTable.status, "active")));
+  const available = (ids: string[] = []) => ids.filter(id => active.some(player => player.id === id));
+  const { starters, bench, takers } = source.squad;
+  return {
+    pieces: copied,
+    squad: {
+      starters: available(starters),
+      bench: available(bench),
+      ...(takers && { takers: { penalty: available(takers.penalty), directFreeKick: available(takers.directFreeKick) } }),
+    },
+  };
+}
+
 router.get("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
   const membership = await requireTeamMembership(req, res);
   if (!membership) return;
@@ -71,19 +113,33 @@ router.post("/teams/:teamId/matchdays", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Validation failed", details: parsed.error.issues });
     return;
   }
-  const { title, date, opponent, notes } = parsed.data;
+  const { title, date, opponent, notes, copyFrom } = parsed.data;
 
-  const created = await createWithinPlan(teamId, "matchdays", res, (tx) => tx
-    .insert(matchdaysTable)
-    .values({
-      teamId,
-      title,
-      date: date ? new Date(date) : null,
-      opponent: opponent || null,
-      notes: notes || null,
-    })
-    .returning());
-  if (created) res.status(201).json(created[0]);
+  const created = await createWithinPlan(teamId, "matchdays", res, async (tx) => {
+    const copy = copyFrom && await readForCopy(tx, teamId, copyFrom);
+    if (copyFrom && !copy) return undefined;
+    const [matchday] = await tx
+      .insert(matchdaysTable)
+      .values({
+        teamId,
+        title,
+        date: date ? new Date(date) : null,
+        opponent: opponent || null,
+        notes: notes || null,
+        squad: copy?.squad ?? null,
+      })
+      .returning();
+    if (copy?.pieces.length) {
+      await tx.insert(matchdaySetPiecesTable).values(copy.pieces.map(piece => ({ matchdayId: matchday.id, setPieceId: piece.id })));
+      // As when added one by one: a draft stays a draft.
+      const ready = copy.pieces.filter(piece => piece.status === "ready").map(piece => piece.id);
+      await tx.update(setPiecesTable).set({ status: "active_matchday" }).where(inArray(setPiecesTable.id, ready));
+    }
+    return matchday;
+  });
+  if (created === null) return;
+  if (!created) { res.status(404).json({ error: "Matchday to copy from not found" }); return; }
+  res.status(201).json(created);
 });
 
 router.get("/teams/:teamId/matchdays/:matchdayId", async (req, res): Promise<void> => {

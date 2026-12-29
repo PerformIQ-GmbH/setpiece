@@ -14,7 +14,7 @@ export function outcomeLabels(category: string) {
     : { goal: localText('Gegentor', 'But encaissé'), chance: localText('Chance zugelassen', 'Occasion concédée'), none: localText('Abgewehrt', 'Défendu') };
 }
 
-function tallyText({ goals, chances, total }: Tally, side: Side) {
+export function tallyText({ goals, chances, total }: Tally, side: Side) {
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   const executed = `${total}× ${localText('ausgeführt', 'exécuté')}`;
   return (side === 'attack'

@@ -27,6 +27,7 @@ import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { MATCHDAY_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { SheetFormat } from '@/utils/lockerSheetPdf';
+import { MatchdayMarking } from '@/components/MatchdayMarking';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -80,7 +81,8 @@ export default function MatchdayDetail() {
     // the persisted squad changes (e.g. just after we saved it).
     const persistedKey = JSON.stringify({
       id: matchday.id,
-      squad: matchday.squad ?? null,
+      starters: matchday.squad?.starters,
+      bench: matchday.squad?.bench,
     });
     if (persistedKey === hydratedFor) return;
     setStarterIds(new Set(matchday.squad?.starters ?? []));
@@ -934,6 +936,15 @@ export default function MatchdayDetail() {
               setBenchIds(bench);
             }}
             persistedSquad={matchday.squad ?? null}
+            onSaved={() => refetch()}
+          />
+          <MatchdayMarking
+            key={`marking-${matchdayId}`}
+            teamId={teamId}
+            matchdayId={matchdayId}
+            pieces={packPieces.flatMap(sp => detailMap.get(sp.id) ?? [])}
+            players={players}
+            squad={matchday.squad ?? null}
             onSaved={() => refetch()}
           />
           <MatchdayAssistant

@@ -295,6 +295,13 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                 </h2>
                 <p className="mt-1 break-words font-display text-xl">{activeRole.name}</p>
                 {activeRole.description && <p className="mt-2 whitespace-pre-line text-base leading-relaxed text-foreground">{activeRole.description}</p>}
+                {activeSetPiece.marking && (
+                  <div className="mt-3 border-t border-primary/20 pt-3">
+                    <h3 className="text-sm text-primary">{localText("Du deckst", "Tu marques")}</h3>
+                    <p className="mt-1 break-words font-display text-xl">{localText("Nr.", "Nº")} {activeSetPiece.marking.number}</p>
+                    {activeSetPiece.marking.hint && <p className="mt-1 break-words text-sm leading-relaxed text-foreground">{activeSetPiece.marking.hint}</p>}
+                  </div>
+                )}
                 {myAssignment?.notes && (
                   <div className="mt-3 border-t border-primary/20 pt-3">
                     <h3 className="text-sm text-primary">{localText("Hinweis für dich", "Conseil pour toi")}</h3>
@@ -484,6 +491,7 @@ function PlayerView({ shareToken }: { shareToken: string }) {
                       <span className="mt-0.5 block break-words font-display text-lg group-hover:text-primary">{sp.title}</span>
                       {task?.variantName && <span className="block break-words text-xs text-muted-foreground">{task.variantName}</span>}
                       <span className="mt-1.5 block break-words text-sm font-semibold text-primary">{roleName ? `Deine Rolle · ${roleName}` : localText("Teamübersicht", "Vue d’ensemble de l’équipe")}</span>
+                      {sp.marking && <span className="block text-sm text-foreground">{localText("Du deckst", "Tu marques")}: {localText("Nr.", "Nº")} {sp.marking.number}</span>}
                     </span>
                     <ChevronRight className="size-5 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
                   </button>

@@ -8,6 +8,23 @@
 - **Regression:** `scripts/tests/print-phase.test.mjs`.
 - **Nicht geprüft:** Ausdruck auf einem echten Drucker.
 
+## Spieltag übernehmen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration. `POST /teams/:teamId/matchdays` nimmt zusätzlich `copyFrom` entgegen und legt alles in einer Transaktion an.
+- **Regeln:** zählt wie jeder Spieltag ins Planlimit. Standards, die nicht mehr zum alten Spieltag gehören, fallen weg. Entwürfe bleiben Entwürfe.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein alter Server ignoriert `copyFrom` und legt einen leeren Spieltag an.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Rechte, Limit, gleichzeitiges Löschen), `artifacts/setpiece/tests/matchday-copy.test.mjs`, `scripts/tests/matchday-copy.test.mjs`.
+
+## Gegenspieler zuordnen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration: Die Zuordnung steht in `matchdays.squad.marking`.
+- **Regeln:** eine Zuordnung pro Spiel für alle Standards in der Abwehr. `GET /p/:token/player/:id` liefert nur den eigenen Gegenspieler und nur bei einem Link mit `matchdayScope`.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein offener Tab der alten Version löscht die Zuordnung, wenn er das Aufgebot speichert.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Sichtbarkeit), `matchday-flows.test.mjs`, `player-flows.test.mjs`, `scripts/tests/marking.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Ausfälle und Wechsel am Spieltag · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
