@@ -129,34 +129,6 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     }
   });
 
-  await t.test('a player sees only the own opponent, only in defence and only through the link of that matchday', async () => {
-    for (const id of ['deckung', 'deckung-spieler']) await addUser(id);
-    await addTeam('deckung', 'deckung', 'team');
-    await insert('memberships', { user_id: 'deckung-spieler', team_id: 'deckung', role: 'player' });
-    await insert('players', ...['ina', 'jo'].map(id => ({ id, team_id: 'deckung', first_name: id, last_name: 'Muster' })));
-    for (const [id, category] of [['d-wehr', 'defensive_corner_left'], ['d-ecke', 'offensive_corner_left']]) {
-      await insert('set_pieces', { id, team_id: 'deckung', title: id, category, status: 'ready', board_data: { annotations: [] } });
-      await insert('set_piece_roles', { id: `${id}-1`, set_piece_id: id, name: 'Eins' }, { id: `${id}-2`, set_piece_id: id, name: 'Zwei' });
-      await insert('role_assignments', { role_id: `${id}-1`, player_id: 'ina' }, { role_id: `${id}-2`, player_id: 'jo' });
-    }
-    await insert('matchdays', { id: 'd-heute', team_id: 'deckung', title: 'Heute' }, { id: 'd-spaeter', team_id: 'deckung', title: 'Später' });
-    for (const matchday of ['d-heute', 'd-spaeter']) for (const id of ['d-wehr', 'd-ecke']) await insert('matchday_set_pieces', { matchday_id: matchday, set_piece_id: id });
-    await insert('share_links', { team_id: 'deckung', token: 'd-heute', matchday_scope: 'd-heute' }, { team_id: 'deckung', token: 'd-spaeter', matchday_scope: 'd-spaeter' }, { team_id: 'deckung', token: 'd-team' });
-
-    const save = marking => request('deckung', 'PATCH', '/teams/deckung/matchdays/d-heute', { squad: { starters: ['ina', 'jo'], bench: [], marking } });
-    for (const wrong of [[{ playerId: 'ina', number: 0 }], [{ playerId: 'ina', number: 100 }], [{ playerId: 'ina', number: 9, hint: 'x'.repeat(61) }]]) assert.equal((await save(wrong)).status, 400);
-    const marking = [{ playerId: 'ina', number: 9, hint: 'kopfballstark' }, { playerId: 'jo', number: 4 }];
-    assert.deepEqual((await save(marking)).body.squad.marking, marking);
-
-    const seen = async (token, player) => Object.fromEntries((await request(null, 'GET', `/p/${token}/player/${player}`)).body.setPieces.map(piece => [piece.id, piece.marking]));
-    assert.deepEqual(await seen('d-heute', 'ina'), { 'd-wehr': { number: 9, hint: 'kopfballstark' }, 'd-ecke': null });
-    assert.deepEqual(await seen('d-heute', 'jo'), { 'd-wehr': { number: 4 }, 'd-ecke': null });
-    for (const token of ['d-spaeter', 'd-team']) assert.deepEqual(await seen(token, 'ina'), { 'd-wehr': null, 'd-ecke': null }, token);
-    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute')).body).includes('kopfballstark'), 'the team view shows no opponents');
-    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute/player/jo')).body).includes('kopfballstark'), 'nobody sees the opponent of others');
-    assert.equal((await request('deckung-spieler', 'GET', '/teams/deckung/matchdays/d-heute')).body.squad, null);
-  });
-
   await t.test('feedback shows when a task was opened and counts only players who have one', async () => {
     await addUser('echo');
     await addTeam('echo', 'echo', 'team');
@@ -248,6 +220,34 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
       assert.deepEqual(Object.keys(seen).filter(key => key.startsWith('stripe')), [], path);
       assert.equal(full.stripeCustomerId, 'cus_fiktiv');
     }
+  });
+
+  await t.test('a player sees only the own opponent, only in defence and only through the link of that matchday', async () => {
+    for (const id of ['deckung', 'deckung-spieler']) await addUser(id);
+    await addTeam('deckung', 'deckung', 'team');
+    await insert('memberships', { user_id: 'deckung-spieler', team_id: 'deckung', role: 'player' });
+    await insert('players', ...['ina', 'jo'].map(id => ({ id, team_id: 'deckung', first_name: id, last_name: 'Muster' })));
+    for (const [id, category] of [['d-wehr', 'defensive_corner_left'], ['d-ecke', 'offensive_corner_left']]) {
+      await insert('set_pieces', { id, team_id: 'deckung', title: id, category, status: 'ready', board_data: { annotations: [] } });
+      await insert('set_piece_roles', { id: `${id}-1`, set_piece_id: id, name: 'Eins' }, { id: `${id}-2`, set_piece_id: id, name: 'Zwei' });
+      await insert('role_assignments', { role_id: `${id}-1`, player_id: 'ina' }, { role_id: `${id}-2`, player_id: 'jo' });
+    }
+    await insert('matchdays', { id: 'd-heute', team_id: 'deckung', title: 'Heute' }, { id: 'd-spaeter', team_id: 'deckung', title: 'Später' });
+    for (const matchday of ['d-heute', 'd-spaeter']) for (const id of ['d-wehr', 'd-ecke']) await insert('matchday_set_pieces', { matchday_id: matchday, set_piece_id: id });
+    await insert('share_links', { team_id: 'deckung', token: 'd-heute', matchday_scope: 'd-heute' }, { team_id: 'deckung', token: 'd-spaeter', matchday_scope: 'd-spaeter' }, { team_id: 'deckung', token: 'd-team' });
+
+    const save = marking => request('deckung', 'PATCH', '/teams/deckung/matchdays/d-heute', { squad: { starters: ['ina', 'jo'], bench: [], marking } });
+    for (const wrong of [[{ playerId: 'ina', number: 0 }], [{ playerId: 'ina', number: 100 }], [{ playerId: 'ina', number: 9, hint: 'x'.repeat(61) }]]) assert.equal((await save(wrong)).status, 400);
+    const marking = [{ playerId: 'ina', number: 9, hint: 'kopfballstark' }, { playerId: 'jo', number: 4 }];
+    assert.deepEqual((await save(marking)).body.squad.marking, marking);
+
+    const seen = async (token, player) => Object.fromEntries((await request(null, 'GET', `/p/${token}/player/${player}`)).body.setPieces.map(piece => [piece.id, piece.marking]));
+    assert.deepEqual(await seen('d-heute', 'ina'), { 'd-wehr': { number: 9, hint: 'kopfballstark' }, 'd-ecke': null });
+    assert.deepEqual(await seen('d-heute', 'jo'), { 'd-wehr': { number: 4 }, 'd-ecke': null });
+    for (const token of ['d-spaeter', 'd-team']) assert.deepEqual(await seen(token, 'ina'), { 'd-wehr': null, 'd-ecke': null }, token);
+    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute')).body).includes('kopfballstark'), 'the team view shows no opponents');
+    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute/player/jo')).body).includes('kopfballstark'), 'nobody sees the opponent of others');
+    assert.equal((await request('deckung-spieler', 'GET', '/teams/deckung/matchdays/d-heute')).body.squad, null);
   });
 
   await t.test('complimentary Solo Coach by email starts once the address is confirmed', async () => {
