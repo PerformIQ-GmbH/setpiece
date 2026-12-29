@@ -60,7 +60,7 @@ export default function ResetPassword() {
       <PublicLayout><section className="mx-auto flex w-full max-w-md flex-col items-center px-5 py-10 sm:py-16">
         <div className="w-full max-w-sm">
           <div className="bg-card border border-border rounded-2xl p-6 text-center">
-            <h2 className="text-xl font-display font-bold mb-4">{LANG === 'fr' ? 'Lien non valide' : 'Link ungültig'}</h2>
+            <h1 className="text-xl font-display font-bold mb-4">{LANG === 'fr' ? 'Lien non valide' : 'Link ungültig'}</h1>
             <p className="text-sm text-muted-foreground mb-6">{LANG === 'fr' ? 'Ce lien est incorrect ou a expiré.' : 'Dieser Link ist ungültig oder abgelaufen.'}</p>
             <Link href="/forgot-password">
               <Button className="w-full rounded-lg">{LANG === 'fr' ? 'Demander un nouveau lien' : 'Neuen Link anfordern'}</Button>
@@ -79,7 +79,7 @@ export default function ResetPassword() {
           {success ? (
             <div className="text-center py-4">
               <CheckCircle className="h-12 w-12 text-primary mx-auto mb-4" />
-              <h2 className="text-xl font-display font-bold mb-2">{LANG === 'fr' ? 'Mot de passe réinitialisé' : 'Passwort zurückgesetzt'}</h2>
+              <h1 className="text-xl font-display font-bold mb-2">{LANG === 'fr' ? 'Mot de passe réinitialisé' : 'Passwort zurückgesetzt'}</h1>
               <p className="text-sm text-muted-foreground mb-6">
                 {LANG === 'fr' ? 'Ton mot de passe a été réinitialisé. Tu peux maintenant te connecter.' : 'Dein Passwort wurde zurückgesetzt. Du kannst dich jetzt anmelden.'}
               </p>
@@ -89,7 +89,7 @@ export default function ResetPassword() {
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-display font-bold text-center mb-2">{LANG === 'fr' ? 'Choisis un nouveau mot de passe' : 'Neues Passwort festlegen'}</h2>
+              <h1 className="text-xl font-display font-bold text-center mb-2">{LANG === 'fr' ? 'Choisis un nouveau mot de passe' : 'Neues Passwort festlegen'}</h1>
               <p className="text-sm text-muted-foreground text-center mb-6">
                 {LANG === 'fr' ? 'Saisis ton nouveau mot de passe.' : 'Gib dein neues Passwort ein.'}
               </p>

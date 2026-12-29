@@ -14,11 +14,13 @@ const temporary = await mkdtemp(path.join(os.tmpdir(), '.setpiece-runtime-'));
 const publicDirectory = path.join(temporary, 'setpiece/dist/public');
 await mkdir(path.join(publicDirectory, 'assets'), { recursive: true });
 await writeFile(path.join(publicDirectory, 'index.html'), '<!doctype html><title>Synthetic SETPIECE</title>');
-await writeFile(path.join(publicDirectory, 'assets/app.js'), 'console.log("synthetic");');
+await writeFile(path.join(publicDirectory, 'assets/app.js'), 'console.log("synthetic");'.repeat(200));
+await writeFile(path.join(publicDirectory, 'sw.js'), '// synthetic');
 
 const state = { authCalls: 0, listenCalls: [], logs: [] };
 const apiRouter = express.Router();
 apiRouter.get('/private', (_req, res) => res.json({ private: true }));
+apiRouter.get('/large', (_req, res) => res.json({ text: 'x'.repeat(20_000) }));
 apiRouter.post(['/p/:shareToken/quiz', '/teams/:teamId/set-pieces'], (req, res) => res.json({ received: req.body.text.length }));
 globalThis.__setpieceRuntimeTest = {
   state, apiRouter,
@@ -92,6 +94,22 @@ test('production serves JS and rejects missing assets instead of returning HTML'
   const missing = await fetch(url + '/assets/missing.js');
   assert.equal(missing.status, 404);
   assert.doesNotMatch(await missing.text(), /Synthetic SETPIECE/);
+});
+
+test('hashed files stay cached, everything else is checked again', async () => {
+  const cacheOf = async pathname => (await fetch(url + pathname)).headers.get('cache-control');
+  assert.equal(await cacheOf('/assets/app.js'), 'public, max-age=31536000, immutable');
+  assert.equal(await cacheOf('/sw.js'), 'public, max-age=0');
+  assert.doesNotMatch(await cacheOf('/assets/missing.js') ?? '', /immutable/);
+});
+
+test('scripts and large API answers are sent compressed, still uncached for the API', async () => {
+  const headers = { 'accept-encoding': 'gzip' };
+  assert.equal((await fetch(url + '/assets/app.js', { headers })).headers.get('content-encoding'), 'gzip');
+  const large = await fetch(url + '/api/large', { headers });
+  assert.equal(large.headers.get('content-encoding'), 'gzip');
+  assert.equal(large.headers.get('cache-control'), 'no-store');
+  assert.equal((await large.json()).text.length, 20_000);
 });
 
 test('API health is public and uncached even with an expired session cookie', async () => {

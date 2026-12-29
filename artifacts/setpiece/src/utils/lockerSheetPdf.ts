@@ -9,6 +9,7 @@
  * Aufrufer (renderSetPieceSteps), damit diese Datei ohne DOM testbar bleibt.
  */
 import type { jsPDF } from 'jspdf';
+import { localText } from '../lib/frEditor.ts';
 import { addPrintPhase, type PrintPhase } from './printPhase.ts';
 import { buildPitchGeometry, pitchOrientationForCategory } from './pitchGeometry';
 
@@ -44,19 +45,19 @@ export interface SheetInput {
 }
 
 const CATEGORY_DE: Record<string, string> = {
-  offensive_corner_left: 'Ecke offensiv links',
-  offensive_corner_right: 'Ecke offensiv rechts',
-  defensive_corner_left: 'Ecke defensiv links',
-  defensive_corner_right: 'Ecke defensiv rechts',
-  direct_free_kick_central: 'Freistoss direkt zentral',
-  direct_free_kick_left: 'Freistoss direkt links',
-  direct_free_kick_right: 'Freistoss direkt rechts',
-  indirect_free_kick_wide: 'Freistoss indirekt Flügel',
-  indirect_free_kick_left: 'Freistoss indirekt links',
-  indirect_free_kick_right: 'Freistoss indirekt rechts',
-  attacking_throw_in: 'Einwurf offensiv',
-  defensive_throw_in: 'Einwurf defensiv',
-  kickoff: 'Anstoss',
+  offensive_corner_left: localText('Ecke offensiv links', 'Corner offensif gauche'),
+  offensive_corner_right: localText('Ecke offensiv rechts', 'Corner offensif droit'),
+  defensive_corner_left: localText('Ecke defensiv links', 'Corner défensif gauche'),
+  defensive_corner_right: localText('Ecke defensiv rechts', 'Corner défensif droit'),
+  direct_free_kick_central: localText('Freistoss direkt zentral', 'Coup franc direct central'),
+  direct_free_kick_left: localText('Freistoss direkt links', 'Coup franc direct gauche'),
+  direct_free_kick_right: localText('Freistoss direkt rechts', 'Coup franc direct droit'),
+  indirect_free_kick_wide: localText('Freistoss indirekt Flügel', 'Coup franc indirect côté'),
+  indirect_free_kick_left: localText('Freistoss indirekt links', 'Coup franc indirect gauche'),
+  indirect_free_kick_right: localText('Freistoss indirekt rechts', 'Coup franc indirect droit'),
+  attacking_throw_in: localText('Einwurf offensiv', 'Touche offensive'),
+  defensive_throw_in: localText('Einwurf defensiv', 'Touche défensive'),
+  kickoff: localText('Anstoss', 'Coup d’envoi'),
 };
 
 export const categoryDe = (c: string) => CATEGORY_DE[c] ?? c.replace(/_/g, ' ');
@@ -179,14 +180,14 @@ function drawHeader(pdf: jsPDF, input: SheetInput, W: number, margin: number, he
   pdf.setFont('helvetica', 'normal');
   pdf.setFontSize(9 * s);
   pdf.setTextColor(...MUTED);
-  const sub = ['Standards', input.dateLabel, input.matchTitle].filter(Boolean).join('  ·  ');
+  const sub = [localText('Standards', 'Coups de pied arrêtés'), input.dateLabel, input.matchTitle].filter(Boolean).join('  ·  ');
   pdf.text(fit(pdf, sub, textRight - margin - takersW), margin, margin + 11.5 * s);
   drawTakers(pdf, input.takers, textRight, margin, s);
   if (input.qrDataUrl) {
     const qx = W - margin - qr;
     pdf.addImage(input.qrDataUrl, 'PNG', qx, margin - 1.5 * s, qr, qr);
     pdf.setFontSize(5.5 * s);
-    pdf.text('Deine Rolle im Handy', W - margin, margin + qr + 1.2 * s, { align: 'right' });
+    pdf.text(localText('Deine Rolle im Handy', 'Ton rôle sur le téléphone'), W - margin, margin + qr + 1.2 * s, { align: 'right' });
   }
   pdf.setDrawColor(...INK);
   pdf.setLineWidth(0.5 * s);
@@ -251,15 +252,15 @@ function drawTile(
     pdf.text(fit(pdf, text, x + pad + innerW - 1.5 * s - lx), lx, cy + rowH / 2 + 1.1 * s);
     cy += rowH + 1.2 * s;
   };
-  cue(eyeIcon, 'WENN', tile.variant.recognition?.trim() || 'immer');
-  cue(handIcon, 'SIGNAL', tile.variant.signal?.trim() || 'kein Signal');
+  cue(eyeIcon, localText('WENN', 'QUAND'), tile.variant.recognition?.trim() || localText('immer', 'toujours'));
+  cue(handIcon, 'SIGNAL', tile.variant.signal?.trim() || localText('kein Signal', 'aucun signal'));
 
   const phases = tile.variant.phases;
   if (!phases.length) {
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(7 * s);
     pdf.setTextColor(...MUTED);
-    pdf.text('Noch kein Spielbrett', x + w / 2, cy + (y + h - cy) / 2, { align: 'center' });
+    pdf.text(localText('Noch kein Spielbrett', 'Pas encore de schéma'), x + w / 2, cy + (y + h - cy) / 2, { align: 'center' });
     return;
   }
 
@@ -308,7 +309,7 @@ function drawTile(
     pdf.setFont('helvetica', 'italic');
     pdf.setFontSize(5.5 * s);
     pdf.setTextColor(...MUTED);
-    pdf.text(`+ ${phases.length - 4} in der App`, x + w - pad, sy + shh + 2.2 * s, { align: 'right' });
+    pdf.text(`+ ${phases.length - 4} ${localText('in der App', 'dans l’app')}`, x + w - pad, sy + shh + 2.2 * s, { align: 'right' });
   }
 }
 
@@ -407,18 +408,18 @@ function drawFooter(pdf: jsPDF, input: SheetInput, W: number, H: number, margin:
   pdf.setLineDashPattern([1.2 * s, 0.9 * s], 0);
   pdf.line(lx, fy - 0.8 * s, lx + 7 * s, fy - 0.8 * s);
   pdf.setLineDashPattern([], 0);
-  pdf.text('Laufweg', lx + 8.5 * s, fy);
-  lx += 8.5 * s + pdf.getTextWidth('Laufweg') + 6 * s;
+  pdf.text(localText('Laufweg', 'Course'), lx + 8.5 * s, fy);
+  lx += 8.5 * s + pdf.getTextWidth(localText('Laufweg', 'Course')) + 6 * s;
   pdf.line(lx, fy - 0.8 * s, lx + 7 * s, fy - 0.8 * s);
-  pdf.text('Pass / Ball', lx + 8.5 * s, fy);
-  lx += 8.5 * s + pdf.getTextWidth('Pass / Ball') + 6 * s;
+  pdf.text(localText('Pass / Ball', 'Passe / ballon'), lx + 8.5 * s, fy);
+  lx += 8.5 * s + pdf.getTextWidth(localText('Pass / Ball', 'Passe / ballon')) + 6 * s;
   pdf.setFillColor(6, 95, 70);
   pdf.circle(lx + 1.4 * s, fy - 0.9 * s, 1.4 * s, 'F');
-  pdf.text('Eigene Spieler mit Nummer', lx + 4 * s, fy);
-  lx += 4 * s + pdf.getTextWidth('Eigene Spieler mit Nummer') + 6 * s;
+  pdf.text(localText('Eigene Spieler mit Nummer', 'Nos joueurs avec numéro'), lx + 4 * s, fy);
+  lx += 4 * s + pdf.getTextWidth(localText('Eigene Spieler mit Nummer', 'Nos joueurs avec numéro')) + 6 * s;
   pdf.setFillColor(127, 29, 29);
   pdf.circle(lx + 1.4 * s, fy - 0.9 * s, 1.4 * s, 'F');
-  pdf.text('Gegner', lx + 4 * s, fy);
+  pdf.text(localText('Gegner', 'Adversaires'), lx + 4 * s, fy);
   const right = [input.generatedLabel, pageLabel].filter(Boolean).join('  ·  ');
   pdf.text(right, W - margin, fy, { align: 'right' });
 }
