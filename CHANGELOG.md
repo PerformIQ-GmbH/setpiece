@@ -1,5 +1,11 @@
 # Änderungen
 
+## Kader am Handy als Karten · 29.12.2026
+
+- Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.
+- Löschen steht unten im Bearbeiten-Fenster, mit Rückfrage. Die Tabelle am Computer bleibt gleich.
+- Ein Spieler springt nach dem Speichern nicht mehr an eine andere Stelle der Liste.
+
 ## Schneller laden, klare Fehlermeldungen, mehr Französisch · 29.12.2026
 
 - Die App lädt beim ersten Öffnen deutlich weniger Daten und danach nur noch, was sich geändert hat.

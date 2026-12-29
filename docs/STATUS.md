@@ -1,5 +1,13 @@
 # Status · SETPIECE
 
+## Kader am Handy als Karten · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
+- **Regeln:** Unter 768 Pixeln Karten statt Tabelle, ohne direktes Ändern in der Liste. Löschen im Bearbeiten-Fenster, am Computer zusätzlich in der Zeile. Die Liste ist nach Erfassung sortiert, vorher sprang ein Spieler nach dem Speichern ans Ende.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Livegang 7cdb6c6 · 29.12.2026, 23:23 Uhr
 
 - **Live:** PR #57 bis #60 (`7cdb6c6`), Revision `setpiece-production-main-7cdb6c6`, 100 % des Traffics, Image `sha256:382b817ed87e63c65b9c23b1499d5ab7fee25697c726e0758caeb3acf5770262`. Schriftliche Freigabe von Vince. Keine Migration. Backup vorher erstellt (`1798582766510`). Rückweg: `setpiece-production-main-1717332`.
@@ -10,7 +18,7 @@
 
 ## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
 
-- **Stand:** PR #61 gemergt (`651824c`). Nicht live, nicht Teil des Livegangs vom 29.12.2026, 23:23 Uhr.
+- **Stand:** Gemergt mit PR #61 (`651824c`), nicht live.
 - **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
 - **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
 - **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».
