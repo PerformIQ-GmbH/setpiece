@@ -2,9 +2,9 @@
 
 ## Handskizzen und Claude-Verbindung · 29.12.2026, nicht live
 
-- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, feste Spielfeldmasse in den KI-Anweisungen, Client-ID in den Einstellungen, Französisch, Datenschutztext. OpenAI ist der einzige Anbieter, der Weg über Google Gemini ist entfernt.
-- **Vorprobe:** zwölf künstliche Skizzen, je ein Durchlauf mit Gemini 3.8 Flash. Spieler und Gegner wurden alle gefunden. Der mittlere Fehler der eigenen Spieler lag bei elf Skizzen zwischen 0,2 und 2,5 Metern, bei einer bei 3,3 Metern.
-- **Offen vor dem Livegang:** Messung mit OpenAI, 30 Skizzen mit mindestens 10 echten Fotos (Ziel: 24 mit höchstens zwei Korrekturen), echte Handys, echtes Claude-Konto, Bestätigung der OpenAI-Klausel zu Minderjährigen.
+- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, feste Spielfeldmasse in den KI-Anweisungen, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.
+- **Vorprobe:** zwölf künstliche Skizzen, je drei Durchläufe mit Gemini 3.8 Flash. Spieler und Gegner wurden in allen 36 Durchläufen gefunden. Die eigenen Spieler lagen im Mittel 1,2 Meter (Ecken), 1,8 Meter (Freistösse) und 2,7 Meter (Einwürfe, schlechtester Durchlauf 6,8 Meter) daneben.
+- **Offen vor dem Livegang:** 30 Skizzen mit mindestens 10 echten Fotos (Ziel: 24 mit höchstens zwei Korrekturen), echte Handys, echtes Claude-Konto, Nutzungsbedingungen des KI-Anbieters, Gemini-Schlüssel aus einem Projekt mit aktiver Abrechnung.
 - **Live am 29.12.2026:** Import und Claude-Verbindung sind ausgeschaltet.
 
 ## «An Spieler senden» im Editor · 29.12.2026

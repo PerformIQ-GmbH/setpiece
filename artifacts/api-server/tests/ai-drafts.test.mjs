@@ -281,6 +281,26 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     }
   });
 
+  await t.test('Gemini takes precedence over OpenAI when both keys are set', async () => {
+    const openaiFetch = globalThis.fetch;
+    const urls = [];
+    setEnv('SETPIECE_AI_DRAFTS_GEMINI_API_KEY', 'synthetic-only');
+    globalThis.fetch = async (requestUrl) => {
+      urls.push(String(requestUrl));
+      return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(sketch()) }] } }] });
+    };
+    try {
+      const result = await request('/analyze', { body: analyzeRequest() });
+      assertOk(result);
+      assert.deepEqual(result.body.draft, sketch());
+      assert.deepEqual(urls, ['https://generativelanguage.googleapis.com/v1beta/models/synthetic-only:generateContent']);
+    } finally {
+      globalThis.fetch = openaiFetch;
+      setEnv('SETPIECE_AI_DRAFTS_GEMINI_API_KEY', undefined);
+      await pool.query("DELETE FROM ai_draft_requests WHERE request_id IN (SELECT request_id FROM ai_draft_requests ORDER BY created_at DESC LIMIT 1)");
+    }
+  });
+
   await t.test('structured JSON remains available with no recognition provider', async () => {
     setEnv('SETPIECE_AI_DRAFTS_OPENAI_API_KEY', undefined);
     const status = await request('/status');
