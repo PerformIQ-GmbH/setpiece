@@ -15,9 +15,11 @@ const statusStyles: Record<string, string> = {
   needs_review: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
 };
 
+const labels: Record<string, string> = { draft: localText("Entwurf", "Brouillon"), ready: localText("Freigegeben", "Partagé"), active_matchday: localText("Am Spieltag", "Jour de match"), archived: localText("Archiviert", "Archivé"), active: localText("Aktiv", "Actif"), injured: localText("Verletzt", "Blessé"), suspended: localText("Gesperrt", "Suspendu"), not_opened: localText("Nicht geöffnet", "Non ouvert"), no_task: localText("Keine Aufgabe", "Aucune mission"), opened: localText("Geöffnet", "Ouvert"), passed: localText("Aufgabe verstanden", "Mission comprise"), needs_review: localText("Nochmals durchgehen", "À revoir") };
+export const statusLabel = (status: string) => labels[status] || status.replace(/_/g, ' ');
+
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const style = statusStyles[status] || 'bg-secondary text-muted-foreground border-border';
-  const labels: Record<string, string> = { draft: localText("Entwurf", "Brouillon"), ready: localText("Freigegeben", "Partagé"), active_matchday: localText("Am Spieltag", "Jour de match"), archived: localText("Archiviert", "Archivé"), active: localText("Aktiv", "Actif"), injured: localText("Verletzt", "Blessé"), suspended: localText("Gesperrt", "Suspendu"), not_opened: localText("Nicht geöffnet", "Non ouvert"), no_task: localText("Keine Aufgabe", "Aucune mission"), opened: localText("Geöffnet", "Ouvert"), passed: localText("Aufgabe verstanden", "Mission comprise"), needs_review: localText("Nochmals durchgehen", "À revoir") };
   return (
     <span className={cn(
       'px-2.5 py-1 text-[10px] font-bold uppercase rounded-lg border tracking-wider inline-flex items-center gap-1.5',

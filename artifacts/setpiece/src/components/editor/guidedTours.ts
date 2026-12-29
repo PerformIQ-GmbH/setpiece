@@ -103,7 +103,7 @@ export const MATCHDAY_TOUR: Tour = {
     {
       title: localText('Aufstellung und Bank', "Titulaires et remplaçants"), icon: ListOrdered,
       benefit: localText('Einmal wählen, alle Werkzeuge nutzen sie automatisch.', "Ta sélection s’applique à tous les outils."),
-      body: [localText('Wähle Startelf und Bank. Jeder Spieler steht nur auf einer Liste.', "Choisis les titulaires et les remplaçants. Chaque joueur figure sur une seule liste."), localText('Mit «Save squad» speicherst du die Auswahl.', "Enregistre ta sélection.")],
+      body: [localText('Wähle Startelf und Bank. Jeder Spieler steht nur auf einer Liste.', "Choisis les titulaires et les remplaçants. Chaque joueur figure sur une seule liste."), localText('Mit «Aufgebot speichern» speicherst du die Auswahl.', "Enregistre ta sélection.")],
       desktop: ['[data-tutorial="squad"]'], mobile: ['[data-tutorial="squad"]'], side: 'bottom',
     },
     {
@@ -127,7 +127,7 @@ export const MATCHDAY_TOUR: Tour = {
     {
       title: localText('Spieler informieren', "Informer les joueurs"), icon: QrCode,
       benefit: localText('Jeder Spieler öffnet seine Rolle per QR-Code oder Link im Handy.', "Chaque joueur accède à son rôle sur son téléphone via un code QR ou un lien."),
-      body: [localText('«Share» erzeugt den Link für diesen Spieltag.', "Le bouton de partage crée le lien de ce match."), localText('Du siehst, wer seine Aufgaben gelesen oder das Quiz bestanden hat.', "Tu vois qui a lu les consignes ou réussi le quiz.")],
+      body: [localText('«Teilen» erzeugt den Link für diesen Spieltag.', "Le bouton de partage crée le lien de ce match."), localText('Du siehst, wer seine Aufgaben gelesen oder das Quiz bestanden hat.', "Tu vois qui a lu les consignes ou réussi le quiz.")],
       desktop: ['[data-tutorial="share"]'], mobile: ['[data-tutorial="share"]'], side: 'bottom',
     },
     {

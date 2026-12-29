@@ -2,10 +2,18 @@
 
 ## Torzone für Ecken und Freistösse · 29.12.2026
 
-- **Stand:** Umgesetzt und lokal geprüft. Nicht gemergt, nicht live.
+- **Stand:** Umgesetzt und lokal geprüft, PR #59. Nicht live.
 - **Umgesetzt**, nur im Frontend: `getGoalView` in `throwInCamera.ts` nutzt die Kamera des Einwurf-Editors auf Handy und Tablet auch für Ecken und Freistösse. Ball und Tor bleiben zusammen sichtbar. Am Computer bleibt der Zoom gleich, die Werkzeugleiste steht neben dem Feld. Gespeicherte Koordinaten sind unverändert.
 - **Fehler behoben:** Die Videoaufnahme brach beim ersten Bild ab und blieb auf «Aufnahme» stehen, weil Konva eine beim Abspielen entfernte Ebene leert. Vor der Änderung am Handy bei einer Ecke nachgestellt.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/goal-zone-editor.test.mjs` (390 × 844, 844 × 390, Computer, Video) und `scripts/tests/throw-in-camera.test.mjs`.
+
+## Englische Texte in der deutschen App · 29.12.2026
+
+- **Stand:** umgesetzt, nicht live.
+- **Ursache:** `localText(original, französisch)` gab auf Deutsch das Original zurück, auch wenn es englisch war. Jetzt läuft es durch das deutsche Wörterbuch in `lib/i18n.ts`.
+- **Absicherung:** `scripts/tests/german-language.test.mjs` schlägt fehl, wenn ein englischer Text ohne deutsche Fassung dazukommt.
+- **Mitbehoben:** Kopfzeile der Spieltagsseite am Handy und die 404-Seite.
+- **Nicht geprüft:** PDF-Ausdruck von Auge und echte Handys.
 
 ## Bilanz pro Spiel und Gegner · 29.12.2026 (implementiert, nicht gemergt, nicht deployed)
 
@@ -40,7 +48,8 @@
 - **Anlass:** Nach der Einrichtung entstand ein Spielerlink nur über einen Spieltag. Im Adminbereich hatten 6 von 8 Trainern einen Standard, 3 je einen Link geteilt.
 - **Umgesetzt**, nur im Frontend: `SendToPlayersDialog.tsx` ersetzt «Für Spieler veröffentlichen». Ein unbefristeter Teamlink ohne Spieltag wird wiederverwendet (`lib/teamLinks.ts`), auch in der Einrichtung. Der Einladungsblock der Einrichtung steht neu in `components/InviteCard.tsx`.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/send-to-players.test.mjs` bei 390 und 1280 Pixeln.
-- **Nicht geprüft:** echte Handys und Safari, insbesondere das Teilen-Menü des Geräts.
+- **Am Handy bestätigt:** Vince hat das Senden am 29.12.2026 live auf seinem Handy ausprobiert, das Modell ist nicht festgehalten.
+- **Nicht geprüft:** weitere Handys und Safari.
 
 ## Livestand geprüft · 29.12.2026, vormittags
 

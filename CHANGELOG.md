@@ -7,6 +7,11 @@
 - Am Computer steht die Werkzeugleiste bei allen Standards neben dem Feld und verdeckt den Rand nicht mehr.
 - «Video teilen» blieb bei der Aufnahme hängen. Das Video wird wieder fertig und zeigt nur das Feld.
 
+## App durchgehend auf Deutsch · 29.12.2026
+
+- Spieltag, Kader, Aufgabenverständnis, Einstellungen, Rückfragen und Hinweise im Editor standen teilweise auf Englisch und sind jetzt deutsch, auch auf dem PDF-Ausdruck. Datumsangaben folgen der Sprache.
+- Auf dem Handy verdecken die Knöpfe auf der Spieltagsseite den Titel nicht mehr. Die Seite «nicht gefunden» ist wieder lesbar.
+
 ## Bilanz pro Spiel und Gegner · 29.12.2026
 
 - Tore, Chancen und Ausführungen gehören neu zu einem Spiel. Eintragen geht im Spieltag und in der Team-Übersicht mit einem Tippen, der letzte Eintrag lässt sich zurücknehmen.

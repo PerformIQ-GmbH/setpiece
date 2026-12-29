@@ -1,4 +1,5 @@
 import { localText } from '@/lib/frEditor';
+import { DATE_LOCALE } from '@/lib/i18n';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { useRoute, Link } from 'wouter';
@@ -71,8 +72,8 @@ export default function Matchdays() {
                     <div className="cursor-pointer">
                       <h3 className="font-bold text-base text-white group-hover:text-primary transition-colors">{m.title}</h3>
                       <p className="text-sm text-muted-foreground mt-1">
-                        {m.opponent ? `vs ${m.opponent}` : localText("Opponent TBD", "Adversaire à définir")}
-                        {m.date && ` · ${new Date(m.date).toLocaleDateString()}`}
+                        {m.opponent ? `${localText('vs', 'contre')} ${m.opponent}` : localText("Opponent TBD", "Adversaire à définir")}
+                        {m.date && ` · ${new Date(m.date).toLocaleDateString(DATE_LOCALE)}`}
                       </p>
                     </div>
                   </Link>
@@ -111,7 +112,7 @@ export default function Matchdays() {
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
               <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Match Title", "Titre du match")}</label>
-              <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="e.g. Round 12 vs City" className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+              <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder={localText("e.g. Round 12 vs City", "p. ex. Journée 12 contre FC Exemple")} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
@@ -124,7 +125,7 @@ export default function Matchdays() {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Notes</label>
+              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
               <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {createError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{createError}</p>}

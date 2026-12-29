@@ -263,7 +263,7 @@ function PlayerCombobox({ players, assignments, roles, currentRoleId, value, onC
                     <span className="text-[8px] px-1 py-0.5 rounded bg-red-500/10 text-red-400 border border-red-500/20 shrink-0">{localText("Gesperrt", "Suspendu")}</span>
                   )}
                   {isTaken && !isCurrent && (
-                    <span className="text-[8px] text-muted-foreground shrink-0 truncate max-w-[80px]" title={localText(`Taken by: ${takenByRoleName}`, `Déjà attribué : ${takenByRoleName}`)}>
+                    <span className="text-[8px] text-muted-foreground shrink-0 truncate max-w-[80px]" title={`${localText('Taken by:', 'Déjà attribué :')} ${takenByRoleName}`}>
                       {takenByRoleName}
                     </span>
                   )}

@@ -117,8 +117,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     setSaveState('error');
     const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
       ?? (err as { message?: string })?.message
-      ?? localText(`Could not ${action}. Please try again.`, `Impossible de ${action}. Réessaie.`);
-    toast({ title: localText(`Couldn't ${action}`, `Impossible de ${action}`), description: msg, variant: 'destructive' });
+      ?? localText('Please try again.', 'Réessaie.');
+    toast({ title: localText(`${t('Could not save')}: ${t(action)}`, `Impossible de ${action}`), description: msg, variant: 'destructive' });
   }, [toast]);
 
   const [activeRoleId, setActiveRoleId] = useState<string | null>(null);
