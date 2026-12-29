@@ -13,9 +13,8 @@
 - **Kundenportal live geprüft:** lädt und führt zurück zu den Einstellungen, mit einem Team ohne laufendes Abo.
 - **Stripe-Produkt «Team»:** Beschreibung am 29.12.2026 an die Preisliste angepasst.
 - **Nicht geprüft:** automatische Webhook-Zustellung im Testmodus, Kündigung durch Kunden im Portal, abgelehnte Karten, 3-D-Secure und Live-Zahlungen.
-- **Offen:**
-  - Im Live-Konto von Stripe sind zwei Produkte «SETPIECE migration test …» mit derselben `tierId` wie Solo Coach und Team aktiv. `billing.ts` und `pricing.ts` wählen den Preis nach `tierId` und erwarten je Tarif nur ein aktives Produkt.
-  - Ein Konto mit unbestätigter E-Mail-Adresse mit `SETPIECE_COMPLIMENTARY_SOLO_EMAILS` abgleichen.
+- **Stripe-Testprodukte im Live-Konto:** Zwei Produkte «SETPIECE migration test …» trugen dieselbe `tierId` wie Solo Coach und Team. Am 29.12.2026 ohne Abos archiviert, `/api/pricing` liefert danach weiter die Preise von Solo Coach und Team. `billing.ts` und `pricing.ts` erwarten je Tarif nur ein aktives Produkt.
+- **Offen:** Ein Konto mit unbestätigter E-Mail-Adresse mit `SETPIECE_COMPLIMENTARY_SOLO_EMAILS` abgleichen.
 
 ## Die übrigen 32 Befunde aus dem App-Review · 25.12.2026
 
