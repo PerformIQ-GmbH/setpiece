@@ -8,6 +8,31 @@
 - **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
 - **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
 - **Nicht geprüft:** echte Handys, Safari und das Einfügen aus einem echten Excel.
+## Spieltag übernehmen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration. `POST /teams/:teamId/matchdays` nimmt zusätzlich `copyFrom` entgegen und legt alles in einer Transaktion an.
+- **Regeln:** zählt wie jeder Spieltag ins Planlimit. Standards, die nicht mehr zum alten Spieltag gehören, fallen weg. Entwürfe bleiben Entwürfe.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein alter Server ignoriert `copyFrom` und legt einen leeren Spieltag an.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Rechte, Limit, gleichzeitiges Löschen), `artifacts/setpiece/tests/matchday-copy.test.mjs`, `scripts/tests/matchday-copy.test.mjs`.
+## Gegenspieler zuordnen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration: Die Zuordnung steht in `matchdays.squad.marking`.
+- **Regeln:** eine Zuordnung pro Spiel für alle Standards in der Abwehr. `GET /p/:token/player/:id` liefert nur den eigenen Gegenspieler und nur bei einem Link mit `matchdayScope`.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein offener Tab der alten Version löscht die Zuordnung, wenn er das Aufgebot speichert.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Sichtbarkeit), `matchday-flows.test.mjs`, `player-flows.test.mjs`, `scripts/tests/marking.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
+## Ausfälle und Wechsel am Spieltag · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Nur Oberfläche: `MatchdayAbsences.tsx`, Regeln in `lib/absences.ts`.
+- **Regeln:** Ersatz ist zuerst der hinterlegte Ersatzspieler, dann der passendste aus der Startelf, dann die Bank. Niemand bekommt zwei Rollen im selben Standard. Ohne gespeichertes Aufgebot zählt nur der Status.
+- **Grenzen:** Der Tausch gilt für den Standard, also auch in anderen Spieltagen. Die ursprüngliche Besetzung merkt sich nur das Gerät, auf dem getauscht wurde, bis zum Abmelden.
+- **Regression** mit erfundenen Daten: `scripts/tests/absences.test.mjs` und `artifacts/setpiece/tests/matchday-flows.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Kader am Handy als Karten · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
@@ -16,9 +41,17 @@
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari.
 
+## Livegang 7cdb6c6 · 29.12.2026, 23:23 Uhr
+
+- **Live:** PR #57 bis #60 (`7cdb6c6`), Revision `setpiece-production-main-7cdb6c6`, 100 % des Traffics, Image `sha256:382b817ed87e63c65b9c23b1499d5ab7fee25697c726e0758caeb3acf5770262`. Schriftliche Freigabe von Vince. Keine Migration. Backup vorher erstellt (`1798582766510`). Rückweg: `setpiece-production-main-1717332`.
+- **Abnahme in der Testumgebung** mit demselben Image und fiktivem Team, Revision `setpiece-staging-abnahme-7cdb6c6` (0 % Traffic), über die API: Anmeldung, Ergebnis mit Spieltag und Gegner eintragen und zurücknehmen, Duplikat, Spielerlink und Spieleransicht ohne Ergebnisse.
+- **Live geprüft, nur lesend:** Health, Startseite, Login-Seite, Preise und Demo in Handygrösse, 401 ohne Anmeldung, keine Warnungen in den ersten drei Minuten.
+- **Abweichung:** Die Produktionsrevision war vor dem Umschalten nicht über eine eigene Adresse erreichbar. Health und Startseite wurden darum direkt nach dem Umschalten geprüft.
+- **Nicht geprüft:** Login mit echtem Konto, die neuen Oberflächen von Hand auf der Live-Seite, echte Handys und Safari.
+
 ## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
 
-- **Stand:** Gemergt mit PR #61, nicht live.
+- **Stand:** Gemergt mit PR #61 (`651824c`), nicht live.
 - **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
 - **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
 - **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».
@@ -32,7 +65,7 @@
 
 ## Torzone für Ecken und Freistösse · 29.12.2026
 
-- **Stand:** Umgesetzt und lokal geprüft, PR #59. Nicht live.
+- **Stand:** PR #59, live seit 29.12.2026.
 - **Umgesetzt**, nur im Frontend: `getGoalView` in `throwInCamera.ts` nutzt die Kamera des Einwurf-Editors auf Handy und Tablet auch für Ecken und Freistösse. Ball und Tor bleiben zusammen sichtbar. Am Computer bleibt der Zoom gleich, die Werkzeugleiste steht neben dem Feld. Gespeicherte Koordinaten sind unverändert.
 - **Fehler behoben:** Die Videoaufnahme brach beim ersten Bild ab und blieb auf «Aufnahme» stehen, weil Konva eine beim Abspielen entfernte Ebene leert. Vor der Änderung am Handy bei einer Ecke nachgestellt.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/goal-zone-editor.test.mjs` (390 × 844, 844 × 390, Computer, Video) und `scripts/tests/throw-in-camera.test.mjs`.
@@ -40,22 +73,23 @@
 ## Erinnerung an offene Aufgaben · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** umgesetzt, nicht live. Nur Oberfläche: `RemindDialog.tsx`, Knopf in `Readiness.tsx`.
+- **Stand:** PR #60, live seit 29.12.2026. Nur Oberfläche: `RemindDialog.tsx`, Knopf in `Readiness.tsx`.
 - **Regeln:** Offen heisst «nicht geöffnet» oder «unsicher», gezählt über alle freigegebenen Standards. Die Nachricht enthält keine Namen. Kein automatischer Versand.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/remind-players.test.mjs` bei 390 und 1280 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari.
 
 ## Englische Texte in der deutschen App · 29.12.2026
 
-- **Stand:** umgesetzt, nicht live.
+- **Stand:** PR #58, live seit 29.12.2026.
 - **Ursache:** `localText(original, französisch)` gab auf Deutsch das Original zurück, auch wenn es englisch war. Jetzt läuft es durch das deutsche Wörterbuch in `lib/i18n.ts`.
 - **Absicherung:** `scripts/tests/german-language.test.mjs` schlägt fehl, wenn ein englischer Text ohne deutsche Fassung dazukommt.
 - **Mitbehoben:** Kopfzeile der Spieltagsseite am Handy und die 404-Seite.
 - **Nicht geprüft:** PDF-Ausdruck von Auge und echte Handys.
 
-## Bilanz pro Spiel und Gegner · 29.12.2026 (implementiert, nicht gemergt, nicht deployed)
+## Bilanz pro Spiel und Gegner · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben, für Bauen, Testen und Pull Request.
+- **Stand:** PR #57, live seit 29.12.2026.
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben.
 - **Umgesetzt:** Ergebnisse werden im Spieltag und im Dashboard für ein bestimmtes Spiel eingetragen und lassen sich zurücknehmen. Die Bilanz trennt Angriff und Abwehr und filtert nach Gegner. Der Spieltag zeigt frühere Ergebnisse gegen denselben Gegner. Auswertung in `artifacts/setpiece/src/lib/outcomes.ts`.
 - **Daten:** Keine Migration. Einträge bleiben in `boardData.outcomes` und tragen neu Spieltag, Gegner und Datum. Ältere Einträge erscheinen als «Ohne Spiel».
 - **Mitbehoben:** Duplikate, Vorlagen und Spieleransichten enthielten die Ergebnisse des Standards. Freistösse, Einwürfe und Anstösse im Angriff trugen im Spieltag das Kürzel «Def».

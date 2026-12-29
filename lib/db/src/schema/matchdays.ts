@@ -10,6 +10,8 @@ export type MatchdaySquad = {
   bench: string[];
   /** Schützen in Reihenfolge (Spieler-IDs), für den Garderoben-Aushang. */
   takers?: { penalty: string[]; directFreeKick: string[] };
+  /** Wer in diesem Spiel welche Nummer des Gegners deckt, für alle Standards in der Abwehr. */
+  marking?: { playerId: string; number: number; hint?: string }[];
 };
 
 export const matchdaysTable = pgTable("matchdays", {

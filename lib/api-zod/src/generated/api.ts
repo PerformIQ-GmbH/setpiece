@@ -1302,6 +1302,12 @@ export const listMatchdaysResponseSquadOneTakersPenaltyMax = 3;
 
 export const listMatchdaysResponseSquadOneTakersDirectFreeKickMax = 3;
 
+export const listMatchdaysResponseSquadOneMarkingItemNumberMax = 99;
+
+export const listMatchdaysResponseSquadOneMarkingItemHintMax = 60;
+
+export const listMatchdaysResponseSquadOneMarkingMax = 30;
+
 export const ListMatchdaysResponseItem = zod.object({
   id: zod.string(),
   teamId: zod.string(),
@@ -1324,6 +1330,25 @@ export const ListMatchdaysResponseItem = zod.object({
               .max(listMatchdaysResponseSquadOneTakersDirectFreeKickMax),
           })
           .optional(),
+        marking: zod
+          .array(
+            zod.object({
+              playerId: zod.string(),
+              number: zod
+                .number()
+                .min(1)
+                .max(listMatchdaysResponseSquadOneMarkingItemNumberMax),
+              hint: zod
+                .string()
+                .max(listMatchdaysResponseSquadOneMarkingItemHintMax)
+                .optional(),
+            }),
+          )
+          .max(listMatchdaysResponseSquadOneMarkingMax)
+          .optional()
+          .describe(
+            "Which opponent a player marks in this match, for every set piece defended.",
+          ),
       }),
       zod.null(),
     ])
@@ -1345,6 +1370,19 @@ export const CreateMatchdayBody = zod.object({
   date: zod.coerce.date().optional(),
   opponent: zod.string().optional(),
   notes: zod.string().optional(),
+  copyFrom: zod
+    .object({
+      matchdayId: zod.string(),
+      setPieceIds: zod
+        .array(zod.string())
+        .describe(
+          "Set pieces to take over, in the order to keep. Ones no longer in the earlier matchday are left out.",
+        ),
+    })
+    .optional()
+    .describe(
+      "Takes over set pieces, line-up and takers of an earlier matchday, without its notes or player links.",
+    ),
 });
 
 /**
@@ -1358,6 +1396,12 @@ export const GetMatchdayParams = zod.object({
 export const getMatchdayResponseSquadOneTakersPenaltyMax = 3;
 
 export const getMatchdayResponseSquadOneTakersDirectFreeKickMax = 3;
+
+export const getMatchdayResponseSquadOneMarkingItemNumberMax = 99;
+
+export const getMatchdayResponseSquadOneMarkingItemHintMax = 60;
+
+export const getMatchdayResponseSquadOneMarkingMax = 30;
 
 export const GetMatchdayResponse = zod.object({
   id: zod.string(),
@@ -1381,6 +1425,25 @@ export const GetMatchdayResponse = zod.object({
               .max(getMatchdayResponseSquadOneTakersDirectFreeKickMax),
           })
           .optional(),
+        marking: zod
+          .array(
+            zod.object({
+              playerId: zod.string(),
+              number: zod
+                .number()
+                .min(1)
+                .max(getMatchdayResponseSquadOneMarkingItemNumberMax),
+              hint: zod
+                .string()
+                .max(getMatchdayResponseSquadOneMarkingItemHintMax)
+                .optional(),
+            }),
+          )
+          .max(getMatchdayResponseSquadOneMarkingMax)
+          .optional()
+          .describe(
+            "Which opponent a player marks in this match, for every set piece defended.",
+          ),
       }),
       zod.null(),
     ])
@@ -1432,6 +1495,12 @@ export const updateMatchdayBodySquadOneTakersPenaltyMax = 3;
 
 export const updateMatchdayBodySquadOneTakersDirectFreeKickMax = 3;
 
+export const updateMatchdayBodySquadOneMarkingItemNumberMax = 99;
+
+export const updateMatchdayBodySquadOneMarkingItemHintMax = 60;
+
+export const updateMatchdayBodySquadOneMarkingMax = 30;
+
 export const UpdateMatchdayBody = zod.object({
   title: zod.string().optional(),
   date: zod.coerce.date().optional(),
@@ -1452,6 +1521,25 @@ export const UpdateMatchdayBody = zod.object({
               .max(updateMatchdayBodySquadOneTakersDirectFreeKickMax),
           })
           .optional(),
+        marking: zod
+          .array(
+            zod.object({
+              playerId: zod.string(),
+              number: zod
+                .number()
+                .min(1)
+                .max(updateMatchdayBodySquadOneMarkingItemNumberMax),
+              hint: zod
+                .string()
+                .max(updateMatchdayBodySquadOneMarkingItemHintMax)
+                .optional(),
+            }),
+          )
+          .max(updateMatchdayBodySquadOneMarkingMax)
+          .optional()
+          .describe(
+            "Which opponent a player marks in this match, for every set piece defended.",
+          ),
       }),
       zod.null(),
     ])
@@ -1461,6 +1549,12 @@ export const UpdateMatchdayBody = zod.object({
 export const updateMatchdayResponseSquadOneTakersPenaltyMax = 3;
 
 export const updateMatchdayResponseSquadOneTakersDirectFreeKickMax = 3;
+
+export const updateMatchdayResponseSquadOneMarkingItemNumberMax = 99;
+
+export const updateMatchdayResponseSquadOneMarkingItemHintMax = 60;
+
+export const updateMatchdayResponseSquadOneMarkingMax = 30;
 
 export const UpdateMatchdayResponse = zod.object({
   id: zod.string(),
@@ -1484,6 +1578,25 @@ export const UpdateMatchdayResponse = zod.object({
               .max(updateMatchdayResponseSquadOneTakersDirectFreeKickMax),
           })
           .optional(),
+        marking: zod
+          .array(
+            zod.object({
+              playerId: zod.string(),
+              number: zod
+                .number()
+                .min(1)
+                .max(updateMatchdayResponseSquadOneMarkingItemNumberMax),
+              hint: zod
+                .string()
+                .max(updateMatchdayResponseSquadOneMarkingItemHintMax)
+                .optional(),
+            }),
+          )
+          .max(updateMatchdayResponseSquadOneMarkingMax)
+          .optional()
+          .describe(
+            "Which opponent a player marks in this match, for every set piece defended.",
+          ),
       }),
       zod.null(),
     ])
@@ -1921,6 +2034,18 @@ export const GetPlayerSpecificViewResponse = zod.object({
         ])
         .optional(),
       quizAvailable: zod.boolean().optional(),
+      marking: zod
+        .union([
+          zod.object({
+            number: zod.number(),
+            hint: zod.string().optional(),
+          }),
+          zod.null(),
+        ])
+        .optional()
+        .describe(
+          "The opponent this player marks. Only through a matchday link and only for a set piece defended.",
+        ),
       publishedVersion: zod.string().optional(),
       requiredVariantIds: zod.array(zod.string()).optional(),
       tasks: zod

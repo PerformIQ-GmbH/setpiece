@@ -2322,6 +2322,25 @@ components:
               maxItems: 3
               items:
                 type: string
+        marking:
+          type: array
+          description: Which opponent a player marks in this match, for every set piece defended.
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/MatchdayMarking"
+    MatchdayMarking:
+      type: object
+      required: [playerId, number]
+      properties:
+        playerId:
+          type: string
+        number:
+          type: integer
+          minimum: 1
+          maximum: 99
+        hint:
+          type: string
+          maxLength: 60
     Matchday:
       type: object
       required: [id, teamId, title, createdAt, updatedAt]
@@ -2394,6 +2413,20 @@ components:
           type: string
         notes:
           type: string
+        copyFrom:
+          $ref: "#/components/schemas/MatchdayCopy"
+    MatchdayCopy:
+      type: object
+      description: Takes over set pieces, line-up and takers of an earlier matchday, without its notes or player links.
+      required: [matchdayId, setPieceIds]
+      properties:
+        matchdayId:
+          type: string
+        setPieceIds:
+          type: array
+          description: Set pieces to take over, in the order to keep. Ones no longer in the earlier matchday are left out.
+          items:
+            type: string
     UpdateMatchdayBody:
       type: object
       properties:
@@ -2837,6 +2870,11 @@ components:
                   - type: 'null'
               quizAvailable:
                 type: boolean
+              marking:
+                description: The opponent this player marks. Only through a matchday link and only for a set piece defended.
+                oneOf:
+                  - $ref: "#/components/schemas/PlayerMarking"
+                  - type: 'null'
 
               publishedVersion:
                 type: string
@@ -2849,6 +2887,14 @@ components:
                 items:
                   $ref: "#/components/schemas/PlayerVariantTask"
 
+    PlayerMarking:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: integer
+        hint:
+          type: string
     PlayerVariantTask:
       type: object
       required: [id, playerId, setPieceId, roleId, variantId, variantName, contentVersion, status, playerRole, boardData, required]

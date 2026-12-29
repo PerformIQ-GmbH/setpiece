@@ -5,6 +5,7 @@
  * SETPIECE by PerformIQ API
  * OpenAPI spec version: 0.1.0
  */
+import type { MatchdayCopy } from "./matchdayCopy";
 
 export interface CreateMatchdayBody {
   /** @minLength 1 */
@@ -12,4 +13,5 @@ export interface CreateMatchdayBody {
   date?: Date;
   opponent?: string;
   notes?: string;
+  copyFrom?: MatchdayCopy;
 }

@@ -129,6 +129,60 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     }
   });
 
+  await t.test('a new matchday takes over set pieces, available players and takers of an earlier one', async () => {
+    for (const id of ['folge', 'fremd', 'leser']) await addUser(id);
+    await addTeam('folge', 'folge', 'team');
+    await addTeam('fremd', 'fremd', 'team');
+    await insert('memberships', { user_id: 'leser', team_id: 'folge', role: 'player' });
+    await insert('players', ...[['ada', 'active'], ['bo', 'injured'], ['cleo', 'suspended'], ['dan', 'active'], ['eda', 'inactive']]
+      .map(([id, status]) => ({ id, team_id: 'folge', first_name: id, last_name: 'Muster', status })));
+    for (const [id, status, team] of [['f-ecke', 'active_matchday', 'folge'], ['f-frei', 'ready', 'folge'], ['f-skizze', 'draft', 'folge'], ['f-weg', 'ready', 'folge'], ['f-neu', 'ready', 'folge'], ['x-ecke', 'ready', 'fremd']]) {
+      await insert('set_pieces', { id, team_id: team, title: id, category: 'offensive_corner_left', status });
+    }
+    await insert('matchdays', { id: 'letzte', team_id: 'folge', title: 'Runde 1', opponent: 'FC Alt', notes: 'Alte Notiz',
+      squad: { starters: ['ada', 'bo', 'geloescht'], bench: ['cleo', 'dan', 'eda'], takers: { penalty: ['bo', 'dan'], directFreeKick: ['ada'] }, marking: [{ playerId: 'ada', number: 9 }] } },
+      { id: 'leer', team_id: 'folge', title: 'Ohne Aufgebot' }, { id: 'x-runde', team_id: 'fremd', title: 'Fremd' });
+    for (const id of ['f-ecke', 'f-frei', 'f-skizze', 'f-weg']) await insert('matchday_set_pieces', { matchday_id: 'letzte', set_piece_id: id });
+    await insert('matchday_set_pieces', { matchday_id: 'x-runde', set_piece_id: 'x-ecke' });
+    await insert('share_links', { team_id: 'folge', token: 'alt', matchday_scope: 'letzte' });
+    const create = (user, team, matchdayId, setPieceIds) => request(user, 'POST', `/teams/${team}/matchdays`, { title: 'Runde 2', copyFrom: { matchdayId, setPieceIds } });
+    const status = async () => Object.fromEntries((await pool.query("SELECT id, status FROM set_pieces WHERE team_id = 'folge'")).rows.map(row => [row.id, row.status]));
+    const count = async () => (await pool.query("SELECT 1 FROM matchdays WHERE team_id = 'folge'")).rowCount;
+
+    // f-neu gehört nicht zum alten Spieltag, x-ecke nicht zum Team, f-ecke steht doppelt.
+    const { status: code, body } = await create('folge', 'folge', 'letzte', ['f-skizze', 'f-ecke', 'f-frei', 'f-ecke', 'f-neu', 'x-ecke']);
+    assert.equal(code, 201);
+    // Die Gegenspieler gehören zum alten Gegner.
+    assert.deepEqual([body.title, body.opponent, body.notes], ['Runde 2', null, null]);
+    assert.deepEqual(body.squad, { starters: ['ada'], bench: ['dan'], takers: { penalty: ['dan'], directFreeKick: ['ada'] } });
+    const detail = (await request('folge', 'GET', `/teams/folge/matchdays/${body.id}`)).body;
+    assert.deepEqual(detail.setPieces.map(piece => piece.id), ['f-skizze', 'f-ecke', 'f-frei'], 'order as sent');
+    assert.deepEqual(await status(), { 'f-ecke': 'active_matchday', 'f-frei': 'active_matchday', 'f-skizze': 'draft', 'f-weg': 'ready', 'f-neu': 'ready' });
+    assert.equal((await pool.query('SELECT 1 FROM share_links WHERE matchday_scope = $1', [body.id])).rowCount, 0);
+    assert.equal((await request('folge', 'GET', '/teams/folge/matchdays/letzte')).body.setPieces.length, 4, 'the earlier matchday stays');
+
+    assert.equal((await create('folge', 'folge', 'leer', [])).body.squad, null);
+    const before = await count();
+    assert.equal((await create('folge', 'folge', 'x-runde', ['x-ecke'])).status, 404, 'matchday of another team');
+    assert.equal((await create('folge', 'folge', 'keiner', [])).status, 404);
+    assert.equal((await create('leser', 'folge', 'letzte', ['f-ecke'])).status, 403, 'players cannot create');
+    assert.equal((await create('fremd', 'folge', 'letzte', ['f-ecke'])).status, 403);
+    assert.equal((await request('folge', 'POST', '/teams/folge/matchdays', { title: 'Runde 3', copyFrom: 'letzte' })).status, 400);
+    assert.equal(await count(), before, 'a refused copy leaves nothing behind');
+
+    // Gleichzeitig übernehmen und den alten Spieltag löschen: kein Fehler, nie ein halber Spieltag.
+    for (let round = 0; round < 10; round++) {
+      await insert('matchdays', { id: `r${round}`, team_id: 'folge', title: 'Turnier' });
+      for (const id of ['f-weg', 'f-neu']) await insert('matchday_set_pieces', { matchday_id: `r${round}`, set_piece_id: id });
+      const [copy, removed] = await Promise.all([create('folge', 'folge', `r${round}`, ['f-weg', 'f-neu']), request('folge', 'DELETE', `/teams/folge/matchdays/r${round}`)]);
+      assert.ok([201, 404].includes(copy.status) && removed.status === 204, `round ${round}: ${copy.status} ${removed.status}`);
+      if (copy.status === 404) continue;
+      assert.equal((await request('folge', 'GET', `/teams/folge/matchdays/${copy.body.id}`)).body.setPieces.length, 2);
+      assert.equal((await status())['f-neu'], 'active_matchday');
+      await request('folge', 'DELETE', `/teams/folge/matchdays/${copy.body.id}`);
+    }
+  });
+
   await t.test('feedback shows when a task was opened and counts only players who have one', async () => {
     await addUser('echo');
     await addTeam('echo', 'echo', 'team');
@@ -187,6 +241,8 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
     const player = { firstName: 'Ida', lastName: 'Muster' };
     assert.deepEqual(await burst('/players', player), [201, 403, 403, 403, 403]);
     assert.deepEqual(await burst('/matchdays', { title: 'Runde 2' }), [201, 403, 403, 403, 403]);
+    const [{ id: matchdayId }] = (await pool.query("SELECT id FROM matchdays WHERE team_id = 'limit' LIMIT 1")).rows;
+    assert.deepEqual(await burst('/matchdays', { title: 'Runde 3', copyFrom: { matchdayId, setPieceIds: [] } }), [403, 403, 403, 403, 403], 'a copy counts like any matchday');
     assert.deepEqual(await burst('/share-links', {}), [201, 403, 403, 403, 403]);
     assert.deepEqual(await burst('/set-pieces/limit-ecke/clone'), [201, 201, 403, 403, 403]);
     await pool.query("DELETE FROM set_pieces WHERE team_id = 'limit' AND id <> 'limit-ecke'");
@@ -220,6 +276,34 @@ test('SETPIECE server on PostgreSQL', { skip: !connectionString }, async t => {
       assert.deepEqual(Object.keys(seen).filter(key => key.startsWith('stripe')), [], path);
       assert.equal(full.stripeCustomerId, 'cus_fiktiv');
     }
+  });
+
+  await t.test('a player sees only the own opponent, only in defence and only through the link of that matchday', async () => {
+    for (const id of ['deckung', 'deckung-spieler']) await addUser(id);
+    await addTeam('deckung', 'deckung', 'team');
+    await insert('memberships', { user_id: 'deckung-spieler', team_id: 'deckung', role: 'player' });
+    await insert('players', ...['ina', 'jo'].map(id => ({ id, team_id: 'deckung', first_name: id, last_name: 'Muster' })));
+    for (const [id, category] of [['d-wehr', 'defensive_corner_left'], ['d-ecke', 'offensive_corner_left']]) {
+      await insert('set_pieces', { id, team_id: 'deckung', title: id, category, status: 'ready', board_data: { annotations: [] } });
+      await insert('set_piece_roles', { id: `${id}-1`, set_piece_id: id, name: 'Eins' }, { id: `${id}-2`, set_piece_id: id, name: 'Zwei' });
+      await insert('role_assignments', { role_id: `${id}-1`, player_id: 'ina' }, { role_id: `${id}-2`, player_id: 'jo' });
+    }
+    await insert('matchdays', { id: 'd-heute', team_id: 'deckung', title: 'Heute' }, { id: 'd-spaeter', team_id: 'deckung', title: 'Später' });
+    for (const matchday of ['d-heute', 'd-spaeter']) for (const id of ['d-wehr', 'd-ecke']) await insert('matchday_set_pieces', { matchday_id: matchday, set_piece_id: id });
+    await insert('share_links', { team_id: 'deckung', token: 'd-heute', matchday_scope: 'd-heute' }, { team_id: 'deckung', token: 'd-spaeter', matchday_scope: 'd-spaeter' }, { team_id: 'deckung', token: 'd-team' });
+
+    const save = marking => request('deckung', 'PATCH', '/teams/deckung/matchdays/d-heute', { squad: { starters: ['ina', 'jo'], bench: [], marking } });
+    for (const wrong of [[{ playerId: 'ina', number: 0 }], [{ playerId: 'ina', number: 100 }], [{ playerId: 'ina', number: 9, hint: 'x'.repeat(61) }]]) assert.equal((await save(wrong)).status, 400);
+    const marking = [{ playerId: 'ina', number: 9, hint: 'kopfballstark' }, { playerId: 'jo', number: 4 }];
+    assert.deepEqual((await save(marking)).body.squad.marking, marking);
+
+    const seen = async (token, player) => Object.fromEntries((await request(null, 'GET', `/p/${token}/player/${player}`)).body.setPieces.map(piece => [piece.id, piece.marking]));
+    assert.deepEqual(await seen('d-heute', 'ina'), { 'd-wehr': { number: 9, hint: 'kopfballstark' }, 'd-ecke': null });
+    assert.deepEqual(await seen('d-heute', 'jo'), { 'd-wehr': { number: 4 }, 'd-ecke': null });
+    for (const token of ['d-spaeter', 'd-team']) assert.deepEqual(await seen(token, 'ina'), { 'd-wehr': null, 'd-ecke': null }, token);
+    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute')).body).includes('kopfballstark'), 'the team view shows no opponents');
+    assert.ok(!JSON.stringify((await request(null, 'GET', '/p/d-heute/player/jo')).body).includes('kopfballstark'), 'nobody sees the opponent of others');
+    assert.equal((await request('deckung-spieler', 'GET', '/teams/deckung/matchdays/d-heute')).body.squad, null);
   });
 
   await t.test('complimentary Solo Coach by email starts once the address is confirmed', async () => {

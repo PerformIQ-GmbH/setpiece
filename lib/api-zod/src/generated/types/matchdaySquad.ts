@@ -5,10 +5,16 @@
  * SETPIECE by PerformIQ API
  * OpenAPI spec version: 0.1.0
  */
+import type { MatchdayMarking } from "./matchdayMarking";
 import type { MatchdaySquadTakers } from "./matchdaySquadTakers";
 
 export interface MatchdaySquad {
   starters: string[];
   bench: string[];
   takers?: MatchdaySquadTakers;
+  /**
+   * Which opponent a player marks in this match, for every set piece defended.
+   * @maxItems 30
+   */
+  marking?: MatchdayMarking[];
 }
