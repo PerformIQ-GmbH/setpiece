@@ -5,6 +5,19 @@
 - Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
 - Jeder Standard steht mit seinem Ergebnis aus diesem Spiel in der Liste und lässt sich abwählen.
 - Wer verletzt, gesperrt oder inaktiv ist, kommt nicht ins neue Aufgebot. Notizen, Ergebnisse und Spielerlinks bleiben beim alten Spieltag.
+## Gegenspieler zuordnen · 29.12.2026
+
+- Am Spieltag lässt sich pro Spieler in der Abwehr festhalten, welche Nummer des Gegners er deckt, mit einem kurzen Hinweis wie «kopfballstark».
+- Der Spieler sieht «Du deckst: Nr. 9» bei seinen Standards in der Abwehr, nur seinen eigenen Gegenspieler und nur über den Link dieses Spieltags.
+- Übernimmt bei einem Ausfall oder Wechsel jemand die Rolle, geht der Gegenspieler mit.
+
+## Ausfälle und Wechsel am Spieltag · 29.12.2026
+
+- Der Spieltag zeigt Rollen, deren Spieler verletzt, gesperrt, inaktiv oder nicht im Aufgebot ist, und schlägt Ersatz vor. Alle Vorschläge lassen sich zusammen übernehmen.
+- «Wechsel im Spiel» gibt alle Rollen eines Spielers in sämtlichen Standards des Spieltags an den Neuen weiter.
+- Der ursprüngliche Spieler bleibt als Ersatz hinterlegt. Die ursprüngliche Besetzung lässt sich auf demselben Gerät mit einem Tippen wiederherstellen.
+- Fehlende Schützen lassen sich von der Liste nehmen, der Nächste rückt nach.
+- Eine Rolle gilt erst als besetzt, wenn ihr Spieler verfügbar ist.
 ## Kader am Handy als Karten · 29.12.2026
 
 - Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.

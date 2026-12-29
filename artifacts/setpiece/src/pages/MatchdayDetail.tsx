@@ -21,11 +21,13 @@ import { HelpCircle, Plus, Trash2, Share2, QrCode, ArrowLeft, LayoutDashboard, C
 import { motion } from 'framer-motion';
 import { QRCodeSVG } from 'qrcode.react';
 import type { jsPDF as JsPDFType } from 'jspdf';
+import { MatchdayAbsences } from '@/components/MatchdayAbsences';
 import { MatchdayAssistant } from '@/components/MatchdayAssistant';
 import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { MATCHDAY_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { SheetFormat } from '@/utils/lockerSheetPdf';
+import { MatchdayMarking } from '@/components/MatchdayMarking';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
@@ -34,6 +36,7 @@ import { describeShareError, findSameLink, isLinkValid, isReleased, releasedCont
 import { ShareLinkList } from '@/components/ShareLinkList';
 import { OutcomeButtons, RecordTable } from '@/components/OutcomeLog';
 import { useRecordOutcome } from '@/hooks/useRecordOutcome';
+import { absenceReason } from '@/lib/absences';
 import { matchRecord, opponentKey } from '@/lib/outcomes';
 import { sideOf } from '@/lib/templateFilters';
 
@@ -78,7 +81,8 @@ export default function MatchdayDetail() {
     // the persisted squad changes (e.g. just after we saved it).
     const persistedKey = JSON.stringify({
       id: matchday.id,
-      squad: matchday.squad ?? null,
+      starters: matchday.squad?.starters,
+      bench: matchday.squad?.bench,
     });
     if (persistedKey === hydratedFor) return;
     setStarterIds(new Set(matchday.squad?.starters ?? []));
@@ -779,12 +783,16 @@ export default function MatchdayDetail() {
 
   // ─── Pack completeness (derived from existing data only) ──────────────────
   const packPieces = matchday?.setPieces ?? [];
+  const isAbsent = (playerId: string) => {
+    const player = players?.find(p => p.id === playerId);
+    return !!player && !!absenceReason(player, matchday?.squad);
+  };
   const pieceStats = packPieces.map(sp => {
     const detail = detailMap.get(sp.id);
     const roles = detail?.roles ?? [];
     const assignments = detail?.assignments ?? [];
     const totalRoles = roles.length;
-    const assignedRoles = roles.filter(r => assignments.some(a => a.roleId === r.id && a.playerId)).length;
+    const assignedRoles = roles.filter(r => assignments.some(a => a.roleId === r.id && a.playerId && !isAbsent(a.playerId))).length;
     const missing = totalRoles - assignedRoles;
     const isOffensive = sideOf(sp.category) === 'attack';
     return { sp, detail, roles, totalRoles, assignedRoles, missing, isOffensive, loaded: !!detail };
@@ -803,6 +811,16 @@ export default function MatchdayDetail() {
   const rolesComplete = totalRolesAll > 0 && openRoles === 0;
   const isShared = (shareLinks ?? []).some(l => l.matchdayScope === matchdayId && isLinkValid(l));
   const readinessComplete = hasPieces && notReadyCount === 0;
+
+  const squadIsDirty = (() => {
+    const persisted = matchday?.squad;
+    const persistedStarters = new Set(persisted?.starters ?? []);
+    const persistedBench = new Set(persisted?.bench ?? []);
+    if (persistedStarters.size !== starterIds.size || persistedBench.size !== benchIds.size) return true;
+    for (const id of starterIds) if (!persistedStarters.has(id)) return true;
+    for (const id of benchIds) if (!persistedBench.has(id)) return true;
+    return false;
+  })();
 
   const packSteps = [
     { key: 'squad', label: localText("Squad selected", "Effectif sélectionné"), done: hasSquad, open: hasSquad ? null : localText("Squad not set", "Effectif à définir") },
@@ -896,6 +914,17 @@ export default function MatchdayDetail() {
 
       {matchday && players && (
         <>
+          <MatchdayAbsences
+            key={matchdayId}
+            teamId={teamId}
+            matchdayId={matchdayId}
+            pieces={packPieces.flatMap(sp => detailMap.get(sp.id) ?? [])}
+            players={players}
+            squad={matchday.squad ?? null}
+            squadIsDirty={squadIsDirty}
+            onChanged={() => setAppliedCount(count => count + 1)}
+            onSquadSaved={() => refetch()}
+          />
           <MatchdaySquadSection
             teamId={teamId}
             matchdayId={matchdayId}
@@ -909,6 +938,15 @@ export default function MatchdayDetail() {
             persistedSquad={matchday.squad ?? null}
             onSaved={() => refetch()}
           />
+          <MatchdayMarking
+            key={`marking-${matchdayId}`}
+            teamId={teamId}
+            matchdayId={matchdayId}
+            pieces={packPieces.flatMap(sp => detailMap.get(sp.id) ?? [])}
+            players={players}
+            squad={matchday.squad ?? null}
+            onSaved={() => refetch()}
+          />
           <MatchdayAssistant
             teamId={teamId}
             matchdayId={matchdayId}
@@ -916,15 +954,7 @@ export default function MatchdayDetail() {
             setPieces={(matchday.setPieces ?? []).map(sp => ({ id: sp.id, title: sp.title }))}
             starterIds={starterIds}
             benchIds={benchIds}
-            squadIsDirty={(() => {
-              const persisted = matchday.squad;
-              const persistedStarters = new Set(persisted?.starters ?? []);
-              const persistedBench = new Set(persisted?.bench ?? []);
-              if (persistedStarters.size !== starterIds.size || persistedBench.size !== benchIds.size) return true;
-              for (const id of starterIds) if (!persistedStarters.has(id)) return true;
-              for (const id of benchIds) if (!persistedBench.has(id)) return true;
-              return false;
-            })()}
+            squadIsDirty={squadIsDirty}
             onApplied={() => setAppliedCount(count => count + 1)}
           />
         </>

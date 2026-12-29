@@ -30,6 +30,11 @@ const squadSchema = z.object({
     penalty: z.array(z.string().min(1)).max(3),
     directFreeKick: z.array(z.string().min(1)).max(3),
   }).optional(),
+  marking: z.array(z.object({
+    playerId: z.string().min(1),
+    number: z.number().int().min(1).max(99),
+    hint: z.string().max(60).optional(),
+  })).max(30).optional(),
 });
 
 const updateMatchdaySchema = z.object({

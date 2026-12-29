@@ -14,15 +14,15 @@ after(() => browser?.close());
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
 const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, otherMatchdays = [], width = 1280 } = {}) {
-  const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [] }));
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, otherMatchdays = [], playerChanges = {}, matchdayChanges = {}, ranked = {}, width = 1280 } = {}) {
+  const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [], ...playerChanges[`p${i + 1}`] }));
   const piece = {
     id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', versionNumber: 1, status: pieceStatus, boardData: {}, media: [],
     roles: [{ id: 'r1', name: 'Schütze', startPosition: { x: 2, y: 2 } }, { id: 'r2', name: 'Erster Pfosten', startPosition: { x: 45, y: 12 } }],
     assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1', backupPlayerId: 'p4', notes: 'Kurzer Anlauf' }, { id: 'a2', roleId: 'r2', playerId: 'p2', backupPlayerId: null, notes: null }],
     ...pieceChanges,
   };
-  const matchday = { id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: null, squad: { starters: ['p1', 'p2'], bench: ['p3', 'p4'] }, setPieces: [piece] };
+  const matchday = { id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: null, squad: { starters: ['p1', 'p2'], bench: ['p3', 'p4'] }, setPieces: [piece], ...matchdayChanges };
   const state = { links: [...links], piece, assignFailure };
   const { context, page, state: { writes, pageErrors } } = await openApp(browser, url, body => ({
     'GET ': () => ({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'free' } }),
@@ -40,6 +40,8 @@ async function open(url, { links = [], shareFailure, revokeFailure, limit = Infi
       matchday.setPieces.push(otherPieces.find(other => other.id === body.setPieceId));
       return { status: 201, json: { id: 'entry', matchdayId: 'match', setPieceId: body.setPieceId, sortOrder: 0 } };
     },
+    'PATCH /matchdays/match': () => ({ json: Object.assign(matchday, body) }),
+    'POST /set-pieces/piece/role-suggestions': () => ({ json: { setPieceId: 'piece', roles: Object.entries(ranked).map(([roleId, ids]) => ({ roleId, candidates: ids.map(playerId => ({ playerId })) })) } }),
     'POST /matchdays/match/assignment-suggestions': () => ({ json: suggestions }),
     'GET /share-links': () => ({ json: state.links }),
     'POST /share-links': () => {
@@ -289,6 +291,115 @@ test('Zwei Auswechslungen nacheinander werden beide gespeichert', async () => {
   assert.deepEqual(state.writes.filter(w => w.method === 'PUT').map(w => w.body), [{ roleId: 'r1', playerId: 'p3' }, { roleId: 'r2', playerId: 'p1' }]);
   assert.deepEqual(state.piece.assignments.map(a => a.playerId), ['p3', 'p1']);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'kein horizontaler Überlauf');
+  await context.close();
+});
+
+test('Ausfälle: Vorschläge übernehmen, Schützen nachrücken und alles zurückstellen', async () => {
+  const { context, page, state } = await open(matchPath, {
+    width: 390, links: [link('permanent')], playerChanges: { p1: { status: 'injured' }, p2: { status: 'suspended' } }, ranked: { r2: ['p4', 'p3'] },
+    matchdayChanges: { squad: { starters: ['p1', 'p2'], bench: ['p3', 'p4'], takers: { penalty: ['p1', 'p3'], directFreeKick: [] } } },
+  });
+  const card = page.getByTestId('matchday-absences');
+  await card.getByText('2 Rollen brauchen Ersatz.').waitFor();
+  await page.getByText('2 Rollen offen').first().waitFor();
+  assert.equal(await card.getByLabel('Ersatz für Fiktive Ecke, Schütze').inputValue(), 'p4', 'hinterlegter Ersatzspieler zuerst');
+  assert.equal(await card.getByLabel('Ersatz für Fiktive Ecke, Erster Pfosten').inputValue(), 'p3', 'niemand zweimal im selben Standard');
+  await card.evaluate(element => element.scrollIntoView());
+  await shot(page, 'ausfaelle-390');
+  await card.getByLabel('Ersatz für Fiktive Ecke, Erster Pfosten').selectOption('p4');
+  await card.getByText(/steht im selben Standard zweimal/).waitFor();
+  assert.ok(await card.getByRole('button', { name: /Alle Vorschläge übernehmen/ }).isDisabled());
+  await card.getByLabel('Ersatz für Fiktive Ecke, Erster Pfosten').selectOption('p3');
+  await card.getByRole('button', { name: 'Alle Vorschläge übernehmen (2)' }).click();
+  await card.getByText('2 Rollen getauscht.').waitFor();
+  await card.getByText('Alle besetzten Rollen haben einen verfügbaren Spieler.').waitFor();
+  const puts = () => state.writes.filter(w => w.method === 'PUT').map(w => w.body);
+  assert.deepEqual(puts(), [{ roleId: 'r1', playerId: 'p4', backupPlayerId: 'p1' }, { roleId: 'r2', playerId: 'p3', backupPlayerId: 'p2' }]);
+
+  await card.getByRole('button', { name: /der Nächste rückt nach/ }).click();
+  await card.getByText('Schützen fallen aus').waitFor({ state: 'detached' });
+  assert.deepEqual(state.writes.find(w => w.method === 'PATCH').body.squad.takers, { penalty: ['p3'], directFreeKick: [] });
+
+  // Nach dem Spiel, auf neu geladener Seite.
+  await page.reload();
+  await card.getByRole('button', { name: 'Ursprüngliche Besetzung wiederherstellen (2)' }).click();
+  await card.getByText('2 Rollen zurückgestellt.').waitFor();
+  assert.deepEqual(puts().slice(2), [{ roleId: 'r1', playerId: 'p1', backupPlayerId: 'p4' }, { roleId: 'r2', playerId: 'p2', backupPlayerId: null }]);
+  assert.equal(await card.getByRole('button', { name: /Ursprüngliche Besetzung/ }).count(), 0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= 390), 'kein horizontaler Überlauf');
+  assert.deepEqual(state.pageErrors, []);
+  await context.close();
+});
+
+test('Wechsel im Spiel übernimmt alle Rollen, ein gescheiterter Teil bleibt offen', async () => {
+  const other = { id: 'free', teamId: 'fixture', title: 'Fiktiver Freistoss', category: 'direct_free_kick_left', versionNumber: 1, status: 'ready', boardData: {}, media: [],
+    roles: [{ id: 'r9', name: 'Mauer', startPosition: null }], assignments: [{ id: 'a9', roleId: 'r9', playerId: 'p1', backupPlayerId: null, notes: null }, { id: 'a10', roleId: 'r10', playerId: 'p3', backupPlayerId: null, notes: null }] };
+  const { context, page, state } = await open(matchPath, { otherPieces: [other], assignFailure: 'r1' });
+  await page.getByRole('button', { name: 'Standard hinzufügen' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /Fiktiver Freistoss/ }).click();
+  await page.getByText('Spieltagsmappe (2 Standards)').waitFor();
+  await page.keyboard.press('Escape');
+  const card = page.getByTestId('matchday-absences');
+  await card.getByLabel('Spieler raus').selectOption('p1');
+  await card.getByLabel('Spieler rein').selectOption('p3');
+  await card.getByText('Fiktive Ecke: Schütze').waitFor();
+  await card.getByText(/^Fiktiver Freistoss: Der neue Spieler hat hier schon eine Rolle/).waitFor();
+  await card.evaluate(element => element.scrollIntoView());
+  await shot(page, 'wechsel-1280');
+  await card.getByRole('button', { name: 'Wechsel speichern' }).click();
+  await card.getByRole('alert').getByText(/0 Rollen getauscht. Der Rest wurde nicht gespeichert/).waitFor();
+  state.assignFailure = undefined;
+  await card.getByRole('button', { name: 'Wechsel speichern' }).click();
+  await card.getByText('1 Rolle getauscht.').waitFor();
+  assert.deepEqual(state.writes.filter(w => w.method === 'PUT').at(-1).body, { roleId: 'r1', playerId: 'p3', backupPlayerId: 'p1' });
+  assert.deepEqual(state.pageErrors, []);
+  await context.close();
+});
+
+for (const width of [390, 1280]) test(`Gegenspieler zuordnen, Aufgebot ändern und beim Wechsel übergeben (${width})`, async () => {
+  const { context, page, state } = await open(matchPath, { width, pieceChanges: { title: 'Abwehr Ecke', category: 'defensive_corner_left' } });
+  const card = page.getByTestId('matchday-marking');
+  const number = name => card.getByLabel(`Nummer des Gegenspielers für ${name} Muster`), hint = name => card.getByLabel(`Hinweis für ${name} Muster`);
+  const save = card.getByRole('button', { name: 'Gegenspieler speichern' });
+  const squads = () => state.writes.filter(w => w.method === 'PATCH').map(w => w.body.squad);
+  await number('Robin').waitFor();
+  assert.equal(await card.getByRole('listitem').count(), 2, 'nur wer in der Abwehr eine Rolle hat');
+  assert.ok(await save.isDisabled());
+  await hint('Robin').fill('kopfballstark');
+  await card.getByText('Jeder Gegenspieler braucht eine Nummer von 1 bis 99.').waitFor();
+  await number('Robin').fill('9');
+  await number('Kim').fill('4');
+  // Ungespeicherte Schützen überstehen das Speichern der Gegenspieler.
+  await page.getByTestId('taker-penalty-0').selectOption('p2');
+  await save.click();
+  await card.getByText('Gegenspieler gespeichert.').waitFor();
+  assert.deepEqual(squads(), [{ starters: ['p1', 'p2'], bench: ['p3', 'p4'], marking: [{ playerId: 'p1', number: 9, hint: 'kopfballstark' }, { playerId: 'p2', number: 4 }] }]);
+  await card.evaluate(element => element.scrollIntoView());
+  await shot(page, `gegenspieler-${width}`);
+  assert.equal(await page.getByTestId('taker-penalty-0').inputValue(), 'p2');
+  await page.getByTestId('save-squad').click();
+  await page.getByTestId('squad-saved-indicator').waitFor();
+  assert.deepEqual(squads()[1].marking, squads()[0].marking, 'das Aufgebot behält die Gegenspieler');
+
+  const absences = page.getByTestId('matchday-absences');
+  await absences.getByLabel('Spieler raus').selectOption('p1');
+  await absences.getByLabel('Spieler rein').selectOption('p3');
+  await absences.getByRole('button', { name: 'Wechsel speichern' }).click();
+  await absences.getByText('1 Rolle getauscht. Der Gegenspieler ist mit übergeben.').waitFor();
+  await card.getByText('#3 Sascha Muster').waitFor();
+  assert.deepEqual([await number('Sascha').inputValue(), await hint('Sascha').inputValue()], ['9', 'kopfballstark']);
+  await absences.getByRole('button', { name: /Ursprüngliche Besetzung/ }).click();
+  await absences.getByText('1 Rolle zurückgestellt. Der Gegenspieler ist mit übergeben.').waitFor();
+  assert.deepEqual(squads().at(-1).marking, squads()[0].marking);
+  assert.ok(await page.evaluate(width => document.documentElement.scrollWidth <= width, width), 'kein horizontaler Überlauf');
+  assert.deepEqual(state.pageErrors, []);
+  await context.close();
+});
+
+test('Ohne Standard in der Abwehr gibt es keine Gegenspieler', async () => {
+  const { context, page } = await open(matchPath);
+  await page.getByTestId('matchday-absences').waitFor();
+  assert.equal(await page.getByTestId('matchday-marking').count(), 0);
   await context.close();
 });
 
