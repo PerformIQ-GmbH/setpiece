@@ -192,3 +192,43 @@ for (const width of [390, 1280]) {
     }
   });
 }
+
+test('Einwurf aus Text auf dem ganzen Feld, auf Französisch', async () => {
+  const browser = await chromium.launch({ channel });
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 900 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const page = await context.newPage();
+    await page.addInitScript(() => { localStorage.setItem('setpiece-tour-v2', 'true'); localStorage.setItem('setpiece-lang', 'fr'); });
+    const analysis = [];
+    await context.route(url => url.origin !== new URL(baseUrl).origin, route => route.abort());
+    await context.route('**/api/**', route => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === `${aiPath}/status`) return route.fulfill({ json: { enabled: true, photoEnabled: true, textEnabled: true, freeTextEnabled: true, remaining: 5, limit: 5 } });
+      if (pathname === `${aiPath}/analyze`) {
+        analysis.push(route.request().postDataJSON());
+        return route.fulfill({ json: { draft: { ...draft, category: 'attacking_throw_in' } } });
+      }
+      if (pathname === '/api/auth/user') return route.fulfill({ json: { user: { id: 'fixture-user', firstName: 'Robin', email: 'robin@example.invalid' } } });
+      if (pathname === '/api/admin/status') return route.fulfill({ json: { isPlatformAdmin: false } });
+      if (pathname === `/api${teamPath}`) return route.fulfill({ json: { id: 'fixture-team', name: 'Übungsteam', tier: 'team' } });
+      return route.fulfill({ json: [] });
+    });
+    await page.goto(new URL(`${teamPath}/templates`, baseUrl).href, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Importer avec l’IA' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Texte', exact: true }).click();
+    await dialog.getByRole('combobox', { name: 'Type de combinaison' }).click();
+    await page.getByRole('option', { name: 'Touche · Attaque' }).click();
+    await expect(dialog.getByText('Sens de l’attaque dans la source')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Insérer un exemple' }).click();
+    await dialog.getByRole('button', { name: 'Créer l’aperçu' }).click();
+    await expect(dialog.getByRole('img', { name: /Terrain entier/ })).toBeVisible();
+    assert.equal(analysis[0].category, 'attacking_throw_in');
+    assert.equal(analysis[0].language, 'fr');
+    assert.equal(JSON.parse(analysis[0].text).ball.x, 0);
+    assert.ok(await checkWidth(page, 390, true));
+    if (screenshots) await page.screenshot({ path: path.join(screenshots, 'ai-draft-throw-in-fr.png') });
+  } finally {
+    await browser.close();
+  }
+});

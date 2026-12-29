@@ -134,7 +134,7 @@ function parseDraftJson(source: string | undefined, category: AiDraft["category"
   }
   const draft = aiDraftSchema.safeParse(value);
   if (!draft.success || draft.data.category !== category) {
-    throw new AiDraftError(422, "draft_json_invalid", "The draft JSON must match the selected corner category and the SETPIECE format");
+    throw new AiDraftError(422, "draft_json_invalid", "The draft JSON must match the selected category and the SETPIECE format");
   }
   return draft.data;
 }
@@ -165,7 +165,7 @@ export async function analyzeAiDraft(userId: string, teamId: string, rawInput: u
     assertSameRequest(existing, digest);
     const draft = result ?? previews.get(cacheKey)?.draft;
     if (existing.status === "completed" && draft) return { draft };
-    const pending = existing.status === "pending" && Date.now() - existing.createdAt.getTime() < 60_000;
+    const pending = existing.status === "pending" && Date.now() - existing.createdAt.getTime() < 90_000;
     throw new AiDraftError(409, pending ? "analysis_pending" : "analysis_retry", pending
       ? "This analysis is already running" : "Start a new analysis to continue");
   }

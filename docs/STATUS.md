@@ -1,5 +1,12 @@
 # Status · SETPIECE
 
+## Handskizzen und Claude-Verbindung · 29.12.2026, nicht live
+
+- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, feste Spielfeldmasse in den KI-Anweisungen, Client-ID in den Einstellungen, Französisch, Datenschutztext. OpenAI ist der einzige Anbieter, der Weg über Google Gemini ist entfernt.
+- **Vorprobe:** zwölf künstliche Skizzen, je ein Durchlauf mit Gemini 3.8 Flash. Spieler und Gegner wurden alle gefunden. Der mittlere Fehler der eigenen Spieler lag bei elf Skizzen zwischen 0,2 und 2,5 Metern, bei einer bei 3,3 Metern.
+- **Offen vor dem Livegang:** Messung mit OpenAI, 30 Skizzen mit mindestens 10 echten Fotos (Ziel: 24 mit höchstens zwei Korrekturen), echte Handys, echtes Claude-Konto, Bestätigung der OpenAI-Klausel zu Minderjährigen.
+- **Live am 29.12.2026:** Import und Claude-Verbindung sind ausgeschaltet.
+
 ## «An Spieler senden» im Editor · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben für Umbau, Prüfung und Pull Request. Merge und Deployment sind nicht freigegeben.
@@ -148,7 +155,7 @@ Lokal umgesetzt auf `plan/ki-standardentwurf-und-mcp`. Nora verantwortete Entwur
 
 Trainer können eine offensive oder defensive Ecke aus einer einzelnen Skizze oder einem Text übernehmen. Der Import zeichnet Rollen, Gegner, Ball und bis zu drei Phasen im bestehenden Editor. Kameraausschnitt, Korrekturen und gewählte Vorschläge sind vor dem Speichern prüfbar. Ein erneuter Aufruf mit derselben UUID erzeugt keinen zweiten Entwurf. Beim Variantenimport bleiben bestehende Veröffentlichungen bis zur nächsten Freigabe bestehen. MCP bietet die kuratierte Bibliothek und private Entwürfe im gewählten Team an. Der Head Coach kann die Verbindung für das Team aktivieren oder widerrufen.
 
-Die Abnahme auf isoliertem PostgreSQL und in Edge umfasste Rechte, Fremdteam, Downgrade, Widerruf, mehrere gleichzeitige Anfragen, Kontingent, atomare Speicherung, Spieleransicht und OAuth mit PKCE. 218 Tests bestanden, drei bestehende bedingte Tests wurden übersprungen. Foto-/Textvorschau, Variantenübergabe und MCP-Einstellungen wurden bei 390 und 1280 px mit fiktiver API geprüft. Produktionsbuild und lokaler Start mit Einstellungsseite und MCP-Discovery waren erfolgreich. Der Bildanbieter war in den Tests simuliert. Die Qualitätsprobe mit 30 Skizzen, der Vergleich in vier Teams und die Verbindung mit je einem echten Claude- und ChatGPT-Workspace stehen aus. Merge, Deployment und Live-Abnahme stehen aus. [Pilotbetrieb](DEPLOYMENT.md#team-pilot-für-ki-import-und-mcp)
+Die Abnahme auf isoliertem PostgreSQL und in Edge umfasste Rechte, Fremdteam, Downgrade, Widerruf, mehrere gleichzeitige Anfragen, Kontingent, atomare Speicherung, Spieleransicht und OAuth mit PKCE. 218 Tests bestanden, drei bestehende bedingte Tests wurden übersprungen. Foto-/Textvorschau, Variantenübergabe und MCP-Einstellungen wurden bei 390 und 1280 px mit fiktiver API geprüft. Produktionsbuild und lokaler Start mit Einstellungsseite und MCP-Discovery waren erfolgreich. Der Bildanbieter war in den Tests simuliert. Die Qualitätsprobe mit 30 Skizzen, der Vergleich in vier Teams und die Verbindung mit je einem echten Claude- und ChatGPT-Workspace stehen aus. Merge, Deployment und Live-Abnahme stehen aus. [Pilotbetrieb](DEPLOYMENT.md#ki-import-und-mcp-im-team-tarif)
 
 ## 13 Spielszenen und Vorlagen vom 01.12.2026
 

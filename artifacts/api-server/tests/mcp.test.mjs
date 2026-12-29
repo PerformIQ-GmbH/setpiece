@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import cookieParser from 'cookie-parser';
 import express from 'express';
-import { readMcpConfig } from '../src/lib/mcpConfig.ts';
+import { claudeClientId, readMcpConfig } from '../src/lib/mcpConfig.ts';
 import { loadDbRouter, openIsolatedAiTestDb } from './fixtures/ai-draft-db.mjs';
 
 const origin = 'https://setpiece.example.test';
@@ -30,6 +30,11 @@ test('MCP configuration requires explicit enablement, HTTPS and pre-registered c
   assert.equal(result.resource.href, resource);
   assert.deepEqual([...result.allowedOrigins], [origin, 'https://coach.example.test']);
   assert.equal(result.clients.get(clientId).token_endpoint_auth_method, 'none');
+  assert.equal(claudeClientId(result), null);
+  const claude = { id: 'claude', name: 'Claude', redirectUris: ['https://claude.ai/api/mcp/auth_callback'] };
+  const withClaude = client => claudeClientId(readMcpConfig({ ...config, SETPIECE_MCP_CLIENTS: JSON.stringify([client]) }));
+  assert.equal(withClaude(claude), 'claude');
+  assert.equal(withClaude({ ...claude, secret: 's'.repeat(32) }), null, 'a client with a secret is never offered to coaches');
 });
 
 const connectionString = process.env.SETPIECE_AI_TEST_DATABASE_URL;

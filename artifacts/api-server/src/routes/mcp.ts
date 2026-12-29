@@ -8,8 +8,8 @@ import { mcpAuthRouter, getOAuthProtectedResourceMetadataUrl } from "@modelconte
 import { requireBearerAuth } from "@modelcontextprotocol/sdk/server/auth/middleware/bearerAuth.js";
 import { z } from "zod/v4";
 import { AiDraftError, assertAiDraftAccess, createAiDraftFromText, saveAiDraft } from "../lib/aiDraftService";
-import { aiDraftSchema, cornerCategorySchema } from "../lib/aiDraftModel";
-import { mcpScopes, readMcpConfig } from "../lib/mcpConfig";
+import { aiDraftSchema, draftCategorySchema, fullPitchGuide, halfPitchGuide } from "../lib/aiDraftModel";
+import { claudeClientId, mcpScopes, readMcpConfig } from "../lib/mcpConfig";
 import { makeMcpOAuth } from "../lib/mcpOAuth";
 import { clientIp } from "../lib/auth";
 import { requireHeadCoachAccess, requireTeamMembership } from "../lib/authorization";
@@ -24,7 +24,7 @@ mcpSettingsRouter.get("/teams/:teamId/mcp", async (req, res) => {
   if (!membership) return;
   const { teamId, role } = membership;
   if (!config) {
-    res.json({ available: false, enabled: false, canManage: false, endpoint: null });
+    res.json({ available: false, enabled: false, canManage: false, endpoint: null, clientId: null });
     return;
   }
   const [connection] = await db.select({ id: connections.id }).from(connections).where(eq(connections.teamId, teamId));
@@ -36,7 +36,8 @@ mcpSettingsRouter.get("/teams/:teamId/mcp", async (req, res) => {
     available = false;
   }
   res.json({ available, enabled: Boolean(connection), canManage: role === "head_coach",
-    endpoint: available && connection ? config.resource.href : null });
+    endpoint: available && connection ? config.resource.href : null,
+    clientId: available && connection ? claudeClientId(config) : null });
 });
 
 mcpSettingsRouter.put("/teams/:teamId/mcp", async (req, res) => {
@@ -75,8 +76,8 @@ mcpSettingsRouter.use(handleRouteError);
 
 const inputSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("structured"), requestId: z.uuid(), draft: aiDraftSchema }).strict(),
-  z.object({ source: z.literal("text"), requestId: z.uuid(), category: cornerCategorySchema,
-    direction: z.enum(["up", "down"]), text: z.string().trim().min(1).max(6000), notes: z.string().trim().max(1000).optional() }).strict(),
+  z.object({ source: z.literal("text"), requestId: z.uuid(), category: draftCategorySchema,
+    direction: z.enum(["up", "down"]), language: z.enum(["de", "fr"]).optional(), text: z.string().trim().min(1).max(6000), notes: z.string().trim().max(1000).optional() }).strict(),
 ]);
 
 function toolResult(data: Record<string, unknown>) {
@@ -108,7 +109,7 @@ export function makeMcpRouter(): IRouter {
   router.post("/mcp", mustUseBearer, express.json({ limit: "96kb" }), async (req, res) => {
     const auth = req.auth!;
     const server = new McpServer({ name: "SETPIECE Team", version: "1.0.0" }, {
-      instructions: "Find curated football set-piece templates and create private editable corner drafts in the connected SETPIECE team. For a retry use the same requestId. Open editorUrl in SETPIECE to review the draft.",
+      instructions: "Find curated football set-piece templates and create private editable drafts of corners, free kicks and throw-ins in the connected SETPIECE team. For a retry use the same requestId. Open editorUrl in SETPIECE to review the draft.",
     });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
 
@@ -149,7 +150,7 @@ export function makeMcpRouter(): IRouter {
 
     server.registerTool("create_set_piece_draft", {
       title: "Create private SETPIECE draft",
-      description: "Create a private editable attacking or defensive corner. Send structured coordinates from 0 to 1 or a textual description of the corner. Reuse the same UUID requestId when retrying. Returns an editor link.",
+      description: `Create a private editable corner, free kick or throw-in. Send structured coordinates from 0 to 1 with a top-left origin, or a textual description. If the coach shares a sketch, place every item relative to the drawn pitch lines, not the paper. Corners and free kicks, relevant goal at the top: ${halfPitchGuide} Throw-ins, the coach's team attacks towards the top: ${fullPitchGuide} Reuse the same UUID requestId when retrying. Returns an editor link.`,
       inputSchema: { input: inputSchema },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: { securitySchemes: [{ type: "oauth2", scopes: ["drafts:write"] }] },

@@ -21,10 +21,10 @@ export default function KiVerbinden() {
   return (
     <PublicLayout>
       <article className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
-        <p className="mb-4 inline-block rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium uppercase tracking-widest text-primary">{localText("Team-Tarif · Pilot", "Offre Team · Pilote")}</p>
+        <p className="mb-4 inline-block rounded-full border border-border bg-muted/40 px-3 py-1 text-xs font-medium uppercase tracking-widest text-primary">{localText("Team-Tarif", "Offre Team")}</p>
         <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-5xl">{localText("Standards per KI importieren und Claude verbinden", "Importer des combinaisons avec l’IA et connecter Claude")}</h1>
         <p className="mt-5 max-w-[65ch] text-lg leading-relaxed text-muted-foreground">
-          {localText("Mach aus einer Handskizze, einem Tafelbild oder einem Text einen Entwurf im Editor. Oder verbinde Claude mit deinem Team, damit der Assistent die Bibliothek durchsucht und private Entwürfe anlegt. Du prüfst immer, bevor etwas die Spieler erreicht.", "Transformez un croquis, une photo du tableau tactique ou un texte en brouillon dans l’éditeur. Vous pouvez aussi connecter Claude à votre équipe pour rechercher des modèles et créer des brouillons privés. Vous vérifiez le résultat avant de le partager avec vos joueurs.")}
+          {localText("Mach aus einer Handskizze, einem Tafelbild oder einem Text einen Entwurf im Editor, für Ecken, Freistösse und Einwürfe. Oder verbinde Claude mit deinem Team, damit der Assistent die Bibliothek durchsucht und private Entwürfe anlegt. Du prüfst immer, bevor etwas die Spieler erreicht.", "Transformez un croquis, une photo du tableau tactique ou un texte en brouillon dans l’éditeur, pour les corners, les coups francs et les touches. Vous pouvez aussi connecter Claude à votre équipe pour rechercher des modèles et créer des brouillons privés. Vous vérifiez le résultat avant de le partager avec vos joueurs.")}
         </p>
 
         <section className="mt-14" aria-labelledby="import-title">
@@ -38,7 +38,7 @@ export default function KiVerbinden() {
           <p className="mb-6 mt-3 text-muted-foreground">{localText("Der Head Coach schaltet den Zugang einmal pro Team ein. Danach verbindest du Claude in fünf Schritten.", "L’entraîneur principal active l’accès une fois par équipe. Vous pouvez ensuite connecter Claude en cinq étapes.")}</p>
           <KiSteps guide="connect" />
           <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-            {localText("Voraussetzungen: Team-Tarif, freigeschalteter KI-Import und MCP-Zugang für dein Team sowie die Client-ID für deine Claude-Verbindung. Während des Pilots erhältst du sie von uns. Der Zugang funktioniert auch mit anderen Assistenten, die MCP-Connectors mit Anmeldung unterstützen, mit derselben Adresse.", "Il vous faut l’offre Team, l’import par IA et l’accès MCP activés pour votre équipe, ainsi qu’un identifiant client pour Claude. Nous vous le fournissons pendant la phase pilote. La même adresse fonctionne avec d’autres assistants qui prennent en charge les connecteurs MCP avec authentification.")}
+            {localText("Du brauchst den Team-Tarif und ein Claude-Konto. Adresse und Client-ID stehen in den SETPIECE-Einstellungen, sobald der Zugang für dein Team aktiv ist. In Team- und Enterprise-Konten von Claude muss ein Inhaber den Connector zuerst hinzufügen.", "Il vous faut l’offre Team et un compte Claude. L’adresse et l’identifiant client figurent dans les paramètres de SETPIECE dès que l’accès est actif pour votre équipe. Avec un compte Claude Team ou Enterprise, un propriétaire doit d’abord ajouter le connecteur.")}
           </p>
         </section>
 

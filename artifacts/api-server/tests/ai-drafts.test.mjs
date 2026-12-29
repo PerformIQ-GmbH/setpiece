@@ -69,14 +69,17 @@ test('AI board validation rejects out-of-field coordinates and dangling phase, m
   }
 });
 
-test('AI analysis accepts one source and four corner categories', () => {
-  assert.equal(aiDraftAnalyzeSchema.safeParse(analyzeRequest()).success, true);
+test('AI analysis accepts one source and corners, free kicks and throw-ins', () => {
+  for (const accepted of [category, 'direct_free_kick_central', 'indirect_free_kick_wide', 'attacking_throw_in', 'defensive_throw_in']) {
+    assert.equal(aiDraftAnalyzeSchema.safeParse(analyzeRequest({ category: accepted })).success, true, accepted);
+  }
   for (const overrides of [
     { text: undefined },
     { image: { mimeType: 'image/jpeg', data: 'YQ==' } },
     { requestId: 'invalid' },
     { category: 'kickoff' },
     { direction: 'left' },
+    { language: 'en' },
     { text: 'x'.repeat(24_001) },
     { text: undefined, image: { mimeType: 'image/jpeg', data: '!!' } },
   ]) {
@@ -258,6 +261,26 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     assert.deepEqual(await writeCounts(), [0, 0, 0]);
   });
 
+  await t.test('the provider receives the pitch reference that matches the set piece', async () => {
+    setEnv('SETPIECE_AI_DRAFTS_MONTHLY_LIMIT', '500');
+    try {
+      for (const [requested, meters, language] of [['indirect_free_kick_left', '52.5 m', 'German'], ['attacking_throw_in', '105 m', 'French']]) {
+        providerBehavior = () => providerResult({ ...sketch(), category: requested });
+        assertOk(await request('/analyze', { body: analyzeRequest({ category: requested, ...(language === 'French' ? { language: 'fr' } : {}) }) }));
+        const { instructions, input } = providerCalls.at(-1);
+        assert.match(input[0].content[0].text, /JSON/);
+        assert.ok(instructions.includes(meters) && instructions.includes(`Respond in ${language}`), requested);
+      }
+      providerBehavior = undefined;
+      const mismatch = await request('/analyze', { body: analyzeRequest({ category: 'attacking_throw_in' }) });
+      assert.equal(mismatch.body.code, 'analysis_invalid');
+    } finally {
+      providerBehavior = undefined;
+      await pool.query("DELETE FROM ai_draft_requests WHERE request_id IN (SELECT request_id FROM ai_draft_requests ORDER BY created_at DESC LIMIT 3)");
+      setEnv('SETPIECE_AI_DRAFTS_MONTHLY_LIMIT', '8');
+    }
+  });
+
   await t.test('structured JSON remains available with no recognition provider', async () => {
     setEnv('SETPIECE_AI_DRAFTS_OPENAI_API_KEY', undefined);
     const status = await request('/status');
@@ -306,7 +329,7 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     }
 
     const nativeTimeout = AbortSignal.timeout;
-    AbortSignal.timeout = ms => nativeTimeout(ms === 35_000 ? 20 : ms);
+    AbortSignal.timeout = ms => nativeTimeout(ms === 60_000 ? 20 : ms);
     providerBehavior = ({ signal }) => untilAborted(signal);
     const timedOut = analyzeRequest();
     try {

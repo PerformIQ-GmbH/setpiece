@@ -1,8 +1,15 @@
 import { z } from "zod/v4";
 
-export const cornerCategorySchema = z.enum([
+export const draftCategorySchema = z.enum([
   "offensive_corner_left", "offensive_corner_right", "defensive_corner_left", "defensive_corner_right",
+  "direct_free_kick_left", "direct_free_kick_central", "direct_free_kick_right",
+  "indirect_free_kick_left", "indirect_free_kick_wide", "indirect_free_kick_right",
+  "attacking_throw_in", "defensive_throw_in",
 ]);
+
+// Same reference area as pitchOrientationForCategory in the web app: throw-ins use the full pitch.
+export const halfPitchGuide = "x=0..1 always spans the full 68 m pitch width and y=0..1 always spans the 52.5 m from the goal line (y=0) to the halfway line (y=1). Penalty area x 0.204-0.796, y 0-0.314; goal area x 0.365-0.635, y 0-0.105; penalty spot x 0.5, y 0.21; goal posts x 0.446 and 0.554, y 0; corners x 0 and 1, y 0.";
+export const fullPitchGuide = "x=0..1 always spans the full 68 m pitch width and y=0..1 always spans the full 105 m from the opponents' goal line (y=0) to the coach's own goal line (y=1), halfway line y 0.5. Both penalty areas x 0.204-0.796, y 0-0.157 and y 0.843-1; both goal areas x 0.365-0.635, y 0-0.052 and y 0.948-1; penalty spots x 0.5, y 0.105 and y 0.895; goal posts x 0.446 and 0.554; touchlines x 0 and x 1.";
 
 // Identifiers are local to one sketch. Restrict them before using them as object keys.
 const id = z.string().regex(/^[a-zA-Z][a-zA-Z0-9_-]{0,39}$/).refine(
@@ -19,7 +26,7 @@ const arrow = z.strictObject({
 });
 const draftObject = z.strictObject({
   title: text(120).min(1),
-  category: cornerCategorySchema,
+  category: draftCategorySchema,
   description: text(1200),
   roles: z.array(z.strictObject({ id, name: text(80).min(1), position: point, task: text(500) })).min(1).max(11),
   ball: point,
@@ -70,8 +77,9 @@ export const aiDraftSchema = draftObject.superRefine((draft, ctx) => {
 export type AiDraft = z.infer<typeof aiDraftSchema>;
 export const aiDraftAnalyzeSchema = z.strictObject({
   requestId: z.uuid(),
-  category: cornerCategorySchema,
+  category: draftCategorySchema,
   direction: z.enum(["up", "down"]),
+  language: z.enum(["de", "fr"]).optional(),
   notes: text(1000).optional(),
   image: z.strictObject({
     mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
