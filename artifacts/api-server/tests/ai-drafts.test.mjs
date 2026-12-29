@@ -404,6 +404,23 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     assert.deepEqual(await writeCounts(), [0, 0, 0]);
   });
 
+  await t.test('a request the provider refuses does not use up the limit and can be repeated', async () => {
+    const before = (await request('/status')).body.remaining;
+    const body = analyzeRequest();
+    providerBehavior = () => new Response('synthetic refusal', { status: 402 });
+    try {
+      const refused = await request('/analyze', { body });
+      assert.equal(refused.status, 503);
+      assert.equal(refused.body.code, 'provider_rejected');
+      assert.doesNotMatch(JSON.stringify(refused.body), /synthetic refusal/);
+      assert.equal((await request('/status')).body.remaining, before);
+    } finally {
+      providerBehavior = undefined;
+    }
+    setEnv('SETPIECE_AI_DRAFTS_MONTHLY_LIMIT', '10');
+    assertOk(await request('/analyze', { body }));
+  });
+
   await t.test('two trainers competing for the final slot cannot exceed the monthly limit', async () => {
     const initial = await request('/status');
     const used = initial.body.limit - initial.body.remaining;
