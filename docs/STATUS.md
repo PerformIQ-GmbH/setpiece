@@ -4,13 +4,18 @@
 
 - **Live:** PR #47 bis #51 sind auf setpiece.performiq.ch. Die ausgelieferte Startseite trägt das Datum 28.12.2026, 10:46 Uhr.
 - **Belegt** am 29.12.2026 ab 11:05 Uhr, nur lesend im Browser: Health 200, `?lang=fr` auf Französisch, Editor mit `expectedVersion` (#48), JSON-Fehlerantwort der API (#49), 61 Vorlagen mit «Kurze Ecke mit Doppelpass» (#50). Zwölf Programmdateien sind gleich lang wie im Build von `9ff41cb`, ihre Kennungen weichen ab.
-- **Nicht belegt:** Cloud-Run-Revision, Trafficanteil und Rückweg. In der Google Cloud Console nachsehen und hier eintragen.
+- **Revision:** `setpiece-production-main-9ff41cb`, erstellt am 28.12.2026 um 10:51 Uhr, 100 % des Traffics. Rückweg: `setpiece-production-main-ed1645d`. Damit war #47 schon vorher live.
 - **Fristen Gratistarif:** Der Release kam vor dem 1.1.2027, die Daten in `planFeatures.ts` bleiben.
+- **Tarifwechsel abgenommen** in der Testumgebung mit Stripe-Testmodus, fiktivem Konto und Revision `setpiece-staging-abnahme-9ff41cb` (0 % Traffic):
+  - Die offene Solo-Kasse läuft ab, sobald eine Team-Kasse startet. Ein zweiter Start öffnet dieselbe Team-Kasse.
+  - Nach Zahlung mit Testkarte gilt «Team». Ein weiterer Checkout ergibt 409, es bleibt bei einem Abo. Nach der Kündigung gilt der Gratistarif.
+  - Die Testereignisse wurden lokal signiert eingespielt, im Stripe-Testkonto ist kein Webhook registriert. Die Checkouts liefen über die API, nicht über die Oberfläche.
+- **Kundenportal live geprüft:** lädt und führt zurück zu den Einstellungen, mit einem Team ohne laufendes Abo.
+- **Stripe-Produkt «Team»:** Beschreibung am 29.12.2026 an die Preisliste angepasst.
+- **Nicht geprüft:** automatische Webhook-Zustellung im Testmodus, Kündigung durch Kunden im Portal, abgelehnte Karten, 3-D-Secure und Live-Zahlungen.
 - **Offen:**
-  - Tarifwechsel bei offenem Checkout im Stripe-Testmodus abnehmen.
-  - Kundenportal im Stripe-Livemodus prüfen.
-  - Text des Stripe-Produkts «Team» an die Preisliste anpassen.
-  - Bestätigte E-Mail-Adressen bei Gratis-Solo unter Admin → Benutzer prüfen.
+  - Im Live-Konto von Stripe sind zwei Produkte «SETPIECE migration test …» mit derselben `tierId` wie Solo Coach und Team aktiv. `billing.ts` und `pricing.ts` wählen den Preis nach `tierId` und erwarten je Tarif nur ein aktives Produkt.
+  - Ein Konto mit unbestätigter E-Mail-Adresse mit `SETPIECE_COMPLIMENTARY_SOLO_EMAILS` abgleichen.
 
 ## Die übrigen 32 Befunde aus dem App-Review · 25.12.2026
 
@@ -31,7 +36,6 @@
   - Ein neues Passwort trennt verbundene KI-Assistenten, sie müssen neu verbunden werden.
   - Symbole, die schon auf einem Startbildschirm liegen, öffnen weiter die Startseite.
 - **Live:** PR #49 (`5c1b5b4`), siehe Livestand vom 29.12.2026.
-- **Offen:** Der Text des Produkts «Team» im bestehenden Stripe-Konto muss von Hand an die Preisliste angepasst werden, das Skript ändert vorhandene Produkte nicht.
 - **Entscheid Vince:** Ein zweites Team lässt sich in der App weder auswählen noch löschen, Preise und Einstellungen verwenden immer das erste. Mehrere Teams, Zugang für Co-Trainer und Änderungsprotokoll sind darum aus dem Team-Tarif gestrichen, bis es sie gibt. KI-Import und MCP gehören zum Team-Tarif, stehen aber nicht auf der Preisliste.
 - **Bekannt, nicht geändert:** Ein Standard, der von früher auf «Am Spieltag» steht, bleibt so; einmal in einen Spieltag aufnehmen und wieder entfernen stellt ihn zurück. Bei 28 Speicherknöpfen kann ein sehr schneller zweiter Klick zweimal speichern. Scheitert das Speichern in der Kaderliste, fehlt eine Meldung.
 
@@ -43,7 +47,7 @@
 - **Mitbehoben:** Ein Resultat auf der Teamseite konnte die Zeichnung mit einem bis zu fünf Minuten alten Stand überschreiben.
 - **Geprüft** mit erfundenen Daten: CI-Tests, Datenbanktests und Pilotdurchlauf gegen lokales PostgreSQL, Browsertests bei 390, 820 und 1280 Pixeln. Am gebauten Server: Links, Schreiblimit, zwei Geräte, verlorene Antwort, abgelaufene Anmeldung, zweite Person im selben Browser, Neuladen, Schliessen des Tabs und Wechsel in eine andere App. Dazu unabhängige Prüfungen von Server und Editor. Der Test zum Fotoimport ist unter hoher Last manchmal rot, allein grün: In `AiDraftImport.tsx` läuft der Fokus auf «Entwurf prüfen» manchmal vor dem Bildaufbau. Mit den 32 Befunden behoben.
 - **Nicht geprüft:** Stripe-Testmodus, echte Handys, Bildschirmtastatur und Safari.
-- **Offen:** Im Stripe-Testmodus den Tarifwechsel bei offenem Checkout abnehmen und im Livemodus das Kundenportal prüfen, die Einstellungen führen jetzt auch bei offener Zahlung dorthin. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert.
+- **Bekannt:** Die Einstellungen führen auch bei offener Zahlung ins Kundenportal. Das Schreiblimit zählt je Serverprozess. Wer am iPhone den Tab innert zwei Sekunden nach dem letzten Strich oder während eines Speicherns schliesst, kann diesen Strich verlieren: Safari meldet das Schliessen nicht zuverlässig ([WebKit 199854](https://bugs.webkit.org/show_bug.cgi?id=199854)). Meldet sich in einem zweiten Tab jemand anders an, schreibt ein offener Editor wie bisher unter dem neuen Konto weiter, ausser ein Speichern ist vorher gescheitert.
 
 ## Gratistarif: Quiz für einen Standard · 22.12.2026
 

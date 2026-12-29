@@ -18,7 +18,7 @@
 - Spielerlinks stehen beim Teilen und unter «Spieltage» und lassen sich widerrufen. Ein passender Link wird wieder angezeigt und zählt nicht nochmals zum Limit. Mit einem gelöschten Spieltag enden auch seine Links.
 - Ersatzspieler lassen sich löschen. Beim Bezahlen lässt sich der Plan noch wechseln.
 
-## Gratistarif: Quiz für einen Standard · 28.12.2026
+## Gratistarif: Quiz für einen Standard · Dezember 2026
 
 - Im Gratistarif gibt es das Quiz für den ältesten freigegebenen Standard. Weitere Quiz, Wechselvorschau und PDF-Export gehören zu Solo Coach.
 - Teams, die vor dem 1. Januar 2027 angelegt wurden, behalten alle Funktionen bis 31. Januar 2027 und sehen die Änderung vorher in der App.
