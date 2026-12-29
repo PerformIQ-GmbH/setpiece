@@ -356,6 +356,53 @@ test('Wechsel im Spiel übernimmt alle Rollen, ein gescheiterter Teil bleibt off
   await context.close();
 });
 
+for (const width of [390, 1280]) test(`Gegenspieler zuordnen, Aufgebot ändern und beim Wechsel übergeben (${width})`, async () => {
+  const { context, page, state } = await open(matchPath, { width, pieceChanges: { title: 'Abwehr Ecke', category: 'defensive_corner_left' } });
+  const card = page.getByTestId('matchday-marking');
+  const number = name => card.getByLabel(`Nummer des Gegenspielers für ${name} Muster`), hint = name => card.getByLabel(`Hinweis für ${name} Muster`);
+  const save = card.getByRole('button', { name: 'Gegenspieler speichern' });
+  const squads = () => state.writes.filter(w => w.method === 'PATCH').map(w => w.body.squad);
+  await number('Robin').waitFor();
+  assert.equal(await card.getByRole('listitem').count(), 2, 'nur wer in der Abwehr eine Rolle hat');
+  assert.ok(await save.isDisabled());
+  await hint('Robin').fill('kopfballstark');
+  await card.getByText('Jeder Gegenspieler braucht eine Nummer von 1 bis 99.').waitFor();
+  await number('Robin').fill('9');
+  await number('Kim').fill('4');
+  // Ungespeicherte Schützen überstehen das Speichern der Gegenspieler.
+  await page.getByTestId('taker-penalty-0').selectOption('p2');
+  await save.click();
+  await card.getByText('Gegenspieler gespeichert.').waitFor();
+  assert.deepEqual(squads(), [{ starters: ['p1', 'p2'], bench: ['p3', 'p4'], marking: [{ playerId: 'p1', number: 9, hint: 'kopfballstark' }, { playerId: 'p2', number: 4 }] }]);
+  await card.evaluate(element => element.scrollIntoView());
+  await shot(page, `gegenspieler-${width}`);
+  assert.equal(await page.getByTestId('taker-penalty-0').inputValue(), 'p2');
+  await page.getByTestId('save-squad').click();
+  await page.getByTestId('squad-saved-indicator').waitFor();
+  assert.deepEqual(squads()[1].marking, squads()[0].marking, 'das Aufgebot behält die Gegenspieler');
+
+  const absences = page.getByTestId('matchday-absences');
+  await absences.getByLabel('Spieler raus').selectOption('p1');
+  await absences.getByLabel('Spieler rein').selectOption('p3');
+  await absences.getByRole('button', { name: 'Wechsel speichern' }).click();
+  await absences.getByText('1 Rolle getauscht. Der Gegenspieler ist mit übergeben.').waitFor();
+  await card.getByText('#3 Sascha Muster').waitFor();
+  assert.deepEqual([await number('Sascha').inputValue(), await hint('Sascha').inputValue()], ['9', 'kopfballstark']);
+  await absences.getByRole('button', { name: /Ursprüngliche Besetzung/ }).click();
+  await absences.getByText('1 Rolle zurückgestellt. Der Gegenspieler ist mit übergeben.').waitFor();
+  assert.deepEqual(squads().at(-1).marking, squads()[0].marking);
+  assert.ok(await page.evaluate(width => document.documentElement.scrollWidth <= width, width), 'kein horizontaler Überlauf');
+  assert.deepEqual(state.pageErrors, []);
+  await context.close();
+});
+
+test('Ohne Standard in der Abwehr gibt es keine Gegenspieler', async () => {
+  const { context, page } = await open(matchPath);
+  await page.getByTestId('matchday-absences').waitFor();
+  assert.equal(await page.getByTestId('matchday-marking').count(), 0);
+  await context.close();
+});
+
 test('Planlimit bei Spieltagen und Spielern erscheint im Formular', async () => {
   const matchdays = await open(`${team}/matchdays`, { createFailure: planLimit('matchdays', 2), width: 390 });
   await matchdays.page.getByRole('button', { name: 'Neuer Spieltag' }).click();

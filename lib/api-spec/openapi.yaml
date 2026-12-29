@@ -2322,6 +2322,25 @@ components:
               maxItems: 3
               items:
                 type: string
+        marking:
+          type: array
+          description: Which opponent a player marks in this match, for every set piece defended.
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/MatchdayMarking"
+    MatchdayMarking:
+      type: object
+      required: [playerId, number]
+      properties:
+        playerId:
+          type: string
+        number:
+          type: integer
+          minimum: 1
+          maximum: 99
+        hint:
+          type: string
+          maxLength: 60
     Matchday:
       type: object
       required: [id, teamId, title, createdAt, updatedAt]
@@ -2837,6 +2856,11 @@ components:
                   - type: 'null'
               quizAvailable:
                 type: boolean
+              marking:
+                description: The opponent this player marks. Only through a matchday link and only for a set piece defended.
+                oneOf:
+                  - $ref: "#/components/schemas/PlayerMarking"
+                  - type: 'null'
 
               publishedVersion:
                 type: string
@@ -2849,6 +2873,14 @@ components:
                 items:
                   $ref: "#/components/schemas/PlayerVariantTask"
 
+    PlayerMarking:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: integer
+        hint:
+          type: string
     PlayerVariantTask:
       type: object
       required: [id, playerId, setPieceId, roleId, variantId, variantName, contentVersion, status, playerRole, boardData, required]

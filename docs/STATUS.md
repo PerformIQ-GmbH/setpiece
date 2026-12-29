@@ -1,5 +1,14 @@
 # Status · SETPIECE
 
+## Gegenspieler zuordnen · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.
+- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration: Die Zuordnung steht in `matchdays.squad.marking`.
+- **Regeln:** eine Zuordnung pro Spiel für alle Standards in der Abwehr. `GET /p/:token/player/:id` liefert nur den eigenen Gegenspieler und nur bei einem Link mit `matchdayScope`.
+- **Livegang:** Server und Oberfläche zusammen ausliefern. Ein offener Tab der alten Version löscht die Zuordnung, wenn er das Aufgebot speichert.
+- **Regression** mit erfundenen Daten: `app-db.test.mjs` (Sichtbarkeit), `matchday-flows.test.mjs`, `player-flows.test.mjs`, `scripts/tests/marking.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Ausfälle und Wechsel am Spieltag · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Gegenspieler zuordnen · 29.12.2026
+
+- Am Spieltag lässt sich pro Spieler in der Abwehr festhalten, welche Nummer des Gegners er deckt, mit einem kurzen Hinweis wie «kopfballstark».
+- Der Spieler sieht «Du deckst: Nr. 9» bei seinen Standards in der Abwehr, nur seinen eigenen Gegenspieler und nur über den Link dieses Spieltags.
+- Übernimmt bei einem Ausfall oder Wechsel jemand die Rolle, geht der Gegenspieler mit.
+
 ## Ausfälle und Wechsel am Spieltag · 29.12.2026
 
 - Der Spieltag zeigt Rollen, deren Spieler verletzt, gesperrt, inaktiv oder nicht im Aufgebot ist, und schlägt Ersatz vor. Alle Vorschläge lassen sich zusammen übernehmen.

@@ -577,10 +577,26 @@ export type MatchdaySquadTakers = {
   directFreeKick: string[];
 };
 
+export interface MatchdayMarking {
+  playerId: string;
+  /**
+   * @minimum 1
+   * @maximum 99
+   */
+  number: number;
+  /** @maxLength 60 */
+  hint?: string;
+}
+
 export interface MatchdaySquad {
   starters: string[];
   bench: string[];
   takers?: MatchdaySquadTakers;
+  /**
+   * Which opponent a player marks in this match, for every set piece defended.
+   * @maxItems 30
+   */
+  marking?: MatchdayMarking[];
 }
 
 export interface Matchday {
@@ -926,6 +942,11 @@ export interface PlayerReadinessStatus {
   roleName?: string;
 }
 
+export interface PlayerMarking {
+  number: number;
+  hint?: string;
+}
+
 export type PlayerVariantTaskBoardData = { [key: string]: unknown };
 
 export interface PlayerVariantTask {
@@ -964,6 +985,8 @@ export type PlayerSpecificViewDataSetPiecesItem = {
   playerRole?: SetPieceRole | null;
   readiness?: PlayerReadinessStatus | null;
   quizAvailable?: boolean;
+  /** The opponent this player marks. Only through a matchday link and only for a set piece defended. */
+  marking?: PlayerMarking | null;
   publishedVersion?: string;
   requiredVariantIds?: string[];
   tasks?: PlayerVariantTask[];
