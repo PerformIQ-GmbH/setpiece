@@ -504,7 +504,7 @@ describe('Arbeit im Editor geht nicht verloren', { concurrency: 3 }, () => {
 
   test('ein Resultat auf der Teamseite setzt die Zeichnung nicht zurück', async () => {
     const { context, page, server } = await open(team);
-    const goal = page.getByRole('button', { name: 'Log goal for Ecke Alpha' });
+    const goal = page.getByRole('button', { name: 'Tor: Ecke Alpha' });
     await goal.waitFor();
     await page.getByRole('link', { name: 'Ecke Alpha' }).click();
     await draw(page, 'Eine Hand');

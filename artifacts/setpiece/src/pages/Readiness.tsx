@@ -1,4 +1,6 @@
 import { localText } from '@/lib/frEditor';
+import { DATE_LOCALE } from '@/lib/i18n';
+import { tagLabel } from '@/lib/roleSuitability';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
 import { PlanNotice, usePdfGate } from '@/components/PlanNotice';
@@ -7,7 +9,7 @@ import { useGetTeam, useGetReadinessDashboard, useListMatchdays, useListSetPiece
 import type { ReadinessDashboardPlayersItem, PlayerReadinessStatus } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/StatusBadge';
+import { StatusBadge, statusLabel } from '@/components/StatusBadge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { Eye, EyeOff, CheckCircle2, AlertTriangle, Users, Filter, BellRing, Printer, Loader2 } from 'lucide-react';
@@ -90,8 +92,8 @@ export default function Readiness() {
       const pdf = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a4' });
 
       const teamName = team?.name || localText("Team", "Équipe");
-      const generatedStamp = new Date().toLocaleString();
-      const dateLabel = new Date().toLocaleDateString('en-GB', {
+      const generatedStamp = new Date().toLocaleString(DATE_LOCALE);
+      const dateLabel = new Date().toLocaleDateString(DATE_LOCALE, {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
       });
 
@@ -169,9 +171,9 @@ export default function Readiness() {
         pdf.setTextColor(inkDark[0], inkDark[1], inkDark[2]);
         pdf.text(pdf.splitTextToSize(name, cols[0].w - 4)[0], cols[0].x + 2, y);
         pdf.setTextColor(60, 60, 60);
-        pdf.text(worstStatus.replace(/_/g, ' '), cols[1].x + 2, y);
-        pdf.text(r.length ? `${readyCount}/${r.length} ready` : '—', cols[2].x + 2, y);
-        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString() : r.length ? localText("Never", "Jamais") : '—', cols[3].x + 2, y);
+        pdf.text(statusLabel(worstStatus), cols[1].x + 2, y);
+        pdf.text(r.length ? `${readyCount}/${r.length} ${localText('ready', 'prêts')}` : '—', cols[2].x + 2, y);
+        pdf.text(lastOpened ? new Date(lastOpened).toLocaleDateString(DATE_LOCALE) : r.length ? localText("Never", "Jamais") : '—', cols[3].x + 2, y);
         pdf.text(r.length ? String(totalViews) : '—', cols[4].x + 2, y);
         y += 8;
       });
@@ -191,8 +193,8 @@ export default function Readiness() {
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(140, 140, 140);
-        pdf.text(`Generated ${generatedStamp}`, MARGIN, PH - FOOTER_H + 5);
-        pdf.text(`Page ${i} of ${pageCount}`, PW - MARGIN, PH - FOOTER_H + 5, { align: 'right' });
+        pdf.text(`${localText('Generated', 'Créé le')} ${generatedStamp}`, MARGIN, PH - FOOTER_H + 5);
+        pdf.text(`${localText('Page', 'Page')} ${i} / ${pageCount}`, PW - MARGIN, PH - FOOTER_H + 5, { align: 'right' });
       }
 
       pdf.save(`${teamName.replace(/\s+/g, '-')}-readiness.pdf`);
@@ -319,7 +321,7 @@ export default function Readiness() {
                     {p.tags && p.tags.length > 0 && (
                       <div className="flex gap-1 mt-0.5">
                         {p.tags.slice(0, 2).map(t => (
-                          <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{t.replace(/_/g, ' ')}</span>
+                          <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{tagLabel(t)}</span>
                         ))}
                       </div>
                     )}
@@ -328,8 +330,8 @@ export default function Readiness() {
                 <StatusBadge status={worstStatus} />
               </div>
               {r.length > 0 && <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
-                <span>{readyCount}/{r.length} ready</span>
-                <span>{lastOpened ? new Date(lastOpened).toLocaleDateString() : localText("Never opened", "Jamais ouvert")}</span>
+                <span>{readyCount}/{r.length} {localText('ready', 'prêts')}</span>
+                <span>{lastOpened ? new Date(lastOpened).toLocaleDateString(DATE_LOCALE) : localText("Never opened", "Jamais ouvert")}</span>
               </div>}
             </motion.div>
           );
@@ -386,7 +388,7 @@ export default function Readiness() {
                           {p.tags && p.tags.length > 0 && (
                             <div className="flex gap-1 mt-0.5">
                               {p.tags.slice(0, 2).map(t => (
-                                <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{t.replace(/_/g, ' ')}</span>
+                                <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{tagLabel(t)}</span>
                               ))}
                             </div>
                           )}
@@ -396,7 +398,7 @@ export default function Readiness() {
                     <td className="px-4 py-3">
                       {total > 0 ? (
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">{readyCount}/{total} ready</span>
+                          <span className="text-xs text-muted-foreground">{readyCount}/{total} {localText('ready', 'prêts')}</span>
                           <StatusBadge status={worstStatus} />
                         </div>
                       ) : (
@@ -404,11 +406,11 @@ export default function Readiness() {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="text-xs text-muted-foreground">{r.length} piece{r.length !== 1 ? 's' : ''}</span>
+                      <span className="text-xs text-muted-foreground">{r.length}</span>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-xs text-muted-foreground">
-                        {lastOpened ? new Date(lastOpened).toLocaleDateString() : total ? localText("Never", "Jamais") : '—'}
+                        {lastOpened ? new Date(lastOpened).toLocaleDateString(DATE_LOCALE) : total ? localText("Never", "Jamais") : '—'}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -464,8 +466,8 @@ export default function Readiness() {
                       </div>
                       {task.variantId && <p className="mb-2 text-xs text-primary">{task.variantName || task.variantId} · Rolle: {task.roleName || task.roleId}</p>}
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} views</span>
-                        <span>{rd.lastOpenedAt ? `Last opened ${new Date(rd.lastOpenedAt).toLocaleDateString()}` : localText("Never opened", "Jamais ouvert")}</span>
+                        <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} {localText('views', 'vues')}</span>
+                        <span>{rd.lastOpenedAt ? `${localText('Last Opened', 'Dernière consultation')} ${new Date(rd.lastOpenedAt).toLocaleDateString(DATE_LOCALE)}` : localText("Never opened", "Jamais ouvert")}</span>
                       </div>
                     </div>;
                   })}

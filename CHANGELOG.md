@@ -1,5 +1,10 @@
 # Änderungen
 
+## App durchgehend auf Deutsch · 29.12.2026
+
+- Spieltag, Kader, Aufgabenverständnis, Einstellungen, Rückfragen und Hinweise im Editor standen teilweise auf Englisch und sind jetzt deutsch, auch auf dem PDF-Ausdruck. Datumsangaben folgen der Sprache.
+- Auf dem Handy verdecken die Knöpfe auf der Spieltagsseite den Titel nicht mehr. Die Seite «nicht gefunden» ist wieder lesbar.
+
 ## Handskizzen und Claude-Verbindung · 29.12.2026
 
 - «Mit KI importieren» liest neben Ecken auch Freistösse und Einwürfe. Bei Einwürfen zeigt die Vorschau das ganze Feld.

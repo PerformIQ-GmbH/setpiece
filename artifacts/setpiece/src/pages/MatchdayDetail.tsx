@@ -1,4 +1,6 @@
 import { localText } from '@/lib/frEditor';
+import { DATE_LOCALE } from '@/lib/i18n';
+import { categoryLabel } from '@/lib/templateLabels';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { CoachLayout } from '@/components/Layout';
@@ -242,9 +244,9 @@ export default function MatchdayDetail() {
       const teamName = team?.name || localText("Team", "Équipe");
       const matchTitle = matchday.title || localText("Match Pack", "Dossier de match");
       const matchDate = matchday.date
-        ? new Date(matchday.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        ? new Date(matchday.date).toLocaleDateString(DATE_LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : '';
-      const generatedStamp = new Date().toLocaleString();
+      const generatedStamp = new Date().toLocaleString(DATE_LOCALE);
       const brandGreen: [number, number, number] = [16, 185, 129];
       const inkDark: [number, number, number] = [20, 28, 22];
 
@@ -303,7 +305,7 @@ export default function MatchdayDetail() {
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(16);
         pdf.setTextColor(80, 80, 80);
-        pdf.text(`vs ${matchday.opponent}`, MARGIN, coverY);
+        pdf.text(`${localText('vs', 'contre')} ${matchday.opponent}`, MARGIN, coverY);
         coverY += 8;
       }
       if (matchDate) {
@@ -391,7 +393,7 @@ export default function MatchdayDetail() {
         pdf.setFontSize(10);
         pdf.setTextColor(60, 60, 60);
         pieces.slice(0, 8).forEach((sp, i) => {
-          pdf.text(`${i + 1}.  ${contents[i]?.title ?? sp.title}  ·  ${sp.category.replace(/_/g, ' ')}`, MARGIN, tocY);
+          pdf.text(`${i + 1}.  ${contents[i]?.title ?? sp.title}  ·  ${categoryLabel(sp.category)}`, MARGIN, tocY);
           tocY += 5;
         });
       }
@@ -409,17 +411,18 @@ export default function MatchdayDetail() {
         addPage('p');
 
         // Section header.
-        pdf.setFillColor(brandGreen[0], brandGreen[1], brandGreen[2]);
-        pdf.roundedRect(MARGIN, 18, 26, 7, 1.5, 1.5, 'F');
+        const category = categoryLabel(sp.category).toUpperCase();
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(8);
+        pdf.setFillColor(brandGreen[0], brandGreen[1], brandGreen[2]);
+        pdf.roundedRect(MARGIN, 18, pdf.getTextWidth(category) + 6, 7, 1.5, 1.5, 'F');
         pdf.setTextColor(255, 255, 255);
-        pdf.text(sp.category.replace(/_/g, ' ').toUpperCase(), MARGIN + 13, 23, { align: 'center' });
+        pdf.text(category, MARGIN + 3, 23);
 
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(11);
         pdf.setTextColor(150, 150, 150);
-        pdf.text(`SET PIECE ${pi + 1} OF ${pieces.length}`, PW_P - MARGIN, 23, { align: 'right' });
+        pdf.text(`${localText('SET PIECE', 'COMBINAISON')} ${pi + 1} ${localText('OF', 'SUR')} ${pieces.length}`, PW_P - MARGIN, 23, { align: 'right' });
 
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(26);
@@ -545,7 +548,7 @@ export default function MatchdayDetail() {
             pdf.text(title.toUpperCase(), MARGIN, 14);
             pdf.setFont('helvetica', 'normal');
             pdf.setTextColor(120, 120, 120);
-            pdf.text(sp.category.replace(/_/g, ' ').toUpperCase(), PW_L - MARGIN, 14, { align: 'right' });
+            pdf.text(categoryLabel(sp.category).toUpperCase(), PW_L - MARGIN, 14, { align: 'right' });
 
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(18);
@@ -588,8 +591,8 @@ export default function MatchdayDetail() {
         pdf.setFontSize(8);
         pdf.setTextColor(140, 140, 140);
         pdf.text(`${teamName}  ·  ${matchTitle}`, MARGIN, h - 5);
-        pdf.text(`Page ${p} / ${total}`, w / 2, h - 5, { align: 'center' });
-        pdf.text(`Generated ${generatedStamp}`, w - MARGIN, h - 5, { align: 'right' });
+        pdf.text(`${localText('Page', 'Page')} ${p} / ${total}`, w / 2, h - 5, { align: 'center' });
+        pdf.text(`${localText('Generated', 'Créé le')} ${generatedStamp}`, w - MARGIN, h - 5, { align: 'right' });
       }
 
       pdf.save(`${team?.name || 'team'}_${matchday.title}_matchpack.pdf`);
@@ -775,9 +778,9 @@ export default function MatchdayDetail() {
   const packSteps = [
     { key: 'squad', label: localText("Squad selected", "Effectif sélectionné"), done: hasSquad, open: hasSquad ? null : localText("Squad not set", "Effectif à définir") },
     { key: 'pieces', label: localText("Set pieces added", "Combinaisons ajoutées"), done: hasPieces, open: hasPieces ? null : localText("No set pieces", "Aucune combinaison") },
-    { key: 'roles', label: localText("Roles assigned", "Rôles attribués"), done: rolesComplete, open: rolesComplete ? null : (totalRolesAll === 0 ? localText("No roles yet", "Aucun rôle") : `${openRoles} role${openRoles === 1 ? '' : 's'} open`) },
+    { key: 'roles', label: localText("Roles assigned", "Rôles attribués"), done: rolesComplete, open: rolesComplete ? null : (totalRolesAll === 0 ? localText("No roles yet", "Aucun rôle") : `${openRoles} ${openRoles === 1 ? localText('open role', 'rôle à attribuer') : localText('open roles', 'rôles à attribuer')}`) },
     { key: 'shared', label: localText("Player pack shared", "Dossier partagé"), done: isShared, open: isShared ? null : localText("Not shared", "Non partagé") },
-    { key: 'readiness', label: localText("Readiness", "Préparation"), done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? localText("No set pieces", "Aucune combinaison") : `${notReadyCount} not ready`) },
+    { key: 'readiness', label: localText("Readiness", "Préparation"), done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? localText("No set pieces", "Aucune combinaison") : `${notReadyCount} ${localText('not ready', 'pas encore prêts')}`) },
   ];
   const completedSteps = packSteps.filter(s => s.done).length;
   const packPercent = Math.round((completedSteps / packSteps.length) * 100);
@@ -785,18 +788,18 @@ export default function MatchdayDetail() {
 
   return (
     <CoachLayout teamId={teamId} teamName={team?.name}>
-      <div className="flex items-center gap-4 mb-8">
+      <div className="flex flex-wrap md:flex-nowrap items-center gap-4 mb-8">
         <Link href={`/teams/${teamId}/matchdays`}>
           <Button variant="ghost" size="icon" aria-label={localText("Zurück zu den Spieltagen", "Retour aux matchs")} className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div className="flex-1 min-w-0">
           <h1 className="text-2xl font-display font-bold text-white truncate">{matchday?.title}</h1>
           <p className="text-muted-foreground text-sm">
-            {matchday?.opponent ? `vs ${matchday.opponent}` : ''}
-            {matchday?.date && ` · ${new Date(matchday.date).toLocaleDateString()}`}
+            {matchday?.opponent ? `${localText('vs', 'contre')} ${matchday.opponent}` : ''}
+            {matchday?.date && ` · ${new Date(matchday.date).toLocaleDateString(DATE_LOCALE)}`}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto md:shrink-0">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button size="sm" variant="outline" disabled={exportingPDF} data-tutorial="print" className="rounded-xl">
@@ -830,7 +833,7 @@ export default function MatchdayDetail() {
               <div className="min-w-0">
                 <p className="section-label">{localText("Matchday Pack Readiness", "Préparation du dossier de match")}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  {completedSteps} of {packSteps.length} steps complete
+                  {completedSteps} {localText('of', 'sur')} {packSteps.length} {localText('steps complete', 'étapes terminées')}
                   {openItems.length > 0 && (
                     <> · <span className="text-amber-400">{openItems.join(' · ')}</span></>
                   )}
@@ -939,7 +942,7 @@ export default function MatchdayDetail() {
                           isOffensive ? 'bg-primary/10 text-primary border-primary/25' : 'bg-sky-500/10 text-sky-400 border-sky-500/25'
                         )}>{isOffensive ? localText("Off", "Att.") : localText("Def", "Déf.")}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground capitalize truncate mt-0.5">{sp.category.replace(/_/g, ' ')}</p>
+                      <p className="text-xs text-muted-foreground truncate mt-0.5">{categoryLabel(sp.category)}</p>
                     </div>
 
                     {/* Assigned roles fraction */}
@@ -957,7 +960,7 @@ export default function MatchdayDetail() {
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-400 text-right">
                           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                          {missing > 0 ? `${missing} missing` : (totalRoles === 0 ? localText("No roles", "Aucun rôle") : localText("In progress", "En cours"))}
+                          {missing > 0 ? `${missing} ${localText('missing', 'à attribuer')}` : (totalRoles === 0 ? localText("No roles", "Aucun rôle") : localText("In progress", "En cours"))}
                         </span>
                       )}
                     </div>
@@ -998,7 +1001,7 @@ export default function MatchdayDetail() {
                 <button key={sp.id} onClick={() => handleAdd(sp.id)} disabled={addToMatchday.isPending} className="w-full flex items-center justify-between p-4 rounded-xl bg-white/[0.03] border border-white/[0.06] hover:border-primary/30 hover:bg-white/[0.05] transition-all text-left active:scale-[0.99]">
                   <div>
                     <p className="font-semibold text-sm text-white">{sp.title}</p>
-                    <p className="text-xs text-muted-foreground capitalize mt-0.5">{sp.category.replace(/_/g, ' ')}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">{categoryLabel(sp.category)}</p>
                   </div>
                   <StatusBadge status={sp.status} />
                 </button>
@@ -1063,11 +1066,11 @@ export default function MatchdayDetail() {
                   className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm focus:border-primary/40 focus:ring-2 focus:ring-primary/20 outline-none transition-all"
                 >
                   <option value="">{localText("No expiry", "Sans expiration")}</option>
-                  <option value="1">1 hour</option>
-                  <option value="6">6 hours</option>
-                  <option value="24">24 hours</option>
-                  <option value="48">48 hours</option>
-                  <option value="168">1 week</option>
+                  <option value="1">{localText("1 hour", "1 heure")}</option>
+                  <option value="6">{localText("6 hours", "6 heures")}</option>
+                  <option value="24">{localText("24 hours", "24 heures")}</option>
+                  <option value="48">{localText("48 hours", "48 heures")}</option>
+                  <option value="168">{localText("1 week", "1 semaine")}</option>
                 </select>
               </div>
 

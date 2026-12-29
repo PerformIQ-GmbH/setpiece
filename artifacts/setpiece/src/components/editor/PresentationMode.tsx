@@ -4,6 +4,7 @@ import { QuickLegend } from './QuickLegend';
 import { cn } from '@/lib/utils';
 import { X, Play, Pause, RotateCcw, ChevronLeft, ChevronRight, Info, Maximize } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { categoryLabel } from '@/lib/templateLabels';
 
 interface PresentationModeProps {
   title: string;
@@ -107,7 +108,7 @@ export function PresentationMode({ title, category, children }: PresentationMode
         <div className="flex items-center gap-3">
           <div>
             <h1 className="font-display font-bold text-lg text-white">{title}</h1>
-            <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{category.replace(/_/g, ' ')}</p>
+            <p className="text-[10px] text-muted-foreground uppercase tracking-wider">{categoryLabel(category)}</p>
           </div>
         </div>
 

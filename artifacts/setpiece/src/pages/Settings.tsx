@@ -100,7 +100,7 @@ export default function Settings() {
           <Card className="bg-card border-border mb-6">
             <CardContent className="p-6">
               <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                <User className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Compte' : 'Account'}
+                <User className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Compte' : t('Account')}
               </h2>
               <div className="flex items-center gap-4">
                 {auth?.user?.profileImageUrl
@@ -122,11 +122,11 @@ export default function Settings() {
             <Card className="bg-card border-border mb-6">
               <CardContent className="p-6">
                 <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                  <CreditCard className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Abonnement' : 'Subscription'}
+                  <CreditCard className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Abonnement' : t('Subscription')}
                 </h2>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Offre actuelle' : 'Current Plan'}</p>
+                    <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Offre actuelle' : t('Current Plan')}</p>
                     <p className="text-lg font-bold text-white">{localPlan(teamPlanLabel(team))}</p>
                     {team.complimentaryAccess?.active && <p className="text-sm text-muted-foreground">
                       {LANG === 'fr' ? 'Accès gratuit' : 'Gratiszugang'} {localPlan(tierLabel(team.complimentaryAccess.tier))} {team.complimentaryAccess.expiresAt
@@ -161,12 +161,12 @@ export default function Settings() {
                         }}
                       >
                         {portalLoading ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <ExternalLink className="h-4 w-4 mr-1" />}
-                        {LANG === 'fr' ? 'Gérer l’abonnement' : 'Manage Subscription'}
+                        {LANG === 'fr' ? 'Gérer l’abonnement' : t('Manage Subscription')}
                       </Button>
                     )}
                     {(team.tier === 'free' || !team.stripeCustomerId) && (
                       <Button variant="outline" onClick={() => { window.location.href = `${BASE}pricing`; }}>
-                        {LANG === 'fr' ? 'Changer d’offre' : 'Upgrade Plan'}
+                        {LANG === 'fr' ? 'Changer d’offre' : t('Upgrade Plan')}
                       </Button>
                     )}
                   </div>
@@ -181,34 +181,34 @@ export default function Settings() {
           <Card className="bg-card border-border mb-6">
             <CardContent className="p-6">
               <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                <Smartphone className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Installer l’application' : 'Install App'}
+                <Smartphone className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Installer l’application' : t('Install App')}
               </h2>
               {isInstalled ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'SETPIECE est installé sur cet appareil.' : 'SETPIECE is installed on this device.'}</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'SETPIECE est installé sur cet appareil.' : t('SETPIECE is installed on this device.')}</p>
                   <Button className="w-full" disabled>
-                    <CheckCircle2 className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Application installée' : 'App Installed'}
+                    <CheckCircle2 className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Application installée' : t('App Installed')}
                   </Button>
                 </div>
               ) : canInstall ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Installe SETPIECE sur ton appareil pour y accéder directement comme à une application.' : 'Install SETPIECE on your device for quick access and an app-like experience.'}</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Installe SETPIECE sur ton appareil pour y accéder directement comme à une application.' : t('Install SETPIECE on your device for quick access and an app-like experience.')}</p>
                   <Button className="w-full" onClick={triggerInstall}>
-                    <Download className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Installer SETPIECE' : 'Install SETPIECE'}
+                    <Download className="h-4 w-4 mr-2" /> {LANG === 'fr' ? 'Installer SETPIECE' : t('Install SETPIECE')}
                   </Button>
                 </div>
               ) : isSafari ? (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE sur ton appareil :' : 'To install SETPIECE on your device:'}</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE sur ton appareil :' : t('To install SETPIECE on your device:')}</p>
                   <ol className="text-sm text-muted-foreground space-y-1.5 list-decimal list-inside">
-                    <li>{LANG === 'fr' ? 'Appuie sur le bouton' : 'Tap the'} <span className="text-white font-medium">{LANG === 'fr' ? 'Partager' : 'Share'}</span> {LANG === 'fr' ? 'dans la barre d’outils de Safari' : "button in Safari's toolbar"}</li>
-                    <li>{LANG === 'fr' ? 'Fais défiler et choisis' : 'Scroll down and tap'} <span className="text-white font-medium">{LANG === 'fr' ? 'Sur l’écran d’accueil' : 'Add to Home Screen'}</span></li>
-                    <li>{LANG === 'fr' ? 'Appuie sur' : 'Tap'} <span className="text-white font-medium">{LANG === 'fr' ? 'Ajouter' : 'Add'}</span> {LANG === 'fr' ? 'pour confirmer' : 'to confirm'}</li>
+                    <li>{LANG === 'fr' ? 'Appuie sur le bouton' : t('Tap the')} <span className="text-white font-medium">{LANG === 'fr' ? 'Partager' : t('Share')}</span> {LANG === 'fr' ? 'dans la barre d’outils de Safari' : t("button in Safari's toolbar")}</li>
+                    <li>{LANG === 'fr' ? 'Fais défiler et choisis' : t('Scroll down and tap')} <span className="text-white font-medium">{LANG === 'fr' ? 'Sur l’écran d’accueil' : t('Add to Home Screen')}</span></li>
+                    <li>{LANG === 'fr' ? 'Appuie sur' : t('Tap')} <span className="text-white font-medium">{LANG === 'fr' ? 'Ajouter' : t('Add')}</span> {LANG === 'fr' ? 'pour confirmer' : t('to confirm')}</li>
                   </ol>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE, ouvre ce site dans Chrome ou Edge et cherche l’option d’installation dans le menu du navigateur ou la barre d’adresse.' : "To install SETPIECE, open this site in Chrome or Edge, then look for the install option in your browser's menu or address bar."}</p>
+                  <p className="text-sm text-muted-foreground">{LANG === 'fr' ? 'Pour installer SETPIECE, ouvre ce site dans Chrome ou Edge et cherche l’option d’installation dans le menu du navigateur ou la barre d’adresse.' : t("To install SETPIECE, open this site in Chrome or Edge, then look for the install option in your browser's menu or address bar.")}</p>
                 </div>
               )}
             </CardContent>
@@ -220,39 +220,39 @@ export default function Settings() {
             <Card className="bg-card border-border">
               <CardContent className="p-6">
                 <h2 className="font-display font-bold text-base text-white flex items-center gap-2 mb-4">
-                  <Palette className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Identité visuelle de l’équipe' : 'Team Branding'}
+                  <Palette className="h-4 w-4 text-primary" /> {LANG === 'fr' ? 'Identité visuelle de l’équipe' : t('Team Branding')}
                 </h2>
                 <form onSubmit={handleSave} className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’équipe' : 'Team Name'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’équipe' : t('Team Name')}</label>
                       <input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom du club' : 'Club Name'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom du club' : t('Club Name')}</label>
                       <input value={form.clubName} onChange={e => setForm({...form, clubName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’entraîneur' : 'Coach Name'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’entraîneur' : t('Coach Name')}</label>
                       <input value={form.coachName} onChange={e => setForm({...form, coachName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'URL du logo' : 'Logo URL'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'URL du logo' : t('Logo URL')}</label>
                       <input value={form.logoUrl} onChange={e => setForm({...form, logoUrl: e.target.value})} placeholder="https://..." className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur principale' : 'Primary Color'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur principale' : t('Primary Color')}</label>
                       <div className="flex gap-2">
                         <input type="color" value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
                         <input value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur secondaire' : 'Secondary Color'}</label>
+                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')}</label>
                       <div className="flex gap-2">
                         <input type="color" value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
                         <input value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
@@ -260,7 +260,7 @@ export default function Settings() {
                     </div>
                   </div>
                   <Button type="submit" className="w-full" disabled={updateTeam.isPending}>
-                    {saved ? (LANG === 'fr' ? 'Enregistré !' : 'Saved!') : updateTeam.isPending ? (LANG === 'fr' ? 'Enregistrement…' : 'Saving...') : (LANG === 'fr' ? 'Enregistrer les modifications' : 'Save Changes')}
+                    {saved ? (LANG === 'fr' ? 'Enregistré !' : t('Saved!')) : updateTeam.isPending ? (LANG === 'fr' ? 'Enregistrement…' : t('Saving...')) : (LANG === 'fr' ? 'Enregistrer les modifications' : t('Save Changes'))}
                   </Button>
                 </form>
               </CardContent>

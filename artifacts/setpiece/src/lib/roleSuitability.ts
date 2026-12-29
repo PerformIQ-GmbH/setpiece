@@ -10,6 +10,7 @@
  * the UI to render the server's verdicts.
  */
 
+import { localText } from './frEditor.ts';
 import type {
   RoleClass as GeneratedRoleClass,
   SuitabilityBadge as GeneratedSuitabilityBadge,
@@ -19,25 +20,25 @@ export type RoleClass = GeneratedRoleClass;
 export type SuitabilityBadge = GeneratedSuitabilityBadge;
 
 export const ROLE_CLASS_LABELS: Record<RoleClass, string> = {
-  delivery: 'Delivery',
-  aerial_target: 'Aerial target',
-  defensive_marker: 'Defensive marker',
-  rest_defense: 'Rest defence',
-  blocker: 'Blocker / screen',
-  runner: 'Runner',
-  rebound: 'Rebound / 2nd ball',
-  counter_outlet: 'Counter outlet',
-  generic: 'General',
+  delivery: localText('Delivery', 'Tireur'),
+  aerial_target: localText('Aerial target', 'Cible de la tête'),
+  defensive_marker: localText('Defensive marker', 'Marquage'),
+  rest_defense: localText('Rest defence', 'Couverture'),
+  blocker: localText('Blocker / screen', 'Écran'),
+  runner: localText('Runner', 'Course'),
+  rebound: localText('Rebound / 2nd ball', 'Rebond / second ballon'),
+  counter_outlet: localText('Counter outlet', 'Relais de contre'),
+  generic: localText('General', 'Général'),
 };
 
 export const BADGE_STYLES: Record<
   SuitabilityBadge,
   { label: string; bg: string; text: string; ring: string; dot: string }
 > = {
-  best: { label: 'Best fit', bg: 'bg-emerald-500/15', text: 'text-emerald-300', ring: 'border-emerald-500/30', dot: 'bg-emerald-400' },
-  good: { label: 'Good fit', bg: 'bg-emerald-500/10', text: 'text-emerald-300/90', ring: 'border-emerald-500/20', dot: 'bg-emerald-400/80' },
-  review: { label: 'Review', bg: 'bg-amber-500/15', text: 'text-amber-300', ring: 'border-amber-500/30', dot: 'bg-amber-400' },
-  problem: { label: 'Problem', bg: 'bg-red-500/15', text: 'text-red-300', ring: 'border-red-500/30', dot: 'bg-red-400' },
+  best: { label: localText('Best fit', 'Très adapté'), bg: 'bg-emerald-500/15', text: 'text-emerald-300', ring: 'border-emerald-500/30', dot: 'bg-emerald-400' },
+  good: { label: localText('Good fit', 'Adapté'), bg: 'bg-emerald-500/10', text: 'text-emerald-300/90', ring: 'border-emerald-500/20', dot: 'bg-emerald-400/80' },
+  review: { label: localText('Review', 'À vérifier'), bg: 'bg-amber-500/15', text: 'text-amber-300', ring: 'border-amber-500/30', dot: 'bg-amber-400' },
+  problem: { label: localText('Problem', 'Problème'), bg: 'bg-red-500/15', text: 'text-red-300', ring: 'border-red-500/30', dot: 'bg-red-400' },
 };
 
 /**
