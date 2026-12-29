@@ -1,5 +1,12 @@
 # Änderungen
 
+## Ausfälle und Wechsel am Spieltag · 29.12.2026
+
+- Der Spieltag zeigt Rollen, deren Spieler verletzt, gesperrt, inaktiv oder nicht im Aufgebot ist, und schlägt Ersatz vor. Alle Vorschläge lassen sich zusammen übernehmen.
+- «Wechsel im Spiel» gibt alle Rollen eines Spielers in sämtlichen Standards des Spieltags an den Neuen weiter.
+- Der ursprüngliche Spieler bleibt als Ersatz hinterlegt. Die ursprüngliche Besetzung lässt sich auf demselben Gerät mit einem Tippen wiederherstellen.
+- Fehlende Schützen lassen sich von der Liste nehmen, der Nächste rückt nach.
+- Eine Rolle gilt erst als besetzt, wenn ihr Spieler verfügbar ist.
 ## Kader am Handy als Karten · 29.12.2026
 
 - Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.
