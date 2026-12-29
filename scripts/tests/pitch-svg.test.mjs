@@ -112,6 +112,7 @@ test('quiz selects the fetched category and emits unchanged 0–100 positions af
     let answers = {};
     const quiz = load('pages/PlayerQuiz.tsx', {
       '@/lib/frEditor': { localText: original => original },
+      '@/lib/quizText': { quizPrompt: question => question.prompt },
       react: { useEffect() {}, useLayoutEffect() {}, useState(initial) { const index = stateIndex++; return [initial, next => { if (index === 1) answers = next(answers); }]; } },
       '@tanstack/react-query': { useQueryClient: () => ({ invalidateQueries() {} }) },
       wouter: { useRoute: () => [true, { shareToken: 'synthetic-token' }], Link: 'a' },
@@ -132,8 +133,10 @@ test('quiz selects the fetched category and emits unchanged 0–100 positions af
     svg.props.onClick(client(field.percentToPixel(target)));
     close(answers.position.x, target.x);
     close(answers.position.y, target.y);
-    const before = answers;
-    svg.props.onClick(client({ x: field.boundary.x, y: field.boundary.y - 1 }));
-    assert.equal(answers, before);
+    // A tap beside the pitch counts as the nearest spot: a corner taker stands on the line.
+    svg.props.onClick(client({ x: field.boundary.x - 1, y: field.boundary.y - 1 }));
+    const corner = field.pixelToPercent({ x: field.boundary.x, y: field.boundary.y });
+    close(answers.position.x, corner.x);
+    close(answers.position.y, corner.y);
   }
 });

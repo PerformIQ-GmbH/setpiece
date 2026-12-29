@@ -8,6 +8,27 @@
 - **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
 - **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
 - **Nicht geprüft:** echte Handys, Safari und das Einfügen aus einem echten Excel.
+## Kader am Handy als Karten · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
+- **Regeln:** Unter 768 Pixeln Karten statt Tabelle, ohne direktes Ändern in der Liste. Löschen im Bearbeiten-Fenster, am Computer zusätzlich in der Zeile. Die Liste ist nach Erfassung sortiert, vorher sprang ein Spieler nach dem Speichern ans Ende.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari.
+
+## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
+
+- **Stand:** Gemergt mit PR #61, nicht live.
+- **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
+- **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
+- **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».
+- **Quiz:** Ein Tipp knapp neben dem Feld zählt als nächster Punkt auf dem Feld. Vorher geschah nichts, auch beim Schützen an der Eckfahne.
+- **Aufgebot:** Beim Löschen eines Spielers verschwindet er auch aus Aufgebot und Schützen aller Spieltage. Vorher zählte er dort weiter. Ältere Einträge bleiben, bis das Aufgebot geleert und neu gesetzt wird.
+- **Bestätigungslink:** Ein abgelaufener Link führte Angemeldete ohne Hinweis ins Dashboard, und ein neuer liess sich nirgends anfordern. Die Anmeldeseite erklärt das jetzt und schickt einen neuen.
+- **Sprache:** Quizfragen, Meldungen, Tarifhinweise, Links und Druckblätter auch auf Französisch. Konto-Mails auf Deutsch oder Französisch statt Englisch. `scripts/tests/french-language.test.mjs` schlägt fehl, wenn ein deutscher Text ohne französische Fassung dazukommt.
+- **Bedienbarkeit:** Formularfelder in Kader, Aufgabenverständnis und Einstellungen sind für Vorleseprogramme beschriftet, ein Tipp auf die Beschriftung öffnet das Feld.
+- **Offen:** einzelne deutsche Texte in `MatchdayDetail`, `MatchdaySquadSection` und `PlayerPWA`; Inhalte der meisten Vorlagen gibt es nur auf Deutsch.
+- **Nicht geprüft:** echter Mailversand, echte Handys und Safari, Ausdruck der französischen Blätter von Auge.
 
 ## Torzone für Ecken und Freistösse · 29.12.2026
 

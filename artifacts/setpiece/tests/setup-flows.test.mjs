@@ -91,6 +91,17 @@ test('Beim zweiten Gratisteam nennt das Dashboard den Weg zum Tarif', async () =
   await context.close();
 });
 
+test('Ein alter Bestätigungslink lässt sich auch angemeldet neu anfordern', async () => {
+  const { context, page, state } = await openApp(browser, '/login?error=expired_verification', () => ({
+    'POST /auth/resend-verification': () => ({ json: { message: 'ok' } }),
+  }), { width: 390 });
+  await page.getByRole('alert').getByText(/Bestätigungslink ist abgelaufen/).waitFor();
+  await page.getByRole('button', { name: 'Neuen Bestätigungslink senden' }).click();
+  await page.getByText(/ein neuer Link unterwegs/).waitFor();
+  assert.deepEqual(state.writes.map(write => write.body), [{ email: 'alex@example.invalid' }]);
+  await context.close();
+});
+
 test('Bei vollem Kader erfährt der Spieler, was zu tun ist', async () => {
   const { context, page } = await openApp(browser, '/join/einladung', () => ({
     'GET /join/einladung': () => ({ json: { teamName: 'FC Beispiel U15', clubName: null, alreadyJoined: false } }),

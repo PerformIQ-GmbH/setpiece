@@ -23,7 +23,7 @@ function Rating({ label, hint, value, onChange }: { label: string; hint: string;
       <legend className="text-xs text-gray-400 uppercase font-bold tracking-wider">{label}</legend>
       <div className="grid grid-cols-5 gap-2">
         {[1, 2, 3, 4, 5].map(n => (
-          <button key={n} type="button" aria-pressed={value === n} aria-label={`${label} ${n} von 5`} onClick={() => onChange(n)} className={choiceClass(value === n)}>
+          <button key={n} type="button" aria-pressed={value === n} aria-label={`${label} ${n} ${localText('von', 'sur')} 5`} onClick={() => onChange(n)} className={choiceClass(value === n)}>
             {n}
           </button>
         ))}
@@ -125,7 +125,7 @@ function JoinTeamForm({ token }: { token: string }) {
           <p className="text-sm text-gray-400">
             {alreadyJoined ? localText("Du bist bereits im Kader von", "Tu fais déjà partie de l’effectif de") : localText("Du wurdest zum Kader von", "Tu as rejoint l’effectif de")}
             <span className="text-emerald-400 font-semibold">{teamInfo?.teamName}</span>
-            {alreadyJoined ? '. Die Links zu deinen Standards bekommst du vom Trainer.' : localText("hinzugefügt. Dein Trainer kann dich jetzt den Standardsituationen zuweisen.", ". Ton entraîneur peut maintenant t’attribuer des rôles sur les coups de pied arrêtés.")}
+            {alreadyJoined ? localText('. Die Links zu deinen Standards bekommst du vom Trainer.', '. Ton entraîneur t’enverra les liens vers tes combinaisons.') : localText("hinzugefügt. Dein Trainer kann dich jetzt den Standardsituationen zuweisen.", ". Ton entraîneur peut maintenant t’attribuer des rôles sur les coups de pied arrêtés.")}
           </p>
         </div>
       </div>
@@ -167,7 +167,7 @@ function JoinTeamForm({ token }: { token: string }) {
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4">
-          <p className="text-xs text-gray-500 text-center">{localText("Schritt", "Étape")} {step} von 2</p>
+          <p className="text-xs text-gray-500 text-center">{localText("Schritt", "Étape")} {step} {localText('von', 'sur')} 2</p>
           {step === 1 ? (<>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">

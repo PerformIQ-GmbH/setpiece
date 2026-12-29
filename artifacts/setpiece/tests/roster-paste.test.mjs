@@ -50,7 +50,7 @@ for (const width of [390, 1280]) test(`Einfügen, prüfen, speichern (${width})`
   await dialog.waitFor({ state: 'detached' });
   assert.deepEqual(writes(), [['PATCH', { shirtNumber: 19 }],
     ['POST', { firstName: 'Sascha', lastName: 'Test', shirtNumber: 10, dominantFoot: 'left' }], ['POST', { firstName: 'Mika', lastName: 'Neu', shirtNumber: null, dominantFoot: null }]]);
-  await page.getByRole('cell', { name: 'Mika Neu', exact: true }).waitFor();
+  await page.getByText('Mika Neu', { exact: true }).filter({ visible: true }).waitFor();
   assert.deepEqual(state.pageErrors, []);
   await context.close();
 });

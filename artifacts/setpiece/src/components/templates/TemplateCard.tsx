@@ -37,7 +37,7 @@ export function TemplateCard({ template, onOpen, onUse, busy, selected, useLabel
       <button
         type="button"
         onClick={() => onOpen(template)}
-        aria-label={`Details und Szene ansehen: ${template.title}`}
+        aria-label={localText(`Details und Szene ansehen: ${template.title}`, `Voir les détails et la séquence : ${template.title}`)}
         className="relative block aspect-video w-full overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         <TemplateMedia template={template} />
@@ -54,7 +54,7 @@ export function TemplateCard({ template, onOpen, onUse, busy, selected, useLabel
             <LevelBadge level={p.level} />
             {p.juniors && <Pill>{localText("Auch für Junioren", "Adapté aux jeunes")}</Pill>}
             {!p.needsHeader && !template.category.startsWith('defensive') && <Pill>{localText("Ohne Kopfballspieler", "Sans jeu de tête")}</Pill>}
-            {p.against.slice(0, 2).map(a => <Pill key={a}>gegen {AGAINST_LABELS[a]}</Pill>)}
+            {p.against.slice(0, 2).map(a => <Pill key={a}>{localText('gegen', 'contre')} {AGAINST_LABELS[a]}</Pill>)}
           </div>
         )}
         {p ? (

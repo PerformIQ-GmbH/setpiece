@@ -96,7 +96,7 @@ export default function GhostMode() {
         </Link>
         <div>
           <h1 className="text-2xl font-display font-bold text-white">{localText("Ghost-Ansicht", "Vue fantôme")}</h1>
-          <p className="text-muted-foreground text-sm">{setPiece?.title} · Vorschau der Auswechslung</p>
+          <p className="text-muted-foreground text-sm">{setPiece?.title} · {localText('Vorschau der Auswechslung', 'Aperçu du remplacement')}</p>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { localText } from './frEditor.ts';
 import type { SetPiece, ShareLink } from '@workspace/api-client-react';
 import { describeError, planLimitOf } from './apiErrors.ts';
 
@@ -58,8 +59,8 @@ export function findSameLink<T extends LinkState>(links: T[], matchdayId: string
 /** Links erstellen darf nur der Cheftrainer; der Server entscheidet, wir übersetzen die Antwort. */
 export function describeShareError(err: unknown, matchday = true): string {
   if (!planLimitOf(err) && (err as { status?: number } | null)?.status === 403) {
-    if (!matchday) return 'Spielerlinks erstellen darf nur der Cheftrainer.';
-    return 'Spielerlinks erstellen darf nur der Cheftrainer. Lass den Spieltag dort einmal unbefristet für das ganze Team teilen, danach funktioniert der QR-Code auch bei dir.';
+    if (!matchday) return localText('Spielerlinks erstellen darf nur der Cheftrainer.', 'Seul l’entraîneur principal peut créer des liens joueurs.');
+    return localText('Spielerlinks erstellen darf nur der Cheftrainer. Lass den Spieltag dort einmal unbefristet für das ganze Team teilen, danach funktioniert der QR-Code auch bei dir.', 'Seul l’entraîneur principal peut créer des liens joueurs. Demande-lui de partager une fois ce match sans limite de durée avec toute l’équipe ; le code QR fonctionnera ensuite aussi chez toi.');
   }
-  return describeError(err, 'Der Spielerlink konnte nicht erstellt werden. Prüfe die Verbindung und versuche es nochmals.', `Widerrufe ${matchday ? 'beim Teilen' : 'unter «Spieltage»'} einen Link, den du nicht mehr brauchst, oder wechsle unter «Preise» auf einen grösseren Plan.`);
+  return describeError(err, localText('Der Spielerlink konnte nicht erstellt werden. Prüfe die Verbindung und versuche es nochmals.', 'Impossible de créer le lien joueur. Vérifie ta connexion et réessaie.'), localText(`Widerrufe ${matchday ? 'beim Teilen' : 'unter «Spieltage»'} einen Link, den du nicht mehr brauchst, oder wechsle unter «Preise» auf einen grösseren Plan.`, `Révoque ${matchday ? 'dans la fenêtre de partage' : 'sous « Matchs »'} un lien dont tu n’as plus besoin ou choisis une offre plus grande dans les tarifs.`));
 }
