@@ -47,6 +47,7 @@ async function open(path, device = { viewport: { width: 1280, height: 900 } }) {
     if (pathname === team) return route.fulfill({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'team', role: 'head_coach' } });
     if (pathname.endsWith('/role-suggestions')) return route.fulfill({ json: { roles: [] } });
     if (pathname === `${team}/players`) return route.fulfill({ json: [{ id: 'p1', teamId: 'fixture', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7, status: 'active', tags: [] }] });
+    if (pathname === `${team}/matchdays`) return route.fulfill({ json: [{ id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: new Date().toISOString() }] });
     if (pathname === `${team}/set-pieces`) return route.fulfill({ json: Object.values(server.pieces) });
     if (item && method === 'PATCH') {
       if (server.down) return route.abort();

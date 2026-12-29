@@ -5,6 +5,13 @@
 - Spieltag, Kader, Aufgabenverständnis, Einstellungen, Rückfragen und Hinweise im Editor standen teilweise auf Englisch und sind jetzt deutsch, auch auf dem PDF-Ausdruck. Datumsangaben folgen der Sprache.
 - Auf dem Handy verdecken die Knöpfe auf der Spieltagsseite den Titel nicht mehr. Die Seite «nicht gefunden» ist wieder lesbar.
 
+## Bilanz pro Spiel und Gegner · 29.12.2026
+
+- Tore, Chancen und Ausführungen gehören neu zu einem Spiel. Eintragen geht im Spieltag und in der Team-Übersicht mit einem Tippen, der letzte Eintrag lässt sich zurücknehmen.
+- Die Standards-Bilanz lässt sich nach Gegner filtern. Im Spieltag steht, was gegen diesen Gegner bisher funktioniert hat.
+- Bei Defensiv-Standards zählt die App Gegentore, zugelassene Chancen und abgewehrte Bälle, getrennt vom Angriff.
+- Ein kopierter Standard beginnt ohne die Ergebnisse des Originals.
+
 ## Handskizzen und Claude-Verbindung · 29.12.2026
 
 - «Mit KI importieren» liest neben Ecken auch Freistösse und Einwürfe. Bei Einwürfen zeigt die Vorschau das ganze Feld.

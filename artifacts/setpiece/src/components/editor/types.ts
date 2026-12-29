@@ -65,7 +65,13 @@ export interface SetPieceOutcome {
   id: string;
   /** ISO timestamp of when it was recorded. */
   at: string;
+  /** For defensive set pieces «goal» and «chance» are conceded, «none» is defended. */
   result: 'goal' | 'chance' | 'none';
+  /** Absent on results recorded before 30.12.2026. */
+  matchdayId?: string;
+  /** Copied from the matchday, so the result keeps them when the matchday is deleted. */
+  opponent?: string | null;
+  matchDate?: string | null;
 }
 
 export type StepPositions = Record<string, Record<string, Point>>;

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { CoachLayout } from '@/components/Layout';
 import { usePdfGate } from '@/components/PlanNotice';
 import { useRoute, Link } from 'wouter';
-import { useGetTeam, useGetMatchday, useListSetPieces, useListPlayers, useAddSetPieceToMatchday, useRemoveSetPieceFromMatchday, useCreateShareLink, useListShareLinks, getSetPiece } from '@workspace/api-client-react';
+import { useGetTeam, useGetMatchday, useListMatchdays, useListSetPieces, useListPlayers, useAddSetPieceToMatchday, useRemoveSetPieceFromMatchday, useCreateShareLink, useListShareLinks, getSetPiece } from '@workspace/api-client-react';
 import type { Player, ShareLink, CreateShareLinkBody, RoleAssignment, SetPieceDetail } from '@workspace/api-client-react';
 import { getListSetPieceCollectionsQueryKey, useListSetPieceCollections } from '@workspace/api-client-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -31,6 +31,10 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { describeShareError, findSameLink, isLinkValid, isReleased, releasedContent, resolvePrintLink } from '@/lib/matchdayPack';
 import { ShareLinkList } from '@/components/ShareLinkList';
+import { OutcomeButtons, RecordTable } from '@/components/OutcomeLog';
+import { useRecordOutcome } from '@/hooks/useRecordOutcome';
+import { matchRecord, opponentKey } from '@/lib/outcomes';
+import { sideOf } from '@/lib/templateFilters';
 
 const NOT_RELEASED = localText("Noch nicht für Spieler freigegeben", "Pas encore partagé avec les joueurs");
 
@@ -41,6 +45,8 @@ export default function MatchdayDetail() {
   const { data: team } = useGetTeam(teamId);
   const { data: matchday, refetch } = useGetMatchday(teamId, matchdayId);
   const { data: allSetPieces } = useListSetPieces(teamId);
+  const { data: matchdays } = useListMatchdays(teamId);
+  const outcomeLog = useRecordOutcome(teamId);
   const { data: players } = useListPlayers(teamId);
   const { data: shareLinks, refetch: refetchShareLinks } = useListShareLinks(teamId);
   const queryClient = useQueryClient();
@@ -760,9 +766,12 @@ export default function MatchdayDetail() {
     const totalRoles = roles.length;
     const assignedRoles = roles.filter(r => assignments.some(a => a.roleId === r.id && a.playerId)).length;
     const missing = totalRoles - assignedRoles;
-    const isOffensive = sp.category.startsWith('offensive');
+    const isOffensive = sideOf(sp.category) === 'attack';
     return { sp, detail, roles, totalRoles, assignedRoles, missing, isOffensive, loaded: !!detail };
   });
+
+  const opponent = matchday?.opponent?.trim();
+  const earlier = opponent ? matchRecord(allSetPieces ?? [], matchdays ?? [], { opponent: opponentKey(opponent), exceptMatch: matchdayId }) : [];
 
   const totalRolesAll = pieceStats.reduce((sum, p) => sum + p.totalRoles, 0);
   const assignedRolesAll = pieceStats.reduce((sum, p) => sum + p.assignedRoles, 0);
@@ -901,6 +910,15 @@ export default function MatchdayDetail() {
         </>
       )}
 
+      {earlier.length > 0 && (
+        <Card className="mb-6 border-white/[0.08]">
+          <CardContent className="p-5">
+            <h2 className="mb-3 break-words font-display text-lg font-bold text-white">{localText('Bisher gegen', 'Jusqu’ici contre')} {opponent}</h2>
+            <RecordTable groups={earlier} />
+          </CardContent>
+        </Card>
+      )}
+
       <div className="mb-5">
         <p className="section-label mb-3">{localText("Match Pack (", "Dossier de match (")}{matchday?.setPieces?.length || 0} {localText('set pieces', 'combinaisons')})</p>
       </div>
@@ -977,6 +995,12 @@ export default function MatchdayDetail() {
                       </Button>
                     </div>
                   </div>
+                  {matchday && (
+                    <div className="border-t border-white/[0.06] px-3 pt-3 pb-1">
+                      {/* The listed set piece is refreshed after each entry, the matchday itself is not. */}
+                      <OutcomeButtons piece={allSetPieces?.find(item => item.id === sp.id) ?? sp} match={matchday} log={outcomeLog} />
+                    </div>
+                  )}
                 </Card>
               </motion.div>
             );

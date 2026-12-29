@@ -8,6 +8,16 @@
 - **Mitbehoben:** Kopfzeile der Spieltagsseite am Handy und die 404-Seite.
 - **Nicht geprüft:** PDF-Ausdruck von Auge und echte Handys.
 
+## Bilanz pro Spiel und Gegner · 29.12.2026 (implementiert, nicht gemergt, nicht deployed)
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben, für Bauen, Testen und Pull Request.
+- **Umgesetzt:** Ergebnisse werden im Spieltag und im Dashboard für ein bestimmtes Spiel eingetragen und lassen sich zurücknehmen. Die Bilanz trennt Angriff und Abwehr und filtert nach Gegner. Der Spieltag zeigt frühere Ergebnisse gegen denselben Gegner. Auswertung in `artifacts/setpiece/src/lib/outcomes.ts`.
+- **Daten:** Keine Migration. Einträge bleiben in `boardData.outcomes` und tragen neu Spieltag, Gegner und Datum. Ältere Einträge erscheinen als «Ohne Spiel».
+- **Mitbehoben:** Duplikate, Vorlagen und Spieleransichten enthielten die Ergebnisse des Standards. Freistösse, Einwürfe und Anstösse im Angriff trugen im Spieltag das Kürzel «Def».
+- **Regression** mit erfundenen Daten: `scripts/tests/outcomes.test.mjs`, `artifacts/setpiece/tests/matchday-flows.test.mjs` bei 390 und 1280 Pixeln, API-Tests für Duplikat und Spieleransicht.
+- **Grenzen:** Wird ein Standard gelöscht, verschwinden seine Ergebnisse. Unterschiedlich geschriebene Gegner («Muster», «FC Muster») bleiben getrennt.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Handskizzen und Claude-Verbindung · live seit 29.12.2026
 
 - **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.

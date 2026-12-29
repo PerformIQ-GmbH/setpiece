@@ -14,10 +14,10 @@ after(() => browser?.close());
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
 const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, width = 1280 } = {}) {
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, otherMatchdays = [], width = 1280 } = {}) {
   const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [] }));
   const piece = {
-    id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', status: pieceStatus, boardData: {}, media: [],
+    id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', versionNumber: 1, status: pieceStatus, boardData: {}, media: [],
     roles: [{ id: 'r1', name: 'Schütze', startPosition: { x: 2, y: 2 } }, { id: 'r2', name: 'Erster Pfosten', startPosition: { x: 45, y: 12 } }],
     assignments: [{ id: 'a1', roleId: 'r1', playerId: 'p1', backupPlayerId: 'p4', notes: 'Kurzer Anlauf' }, { id: 'a2', roleId: 'r2', playerId: 'p2', backupPlayerId: null, notes: null }],
     ...pieceChanges,
@@ -27,9 +27,13 @@ async function open(url, { links = [], shareFailure, revokeFailure, limit = Infi
   const { context, page, state: { writes, pageErrors } } = await openApp(browser, url, body => ({
     'GET ': () => ({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'free' } }),
     'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
-    'GET /matchdays': () => ({ json: [matchday] }), 'GET /matchdays/match': () => ({ json: matchday }),
+    'GET /matchdays': () => ({ json: [matchday, ...otherMatchdays] }), 'GET /matchdays/match': () => ({ json: matchday }),
     'GET /set-pieces': () => ({ json: [piece, ...otherPieces] }), 'GET /set-pieces/piece': () => ({ json: piece }),
     ...Object.fromEntries(otherPieces.map(other => [`GET /set-pieces/${other.id}`, () => ({ json: other })])),
+    'PATCH /set-pieces/piece': () => {
+      if (body.expectedVersion !== piece.versionNumber) return { status: 409, json: { code: 'board_changed' } };
+      return { json: Object.assign(piece, { boardData: body.boardData, versionNumber: piece.versionNumber + 1 }) };
+    },
     'GET /collections': () => ({ json: [] }), 'GET /readiness': () => ({ json: readiness }),
     'POST /matchdays/match/set-pieces': async () => {
       await adding;
@@ -310,4 +314,54 @@ test('Planlimit bei Spieltagen und Spielern erscheint im Formular', async () => 
   await shot(players.page, 'limit-spieler');
   await players.context.close();
 });
+const overflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const earlierGoal = { id: 'frueher', at: '2026-08-01T18:00:00Z', result: 'goal', matchdayId: 'geloescht', opponent: 'fc fiktiv', matchDate: null };
+for (const width of [390, 1280]) {
+  test(`Ergebnisse im Spieltag eintragen und zurücknehmen (${width})`, async () => {
+    const { context, page, state } = await open(matchPath, { width, pieceChanges: { boardData: { outcomes: [earlierGoal] } } });
+    const earlier = page.getByRole('heading', { name: 'Bisher gegen FC Fiktiv' });
+    await earlier.waitFor();
+    await page.getByText('Noch kein Eintrag für dieses Spiel').waitFor();
+    // Ein anderes Gerät hat inzwischen gezeichnet.
+    state.piece.boardData = { ...state.piece.boardData, teamSignal: 'Tablet' };
+    state.piece.versionNumber++;
+    await page.getByRole('button', { name: 'Chance: Fiktive Ecke' }).click();
+    await page.getByText('0 Tore · 1 Chance · 1× ausgeführt').waitFor();
+    const saved = state.piece.boardData.outcomes.at(-1);
+    assert.deepEqual([saved.result, saved.matchdayId, saved.opponent], ['chance', 'match', 'FC Fiktiv']);
+    assert.equal(state.piece.boardData.teamSignal, 'Tablet');
+    await earlier.scrollIntoViewIfNeeded();
+    await shot(page, `ergebnis-spieltag-${width}`);
+    await page.getByRole('button', { name: 'Letzten Eintrag zurücknehmen: Fiktive Ecke' }).click();
+    await page.getByText('Noch kein Eintrag für dieses Spiel').waitFor();
+    assert.deepEqual(state.piece.boardData.outcomes, [earlierGoal]);
+    assert.ok(await overflow(page) <= 0, 'Seite passt in die Breite');
+    assert.deepEqual(state.pageErrors, []);
+    await context.close();
+  });
+
+  test(`Dashboard: Spiel wählen, eintragen, nach Gegner filtern (${width})`, async () => {
+    const defence = { id: 'abwehr', teamId: 'fixture', title: 'Fiktive Abwehrecke', category: 'defensive_corner_left', status: 'archived', versionNumber: 1, media: [], roles: [], assignments: [],
+      boardData: { outcomes: [{ id: 'g', at: '2026-08-01T18:00:00Z', result: 'goal', matchdayId: 'rueck', opponent: 'SV Beispiel' }] } };
+    const { context, page, state } = await open(team, { width, otherPieces: [defence], pieceChanges: { boardData: { outcomes: [earlierGoal, { id: 'alt', at: '2026-07-01T18:00:00Z', result: 'none' }] } },
+      otherMatchdays: [{ id: 'rueck', teamId: 'fixture', title: 'Runde 2', opponent: 'SV Beispiel', date: null }] });
+    const goal = page.getByRole('button', { name: 'Tor: Fiktive Ecke' });
+    await page.getByText('1 Gegentor · 0 Chancen zugelassen · 1× ausgeführt').first().waitFor();
+    assert.equal(await goal.count(), 0, 'ohne Spiel kein Eintrag');
+    await page.getByLabel('Ergebnis eintragen für').click();
+    await page.getByRole('option', { name: 'Runde 1 · gegen FC Fiktiv' }).click();
+    await goal.click();
+    await page.getByText('1 Tor · 0 Chancen · 1× ausgeführt').first().waitFor();
+    assert.equal(state.piece.boardData.outcomes.at(-1).matchdayId, 'match');
+    await page.getByLabel('Bilanz gegen').click();
+    await page.getByRole('option', { name: 'FC Fiktiv', exact: true }).click();
+    await page.getByText('2 Tore · 0 Chancen · 2× ausgeführt').first().waitFor();
+    assert.equal(await page.getByText('Fiktive Abwehrecke').count(), 0);
+    await page.getByLabel('Bilanz gegen').scrollIntoViewIfNeeded();
+    await shot(page, `ergebnis-dashboard-${width}`);
+    assert.ok(await overflow(page) <= 0, 'Seite passt in die Breite');
+    assert.deepEqual(state.pageErrors, []);
+    await context.close();
+  });
+}
 });
