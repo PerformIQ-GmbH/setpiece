@@ -26,5 +26,6 @@ Nur dauerhafte Entscheidungen mit Grund und Reichweite festhalten. Testergebniss
 | 25.12.2026 | Papier und Spielerlink zeigen dieselbe freigegebene Fassung | Auftrag «alle 32 Befunde». Ein Entwurf darf nicht als gültiger Ablauf in der Kabine hängen |
 | 25.12.2026 | CI startet zusätzlich eine leere PostgreSQL-16-Datenbank und Chrome | Auftrag «alle 32 Befunde». Die Datenbank lebt nur während des Laufs. Weiterhin ohne Stripe, Geheimnisse und echte Daten |
 | 29.12.2026 | Ein fester Teamlink für alle veröffentlichten Standards; «An Spieler senden» veröffentlicht und teilt in einem Ablauf, zuerst nur im Editor | Entscheid Vince. Offene Rollen sind ein Hinweis und keine Sperre. Ohne Spieler im Kader kommt zuerst die Einladung. Links pro Standard und ein Knopf in der Team-Übersicht sind vorerst nicht vorgesehen |
+| 29.12.2026 | Ecken und Freistösse öffnen am Handy und Tablet in der Torzone, bei Ecken von der Eckfahne bis hinter den zweiten Pfosten | Mehr Platz zum Zeichnen. Der hintere Strafraumrand fehlt dafür knapp, «Ganzes Feld» bleibt wählbar. Am Computer ändert sich nur der Platz der Werkzeugleiste |
 
 Quelle für Rollen und Routing: [PerformIQ Company OS](https://github.com/PerformIQ-GmbH/performiq-company-os/blob/main/ops/AI_DELIVERY_WORKFLOW.md). Daraus werden keine Freigaben anderer Produkte abgeleitet.

@@ -24,8 +24,8 @@ import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { ArrowLeft, Send, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine, Presentation } from 'lucide-react';
 import { recordBoardVideo, shareOrDownloadVideo, videoExportSupported } from '@/components/editor/videoExport';
 import { clampViewAxis } from '@/components/editor/EditorCanvas';
-import { getThrowInView } from '@/components/editor/throwInCamera';
-import { FIFA_PITCH } from '@/utils/pitchGeometry';
+import { getGoalView, getThrowInView } from '@/components/editor/throwInCamera';
+import { FIFA_PITCH, pitchOrientationForCategory } from '@/utils/pitchGeometry';
 import { cn } from '@/lib/utils';
 import { categoryLabel } from '@/lib/templateLabels';
 import { Link } from 'wouter';
@@ -394,6 +394,9 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   // then, so an empty dependency list would never attach the observer.
   const category = setPiece?.category ?? '';
   const isThrowIn = category.includes('throw');
+  const isHalfPitch = pitchOrientationForCategory(category) === 'half';
+  const boardRatio = FIFA_PITCH.fieldWidth / (isHalfPitch ? FIFA_PITCH.fieldLength / 2 : FIFA_PITCH.fieldLength);
+  const hasZone = isThrowIn || (isMobile && isHalfPitch);
   const cameraMode = cameraChoice?.pieceId === setPieceId ? cameraChoice.mode : 'zone';
   const cameraRevision = cameraChoice?.pieceId === setPieceId ? cameraChoice.revision : 0;
   const chooseCamera = (mode: 'zone' | 'full') => setCameraChoice({ pieceId: setPieceId, mode, revision: cameraRevision + 1 });
@@ -402,19 +405,15 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
-    const halfView = category.includes('corner') || category.includes('free_kick');
-    const ratio = halfView
-      ? FIFA_PITCH.fieldWidth / (FIFA_PITCH.fieldLength / 2)
-      : FIFA_PITCH.fieldWidth / FIFA_PITCH.fieldLength;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width: cw, height: ch } = entry.contentRect;
         if (cw <= 0 || ch <= 0) continue;
         let width = cw;
-        let height = isThrowIn ? ch : cw / ratio;
+        let height = hasZone ? ch : cw / boardRatio;
         if (height > ch) {
           height = ch;
-          width = ch * ratio;
+          width = ch * boardRatio;
         }
         width = Math.floor(width);
         height = Math.floor(height);
@@ -423,13 +422,14 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [boardReady, category, isThrowIn]);
+  }, [boardReady, boardRatio, hasZone]);
 
   useLayoutEffect(() => {
-    if (isThrowIn && (cameraBusy || loadedBoardId !== setPieceId)) return;
+    if (hasZone && (cameraBusy || loadedBoardId !== setPieceId)) return;
     const { width, height } = measuredCanvasSize;
     setCanvasSize(previous => previous.width === width && previous.height === height ? previous : measuredCanvasSize);
-    if (!isThrowIn) {
+    if (!hasZone) {
+      if (appliedCamera.current) setEditorView({ scale: 1, x: 0, y: 0 });
       appliedCamera.current = '';
       return;
     }
@@ -451,8 +451,9 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     const roleNearTouchline = rolePoints.reduce<Point | undefined>((closest, point) =>
       !closest || Math.min(point.x, 100 - point.x) < Math.min(closest.x, 100 - closest.x) ? point : closest, undefined);
     const focus = ball ? state.entityStepPositions[phaseId]?.[ball.id] ?? ball.position : roleNearTouchline;
-    setEditorView(getThrowInView(width, height, focus));
-  }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, mirrored, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
+    const cornerFlag = category.includes('corner') ? { x: category.includes('right') ? 100 : 0, y: 0 } : undefined;
+    setEditorView(isThrowIn ? getThrowInView(width, height, focus) : getGoalView(width, height, ball || cornerFlag ? focus ?? cornerFlag : undefined));
+  }, [activeVariantId, cameraBusy, cameraMode, cameraRevision, mirrored, category, hasZone, isThrowIn, loadedBoardId, measuredCanvasSize, setEditorView, setPieceId, setPiece?.roles]);
 
   const serverHas = (piece: SetPiece) => {
     sync.version = piece.versionNumber;
@@ -1007,7 +1008,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     if (!stage || exportingVideo) return;
     setExportingVideo(true);
     try {
-      const res = await recordBoardVideo(stage);
+      const res = await recordBoardVideo(stage, isThrowIn ? undefined : boardRatio);
       const how = await shareOrDownloadVideo(res, setPiece?.title || localText('Set Piece', "Coup de pied arrêté"));
       toast({
         title: how === 'shared' ? t('Video shared') : t('Video downloaded'),
@@ -1089,13 +1090,13 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     />
   );
 
-  const cameraControls = isThrowIn && (
+  const cameraControls = hasZone && (
     <div role="group" aria-label={localText("Spielfeldansicht", "Vue du terrain")} className="flex shrink-0 items-center gap-1 border-b border-border bg-card px-2">
       {(['zone', 'full'] as const).map(mode => (
         <button key={mode} type="button" aria-pressed={cameraMode === mode} disabled={cameraBusy || presentationMode}
           onClick={() => chooseCamera(mode)}
           className="min-h-11 whitespace-nowrap rounded-lg px-2 text-xs font-semibold text-muted-foreground hover:bg-secondary aria-pressed:bg-primary/15 aria-pressed:text-primary disabled:opacity-50 sm:px-3">
-          {mode === 'zone' ? localText('Einwurfzone', "Zone de touche") : localText('Ganzes Feld', "Terrain entier")}
+          {mode === 'full' ? localText('Ganzes Feld', "Terrain entier") : isThrowIn ? localText('Einwurfzone', "Zone de touche") : localText('Torzone', "Zone du but")}
         </button>
       ))}
       <div className="ml-auto flex shrink-0 items-center">
@@ -1528,12 +1529,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
           {!inlineCamera && cameraControls}
           <div className="relative flex min-h-0 flex-1">
           {isDesktop && (
-            <div className={cn(
-              'z-20 overflow-y-auto scrollbar-none',
-              isThrowIn
-                ? 'flex w-[72px] shrink-0 justify-center border-r border-border bg-background py-3'
-                : 'absolute inset-y-3 left-3',
-            )}>
+            <div className="z-20 flex w-[72px] shrink-0 justify-center overflow-y-auto border-r border-border bg-background py-3 scrollbar-none">
               <EditorToolbar
                 onUndo={handleUndo}
                 onRedo={handleRedo}
@@ -1549,7 +1545,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               ref={canvasRef}
               className={cn("absolute inset-0 flex items-center justify-center", !isMobile && !isThrowIn && 'p-1')}
               data-pitch-container
-              data-editor-camera={isThrowIn ? cameraMode : undefined}
+              data-editor-camera={hasZone ? cameraMode : undefined}
               onPointerDownCapture={event => {
                 pitchPointers.current.add(event.pointerId);
                 setPointerOnPitch(true);
@@ -1608,7 +1604,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
             <ContextualMiniBar canvasRef={canvasRef} pointToScreen={point => canvasHandleRef.current?.pointToScreen(point) ?? null} />
 
             {/* Zoom controls */}
-            {!presentationMode && !isThrowIn && (
+            {!presentationMode && !hasZone && (
               <div className="absolute bottom-3 right-3 z-20 flex flex-col gap-0.5 rounded-xl bg-card/80 backdrop-blur-sm border border-white/[0.08] p-1">
                 <button
                   aria-label={t('Zoom in')}

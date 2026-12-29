@@ -1,5 +1,13 @@
 # Status · SETPIECE
 
+## Torzone für Ecken und Freistösse · 29.12.2026
+
+- **Stand:** Umgesetzt und lokal geprüft. Nicht gemergt, nicht live.
+- **Umgesetzt**, nur im Frontend: `getGoalView` in `throwInCamera.ts` nutzt die Kamera des Einwurf-Editors auf Handy und Tablet auch für Ecken und Freistösse. Ball und Tor bleiben zusammen sichtbar. Am Computer bleibt der Zoom gleich, die Werkzeugleiste steht neben dem Feld. Gespeicherte Koordinaten sind unverändert.
+- **Fehler behoben:** Die Videoaufnahme brach beim ersten Bild ab und blieb auf «Aufnahme» stehen, weil Konva eine beim Abspielen entfernte Ebene leert. Vor der Änderung am Handy bei einer Ecke nachgestellt.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/goal-zone-editor.test.mjs` (390 × 844, 844 × 390, Computer, Video) und `scripts/tests/throw-in-camera.test.mjs`.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Handskizzen und Claude-Verbindung · live seit 29.12.2026
 
 - **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.

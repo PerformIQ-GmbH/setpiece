@@ -78,7 +78,7 @@ export default function DemoSetPieceViewer() {
   useEffect(() => {
     if (!setPiece || loadedId !== setPiece.id || size.width < 50 || size.height < 50) return;
     const { width, height } = size;
-    const geometry = buildPitchGeometry({ width, height, pad: editorPitchPadding(width), orientation: 'half' });
+    const geometry = buildPitchGeometry({ width, height, pad: editorPitchPadding(width, 'half'), orientation: 'half' });
     const from = geometry.percentToPixel({ x: setPiece.focus.x0, y: setPiece.focus.y0 });
     const to = geometry.percentToPixel({ x: setPiece.focus.x1, y: setPiece.focus.y1 });
     const margin = geometry.scale(3);
