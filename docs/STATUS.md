@@ -16,6 +16,7 @@
 - **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
 - **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
 - **Nicht geprüft:** echte Handys, Safari und das Einfügen aus einem echten Excel.
+
 ## Spieltag übernehmen · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
@@ -257,7 +258,6 @@ PR #38 ist gemergt. Die erste Veröffentlichung des Einwurf-Editors erfolgte am 
 
 **Stand 02.12.2026. SETPIECE ist mit 55 Vorlagen live. Der KI-Import und Remote-MCP sind lokal umgesetzt.**
 
-
 ## November-Standards live
 
 [PR #31](https://github.com/PerformIQ-GmbH/setpiece/pull/31) ist als `f700668f293347fdc5891c1f31c2e11d7d986f36` gemergt. [Linux- und Windows-CI](https://github.com/PerformIQ-GmbH/setpiece/actions/runs/46759000004) bestanden. Replit veröffentlichte `f9a7fbc` mit identischem Dateibaum `6cedcf10c0d4e813b85f0d44a7650664472f17c1`.
@@ -318,7 +318,6 @@ Vor dem App-Rollout die additive Migration [20261130_player_join_key.sql](../lib
 - **Geprüft öffentlich:** Health 200; Webhook ohne Signatur 400; Admin-Endpunkt ohne Login 401; Preise buchbar. **Nicht geprüft:** ein echter Kaufabschluss bis zur Freischaltung eines Teams, Wirkung eines echten Stripe-Ereignisses auf den Webhook, kein Rabattcode («Erster Monat gratis» ist nicht angelegt).
 - **Betrieb offen:** Secret `PROD_DATABASE_URL` in Replit nach Abschluss löschen. Beim ersten echten Abschluss Webhook-Zustellung in Stripe und `Bezahlte Abos` im Admin-Bereich prüfen.
 - Der frühere Eintrag «nicht gemergt» zu Onboarding, Vorlagenfilter und Entwürfen (PR #19) ist überholt: gemergt und mit diesem Release veröffentlicht.
-
 
 ## Onboarding, Vorlagenfilter und Entwürfe verwalten 26.11.2026 (implementiert und im Browser geprüft, nicht gemergt, nicht deployed)
 
