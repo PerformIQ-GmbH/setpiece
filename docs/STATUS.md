@@ -1,8 +1,16 @@
 # Status · SETPIECE
 
+## Kader am Handy als Karten · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
+- **Regeln:** Unter 768 Pixeln Karten statt Tabelle, ohne direktes Ändern in der Liste. Löschen im Bearbeiten-Fenster, am Computer zusätzlich in der Zeile. Die Liste ist nach Erfassung sortiert, vorher sprang ein Spieler nach dem Speichern ans Ende.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
 
-- **Stand:** Umgesetzt und lokal geprüft. Nicht gemergt, nicht live.
+- **Stand:** Gemergt mit PR #61, nicht live.
 - **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
 - **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
 - **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».

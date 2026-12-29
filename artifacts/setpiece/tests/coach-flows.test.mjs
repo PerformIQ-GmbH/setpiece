@@ -152,7 +152,7 @@ describe('Editor, Kader und Einstellungen', { concurrency: 3 }, () => {
     const { context, page } = await openApp(browser, `${team}/players`, () => ({
       'GET ': () => ({ json: fixtureTeam }), 'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
       'PATCH /players/p7': failed, 'POST /invites': failed,
-    }), { width: 390 });
+    }));
     const height = page.getByLabel('Grösse (cm) Robin Muster');
     await height.fill('190');
     await height.blur();
@@ -164,6 +164,56 @@ describe('Editor, Kader und Einstellungen', { concurrency: 3 }, () => {
     await page.getByRole('button', { name: 'Spieler einladen' }).click();
     await page.getByRole('button', { name: 'Einladungslink erstellen' }).click();
     await expect(page.getByText('Der Einladungslink wurde nicht geändert', { exact: true })).toBeVisible();
+    await context.close();
+  });
+
+  test('am Handy ist jeder Spieler eine Karte: Antippen bearbeitet, Löschen steht im Fenster', async () => {
+    const roster = structuredClone(players);
+    let deletes = 0;
+    const { context, page, state } = await openApp(browser, `${team}/players`, body => ({
+      'GET ': () => ({ json: fixtureTeam }), 'GET /players': () => ({ json: state.writes.length ? roster.toReversed() : roster }), 'GET /invites': () => ({ json: [] }),
+      'PATCH /players/p9': () => { Object.assign(roster[1], body); return { json: roster[1] }; },
+      'DELETE /players/p9': () => {
+        deletes += 1;
+        if (deletes === 1) return { status: 500, json: { error: 'fixture failure' } };
+        roster.splice(1, 1);
+        return { status: 204 };
+      },
+    }), { width: 390 });
+    const cards = page.locator('[data-tutorial="roster-cards"] button');
+    await expect(cards).toHaveCount(2);
+    await expect(page.locator('table')).toBeHidden();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await expect(cards.first()).toContainText('184 cm');
+    await expect(cards.first()).not.toContainText('fehlt');
+    for (const missing of ['Fuss fehlt', 'Grösse fehlt', 'Kopfball fehlt', 'Tempo fehlt']) await expect(cards.nth(1)).toContainText(missing);
+
+    await cards.nth(1).click();
+    const dialog = page.getByRole('dialog', { name: 'Spieler bearbeiten' });
+    await dialog.getByLabel('Grösse (cm)').fill('179');
+    await dialog.getByRole('button', { name: 'Änderungen speichern' }).click();
+    await expect(dialog).toBeHidden();
+    assert.equal(state.writes[0].body.height, 179);
+    await expect(cards.nth(1)).toContainText('179 cm');
+
+    // Scheitert das Löschen, bleibt das Fenster offen und der Spieler im Kader.
+    await cards.nth(1).click();
+    const remove = async () => {
+      await dialog.getByRole('button', { name: 'Spieler löschen' }).click();
+      await page.getByRole('button', { name: 'Entfernen', exact: true }).click();
+    };
+    await dialog.getByRole('button', { name: 'Spieler löschen' }).click();
+    await page.getByRole('button', { name: 'Abbrechen' }).click();
+    assert.equal(deletes, 0);
+    await remove();
+    await expect(page.getByText('Luca Frei wurde nicht gelöscht', { exact: true })).toBeVisible();
+    await expect(dialog).toBeVisible();
+    await remove();
+    await expect(dialog).toBeHidden();
+    await expect(cards).toHaveCount(1);
+
+    await page.getByRole('button', { name: 'Spieler hinzufügen' }).click();
+    await expect(page.getByRole('button', { name: 'Spieler löschen' })).toHaveCount(0);
     await context.close();
   });
 
