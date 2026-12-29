@@ -5,6 +5,7 @@
  * SETPIECE by PerformIQ API
  * OpenAPI spec version: 0.1.0
  */
+import type { PlayerMarking } from "./playerMarking";
 import type { PlayerReadinessStatus } from "./playerReadinessStatus";
 import type { PlayerSpecificViewDataSetPiecesItemBoardData } from "./playerSpecificViewDataSetPiecesItemBoardData";
 import type { PlayerVariantTask } from "./playerVariantTask";
@@ -29,6 +30,8 @@ export type PlayerSpecificViewDataSetPiecesItem = {
   playerRole?: SetPieceRole | null;
   readiness?: PlayerReadinessStatus | null;
   quizAvailable?: boolean;
+  /** The opponent this player marks. Only through a matchday link and only for a set piece defended. */
+  marking?: PlayerMarking | null;
   publishedVersion?: string;
   requiredVariantIds?: string[];
   tasks?: PlayerVariantTask[];

@@ -81,7 +81,10 @@ export function MatchdaySquadSection({
 
   const persistedTakers = useMemo(() => takersOf(persistedSquad), [persistedSquad]);
   const [takers, setTakers] = useState<Takers>(persistedTakers);
-  useEffect(() => setTakers(persistedTakers), [persistedTakers]);
+  // Compared by content: saving opponents or swaps must not drop unsaved takers.
+  const persistedTakersKey = JSON.stringify(persistedTakers);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => setTakers(persistedTakers), [persistedTakersKey]);
   const setTaker = (kind: keyof Takers, index: number, playerId: string) => {
     setTakers(prev => {
       const list = [...prev[kind]];
@@ -147,6 +150,7 @@ export function MatchdaySquadSection({
         matchdayId,
         data: {
           squad: {
+            ...persistedSquad,
             starters: Array.from(starterIds),
             bench: Array.from(benchIds),
             takers,

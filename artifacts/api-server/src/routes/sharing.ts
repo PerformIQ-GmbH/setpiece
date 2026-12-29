@@ -12,6 +12,7 @@ import {
   quizAttemptsTable,
   playersTable,
   auditEventsTable,
+  matchdaysTable,
   matchdaySetPiecesTable,
 } from "@workspace/db";
 import { requireCoachAccess, requireHeadCoachAccess, requireShareToken, isSetPieceInShareScope, parseParam, type ValidatedShareLink } from "../lib/authorization";
@@ -216,6 +217,11 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
     return;
   }
   const features = await getPlanFeatures(link.teamId);
+  // Only this player's opponent leaves the server, and only through the link of that match.
+  const [matchday] = link.matchdayScope
+    ? await db.select({ squad: matchdaysTable.squad }).from(matchdaysTable).where(and(eq(matchdaysTable.id, link.matchdayScope), eq(matchdaysTable.teamId, link.teamId)))
+    : [];
+  const opponent = matchday?.squad?.marking?.find(entry => entry.playerId === playerId);
 
   const pieces = (await sharedPieces(link)).filter(({ assignments }) => assignments.some(a => a.playerId === playerId));
   const pieceIds = pieces.map(({ sp }) => sp.id);
@@ -250,6 +256,7 @@ router.get("/p/:shareToken/player/:playerId", async (req, res): Promise<void> =>
       assignments: assignments.map(assignment => publicAssignment(assignment, playerId)),
       playerRole: defaultTask.role,
       quizAvailable: quizIncluded(features, sp.id),
+      marking: opponent && sp.category.startsWith("defensive") ? { number: opponent.number, hint: opponent.hint } : null,
       tasks,
       readiness: currentReadiness || null,
     }];

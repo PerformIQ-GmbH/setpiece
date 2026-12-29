@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getSetPiece, getSetPieceRoleSuggestions, useUpdateMatchday, useUpsertAssignment } from '@workspace/api-client-react';
+import { getMatchday, getSetPiece, getSetPieceRoleSuggestions, useUpdateMatchday, useUpsertAssignment } from '@workspace/api-client-react';
 import type { MatchdaySquad, Player, SetPieceDetail } from '@workspace/api-client-react';
 import { ArrowRight, Loader2, Undo2, UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import {
   type Absence, type AbsenceReason, type Swap,
 } from '@/lib/absences';
 import { localText } from '@/lib/frEditor';
+import { moveMarking } from '@/lib/marking';
 import { readSwaps, writeSwaps } from '@/lib/matchdaySwaps';
 
 const REASONS: Record<AbsenceReason, string> = {
@@ -65,6 +66,22 @@ export function MatchdayAbsences({ teamId, matchdayId, pieces, players, squad, s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [teamId, absentKey]);
 
+  /** Whoever takes over a role in defence also takes over the opponent. */
+  const passOpponents = async (done: Swap[], undo: boolean) => {
+    const own = squad?.marking;
+    if (!own || moveMarking(own, done, pieces, undo) === own) return 'none';
+    try {
+      const { squad: current } = await getMatchday(teamId, matchdayId);
+      const marking = moveMarking(current?.marking ?? [], done, pieces, undo);
+      if (!current || marking === current.marking) return 'none';
+      await updateMatchday.mutateAsync({ teamId, matchdayId, data: { squad: { ...current, marking } } });
+      onSquadSaved();
+      return 'moved';
+    } catch {
+      return 'failed';
+    }
+  };
+
   /** Writes role by role and leaves alone what someone else changed since. */
   const save = async (changes: Swap[], undo = false) => {
     if (running.current || changes.length === 0) return;
@@ -99,13 +116,16 @@ export function MatchdayAbsences({ teamId, matchdayId, pieces, players, squad, s
     const next = undo ? (failed ? swaps.filter(s => !done.includes(s)) : []) : mergeSwaps(swaps, done);
     setSwaps(next);
     writeSwaps(matchdayId, next);
+    const opponents = await passOpponents(done, undo);
     const count = `${done.length} ${done.length === 1 ? localText('Rolle', 'rôle') : localText('Rollen', 'rôles')}`;
     setMessage({
-      failed: failed || skipped > 0,
+      failed: failed || skipped > 0 || opponents === 'failed',
       text: [
         undo ? `${count} ${localText('zurückgestellt.', 'rétablis.')}` : `${count} ${localText('getauscht.', 'remplacés.')}`,
         failed ? localText('Der Rest wurde nicht gespeichert. Prüfe die Verbindung und versuche es nochmals.', 'Le reste n’a pas été enregistré. Vérifie ta connexion et réessaie.') : '',
         skipped ? `${skipped} ${localText('unverändert gelassen, weil sich dort inzwischen etwas geändert hat.', 'laissés tels quels, car modifiés entre-temps.')}` : '',
+        opponents === 'moved' ? localText('Der Gegenspieler ist mit übergeben.', 'L’adversaire à marquer est transmis aussi.') : '',
+        opponents === 'failed' ? localText('Der Gegenspieler wurde nicht übergeben. Trage ihn unten neu ein.', 'L’adversaire à marquer n’a pas été transmis. Saisis-le à nouveau ci-dessous.') : '',
       ].filter(Boolean).join(' '),
     });
     if (!undo && !failed) { setPlayerOut(''); setPlayerIn(''); }
