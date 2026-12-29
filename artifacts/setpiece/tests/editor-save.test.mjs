@@ -47,6 +47,7 @@ async function open(path, device = { viewport: { width: 1280, height: 900 } }) {
     if (pathname === team) return route.fulfill({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'team', role: 'head_coach' } });
     if (pathname.endsWith('/role-suggestions')) return route.fulfill({ json: { roles: [] } });
     if (pathname === `${team}/players`) return route.fulfill({ json: [{ id: 'p1', teamId: 'fixture', firstName: 'Robin', lastName: 'Muster', shirtNumber: 7, status: 'active', tags: [] }] });
+    if (pathname === `${team}/matchdays`) return route.fulfill({ json: [{ id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: new Date().toISOString() }] });
     if (pathname === `${team}/set-pieces`) return route.fulfill({ json: Object.values(server.pieces) });
     if (item && method === 'PATCH') {
       if (server.down) return route.abort();
@@ -504,7 +505,7 @@ describe('Arbeit im Editor geht nicht verloren', { concurrency: 3 }, () => {
 
   test('ein Resultat auf der Teamseite setzt die Zeichnung nicht zurück', async () => {
     const { context, page, server } = await open(team);
-    const goal = page.getByRole('button', { name: 'Log goal for Ecke Alpha' });
+    const goal = page.getByRole('button', { name: 'Tor: Ecke Alpha' });
     await goal.waitFor();
     await page.getByRole('link', { name: 'Ecke Alpha' }).click();
     await draw(page, 'Eine Hand');

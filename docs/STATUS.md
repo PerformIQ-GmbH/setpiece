@@ -6,6 +6,15 @@
 - **Umgesetzt**, nur im Frontend: `getGoalView` in `throwInCamera.ts` nutzt die Kamera des Einwurf-Editors auf Handy und Tablet auch für Ecken und Freistösse. Ball und Tor bleiben zusammen sichtbar. Am Computer bleibt der Zoom gleich, die Werkzeugleiste steht neben dem Feld. Gespeicherte Koordinaten sind unverändert.
 - **Fehler behoben:** Die Videoaufnahme brach beim ersten Bild ab und blieb auf «Aufnahme» stehen, weil Konva eine beim Abspielen entfernte Ebene leert. Vor der Änderung am Handy bei einer Ecke nachgestellt.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/goal-zone-editor.test.mjs` (390 × 844, 844 × 390, Computer, Video) und `scripts/tests/throw-in-camera.test.mjs`.
+
+## Bilanz pro Spiel und Gegner · 29.12.2026 (implementiert, nicht gemergt, nicht deployed)
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben, für Bauen, Testen und Pull Request.
+- **Umgesetzt:** Ergebnisse werden im Spieltag und im Dashboard für ein bestimmtes Spiel eingetragen und lassen sich zurücknehmen. Die Bilanz trennt Angriff und Abwehr und filtert nach Gegner. Der Spieltag zeigt frühere Ergebnisse gegen denselben Gegner. Auswertung in `artifacts/setpiece/src/lib/outcomes.ts`.
+- **Daten:** Keine Migration. Einträge bleiben in `boardData.outcomes` und tragen neu Spieltag, Gegner und Datum. Ältere Einträge erscheinen als «Ohne Spiel».
+- **Mitbehoben:** Duplikate, Vorlagen und Spieleransichten enthielten die Ergebnisse des Standards. Freistösse, Einwürfe und Anstösse im Angriff trugen im Spieltag das Kürzel «Def».
+- **Regression** mit erfundenen Daten: `scripts/tests/outcomes.test.mjs`, `artifacts/setpiece/tests/matchday-flows.test.mjs` bei 390 und 1280 Pixeln, API-Tests für Duplikat und Spieleransicht.
+- **Grenzen:** Wird ein Standard gelöscht, verschwinden seine Ergebnisse. Unterschiedlich geschriebene Gegner («Muster», «FC Muster») bleiben getrennt.
 - **Nicht geprüft:** echte Handys und Safari.
 
 ## Handskizzen und Claude-Verbindung · live seit 29.12.2026

@@ -7,6 +7,13 @@
 - Am Computer steht die Werkzeugleiste bei allen Standards neben dem Feld und verdeckt den Rand nicht mehr.
 - «Video teilen» blieb bei der Aufnahme hängen. Das Video wird wieder fertig und zeigt nur das Feld.
 
+## Bilanz pro Spiel und Gegner · 29.12.2026
+
+- Tore, Chancen und Ausführungen gehören neu zu einem Spiel. Eintragen geht im Spieltag und in der Team-Übersicht mit einem Tippen, der letzte Eintrag lässt sich zurücknehmen.
+- Die Standards-Bilanz lässt sich nach Gegner filtern. Im Spieltag steht, was gegen diesen Gegner bisher funktioniert hat.
+- Bei Defensiv-Standards zählt die App Gegentore, zugelassene Chancen und abgewehrte Bälle, getrennt vom Angriff.
+- Ein kopierter Standard beginnt ohne die Ergebnisse des Originals.
+
 ## Handskizzen und Claude-Verbindung · 29.12.2026
 
 - «Mit KI importieren» liest neben Ecken auch Freistösse und Einwürfe. Bei Einwürfen zeigt die Vorschau das ganze Feld.
