@@ -10,7 +10,7 @@ const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../a
 const ts = createRequire(import.meta.url)('typescript');
 const out = ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const mod = { exports: {} };
-vm.runInNewContext(out, { module: mod, exports: mod.exports });
+vm.runInNewContext(out, { module: mod, exports: mod.exports, require: () => ({ localText: original => original }) });
 const { emptyDraft, isDraftEmpty, profileDetails, parsePlayers, suggestAssignments } = mod.exports;
 // Objects from the vm context have another prototype; compare plain copies.
 const plain = (value) => JSON.parse(JSON.stringify(value));

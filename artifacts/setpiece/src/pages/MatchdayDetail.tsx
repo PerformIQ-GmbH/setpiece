@@ -29,6 +29,7 @@ import type { SheetFormat } from '@/utils/lockerSheetPdf';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { describeError } from '@/lib/apiErrors';
 import { describeShareError, findSameLink, isLinkValid, isReleased, releasedContent, resolvePrintLink } from '@/lib/matchdayPack';
 import { ShareLinkList } from '@/components/ShareLinkList';
 import { OutcomeButtons, RecordTable } from '@/components/OutcomeLog';
@@ -218,6 +219,7 @@ export default function MatchdayDetail() {
       if (notice) toast(notice);
     } catch (err) {
       console.error('PDF export error:', err);
+      toast({ title: localText('PDF konnte nicht erstellt werden', 'Impossible de créer le PDF'), description: localText('Bitte versuche es erneut.', 'Réessaie.'), variant: 'destructive' });
     } finally {
       setExportingPDF(false);
     }
@@ -605,6 +607,7 @@ export default function MatchdayDetail() {
       if (notice) toast(notice);
     } catch (err) {
       console.error('PDF export error:', err);
+      toast({ title: localText('PDF konnte nicht erstellt werden', 'Impossible de créer le PDF'), description: localText('Bitte versuche es erneut.', 'Réessaie.'), variant: 'destructive' });
     } finally {
       setExportingPDF(false);
     }
@@ -695,16 +698,28 @@ export default function MatchdayDetail() {
   const selectedCollection = collections?.find(item => item.id === collectionId);
   const pickerPieces = selectedCollection ? availablePieces.filter(piece => selectedCollection.setPieceIds.includes(piece.id)) : availablePieces;
 
+  const reportFailure = (title: string, err: unknown) => toast({ title, description: describeError(err, localText('Prüfe die Verbindung und versuche es nochmals.', 'Vérifie ta connexion et réessaie.')), variant: 'destructive' });
+
   const handleAdd = async (spId: string) => {
     // The button locks with the next render, which can be too late for a double tap.
     if (queryClient.isMutating({ mutationKey: ['addSetPieceToMatchday'] })) return;
-    await addToMatchday.mutateAsync({ teamId, matchdayId, data: { setPieceId: spId } });
+    try {
+      await addToMatchday.mutateAsync({ teamId, matchdayId, data: { setPieceId: spId } });
+    } catch (err) {
+      reportFailure(localText('Standard nicht hinzugefügt', 'Combinaison non ajoutée'), err);
+      return;
+    }
     setAddOpen(false);
     refetch();
   };
 
   const handleRemove = async (spId: string) => {
-    await removeFromMatchday.mutateAsync({ teamId, matchdayId, data: { setPieceId: spId } });
+    try {
+      await removeFromMatchday.mutateAsync({ teamId, matchdayId, data: { setPieceId: spId } });
+    } catch (err) {
+      reportFailure(localText('Standard nicht entfernt', 'Combinaison non retirée'), err);
+      return;
+    }
     refetch();
   };
 
@@ -745,8 +760,13 @@ export default function MatchdayDetail() {
     }
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(shareLink);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink);
+    } catch {
+      toast({ title: localText('Kopieren nicht möglich', 'Copie impossible'), description: shareLink, variant: 'destructive' });
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -789,7 +809,7 @@ export default function MatchdayDetail() {
     { key: 'pieces', label: localText("Set pieces added", "Combinaisons ajoutées"), done: hasPieces, open: hasPieces ? null : localText("No set pieces", "Aucune combinaison") },
     { key: 'roles', label: localText("Roles assigned", "Rôles attribués"), done: rolesComplete, open: rolesComplete ? null : (totalRolesAll === 0 ? localText("No roles yet", "Aucun rôle") : `${openRoles} ${openRoles === 1 ? localText('open role', 'rôle à attribuer') : localText('open roles', 'rôles à attribuer')}`) },
     { key: 'shared', label: localText("Player pack shared", "Dossier partagé"), done: isShared, open: isShared ? null : localText("Not shared", "Non partagé") },
-    { key: 'readiness', label: localText("Readiness", "Préparation"), done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? localText("No set pieces", "Aucune combinaison") : `${notReadyCount} ${localText('not ready', 'pas encore prêts')}`) },
+    { key: 'readiness', label: localText("Standards freigegeben", "Combinaisons publiées"), done: readinessComplete, open: readinessComplete ? null : (!hasPieces ? localText("No set pieces", "Aucune combinaison") : `${notReadyCount} ${localText('nicht freigegeben', 'non publiées')}`) },
   ];
   const completedSteps = packSteps.filter(s => s.done).length;
   const packPercent = Math.round((completedSteps / packSteps.length) * 100);

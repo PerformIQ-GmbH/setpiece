@@ -1,3 +1,4 @@
+import { DATE_LOCALE } from '@/lib/i18n';
 import { localText } from '@/lib/frEditor';
 import { useState } from 'react';
 import { CoachLayout } from '@/components/Layout';
@@ -60,6 +61,8 @@ export default function Players() {
   const [filterTag, setFilterTag] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [saveError, setSaveError] = useState('');
+  // Part of the field keys: a failed quick save puts the stored value back.
+  const [failedSaves, setFailedSaves] = useState(0);
   const [inviteDialogOpen, setInviteDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -134,7 +137,13 @@ export default function Players() {
 
   type RosterPlayer = NonNullable<typeof players>[number];
   const quickSave = async (p: RosterPlayer, patch: Partial<Record<ProfileField, number | null>> & { dominantFoot?: string }) => {
-    await updatePlayer.mutateAsync({ teamId, playerId: p.id, data: { ...patch, tags: withoutSelfReport(p.tags) } });
+    try {
+      await updatePlayer.mutateAsync({ teamId, playerId: p.id, data: { ...patch, tags: withoutSelfReport(p.tags) } });
+    } catch (err) {
+      setFailedSaves(n => n + 1);
+      toast({ title: `${p.firstName} ${p.lastName} ${localText('wurde nicht gespeichert', 'n’a pas été enregistré')}`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
+      return;
+    }
     refetch();
   };
   const onQuickBlur = (p: RosterPlayer, field: ProfileField) => (e: React.FocusEvent<HTMLInputElement>) => {
@@ -163,31 +172,26 @@ export default function Players() {
     setInviteDialogOpen(true);
   };
 
-  const handleCreateFirstInvite = async () => {
-    await createInvite.mutateAsync({ teamId, data: buildInviteData() });
-    await refetchInvites();
-  };
-
-  const handleRegenerateInvite = async () => {
-    if (activeInvite) {
-      await revokeInvite.mutateAsync({ teamId, inviteId: activeInvite.id });
-    }
-    await createInvite.mutateAsync({ teamId, data: buildInviteData() });
-    await refetchInvites();
-    setCopied(false);
-  };
-
-  const handleRevokeInvite = async () => {
-    if (activeInvite) {
-      await revokeInvite.mutateAsync({ teamId, inviteId: activeInvite.id });
-      await refetchInvites();
+  const changeInvite = async ({ revoke, create }: { revoke?: boolean; create?: boolean }) => {
+    try {
+      if (revoke && activeInvite) await revokeInvite.mutateAsync({ teamId, inviteId: activeInvite.id });
+      if (create) await createInvite.mutateAsync({ teamId, data: buildInviteData() });
       setCopied(false);
+    } catch (err) {
+      toast({ title: localText('Der Einladungslink wurde nicht geändert', 'Le lien d’invitation n’a pas été modifié'), description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
     }
+    // Also after a failure: the old link may already be blocked.
+    await refetchInvites();
   };
 
   const handleCopy = async () => {
     if (joinUrl) {
-      await navigator.clipboard.writeText(joinUrl);
+      try {
+        await navigator.clipboard.writeText(joinUrl);
+      } catch {
+        toast({ title: localText('Kopieren nicht möglich', 'Copie impossible'), description: joinUrl, variant: 'destructive' });
+        return;
+      }
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }
@@ -200,7 +204,7 @@ export default function Players() {
           <h1 className="text-2xl font-display font-bold text-white">{localText("Squad Roster", "Effectif")}</h1>
           <p className="text-muted-foreground text-sm mt-1">{filtered.length} {localText(filtered.length === 1 ? 'Player' : 'Players', filtered.length === 1 ? 'joueur' : 'joueurs')}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={handleOpenInvite} data-tutorial="invite" className="border-primary/30 text-primary hover:bg-primary/10">
             <QrCode className="h-4 w-4 mr-2" /> {localText("Invite Players", "Inviter des joueurs")}
           </Button>
@@ -217,12 +221,14 @@ export default function Players() {
         <div className="relative flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
+            aria-label={localText("Search players...", "Rechercher un joueur…")}
             value={search} onChange={e => setSearch(e.target.value)}
             placeholder={localText("Search players...", "Rechercher un joueur…")}
             className="w-full pl-10 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:border-primary outline-none"
           />
         </div>
         <select
+          aria-label={localText("Nach Merkmal filtern", "Filtrer par étiquette")}
           value={filterTag} onChange={e => setFilterTag(e.target.value)}
           className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground w-full sm:w-auto"
         >
@@ -253,7 +259,7 @@ export default function Players() {
                   <td className="px-4 py-3 font-semibold text-white">{p.firstName} {p.lastName}</td>
                   <td className="px-4 py-3">
                     <select
-                      key={`${p.id}-foot-${p.dominantFoot}`}
+                      key={`${p.id}-foot-${p.dominantFoot}-${failedSaves}`}
                       aria-label={`${localText('Foot', 'Pied fort')} ${p.firstName} ${p.lastName}`}
                       defaultValue={p.dominantFoot || ''}
                       onChange={e => e.target.value && quickSave(p, { dominantFoot: e.target.value })}
@@ -266,7 +272,7 @@ export default function Players() {
                   {QUICK_FIELDS.map(q => (
                     <td key={q.field} className="px-2 py-3">
                       <input
-                        key={`${p.id}-${q.field}-${p[q.field] ?? ''}`}
+                        key={`${p.id}-${q.field}-${p[q.field] ?? ''}-${failedSaves}`}
                         type="number" inputMode="numeric" min={q.min} max={q.max}
                         aria-label={`${q.label} ${p.firstName} ${p.lastName}`}
                         defaultValue={p[q.field] ?? ''}
@@ -308,7 +314,7 @@ export default function Players() {
                           await deletePlayer.mutateAsync({ teamId, playerId: p.id });
                           refetch();
                         } catch (err) {
-                          toast({ title: `${p.firstName} ${p.lastName} wurde nicht gelöscht`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
+                          toast({ title: `${p.firstName} ${p.lastName} ${localText('wurde nicht gelöscht', 'n’a pas été supprimé')}`, description: describeError(err, localText("Prüfe die Verbindung und versuche es nochmals.", "Vérifie ta connexion et réessaie.")), variant: 'destructive' });
                         }
                       }}>
                         <Trash2 className="h-3.5 w-3.5" />
@@ -331,39 +337,39 @@ export default function Players() {
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("First Name", "Prénom")}</label>
-                <input required value={form.firstName} onChange={e => setForm({...form, firstName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-1" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("First Name", "Prénom")}</label>
+                <input id="player-1" required value={form.firstName} onChange={e => setForm({...form, firstName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Last Name", "Nom")}</label>
-                <input required value={form.lastName} onChange={e => setForm({...form, lastName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-2" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Last Name", "Nom")}</label>
+                <input id="player-2" required value={form.lastName} onChange={e => setForm({...form, lastName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Shirt No.", "Nº de maillot")}</label>
-                <input type="number" value={form.shirtNumber} onChange={e => setForm({...form, shirtNumber: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-3" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Shirt No.", "Nº de maillot")}</label>
+                <input id="player-3" type="number" inputMode="numeric" min={1} max={99} value={form.shirtNumber} onChange={e => setForm({...form, shirtNumber: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
-                <select value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
+                <label htmlFor="player-4" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
+                <select id="player-4" value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
                   <option value="">-</option>
                   {FOOT_OPTIONS.map(f => <option key={f} value={f}>{localText(f, FOOT_FR[f])}</option>)}
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Height (cm)", "Taille (cm)")}</label>
-                <input type="number" value={form.height} onChange={e => setForm({...form, height: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-5" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Height (cm)", "Taille (cm)")}</label>
+                <input id="player-5" type="number" inputMode="numeric" min={100} max={230} value={form.height} onChange={e => setForm({...form, height: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Heading (1-10)", "Jeu de tête (1–10)")}</label>
-                <input type="number" min={1} max={10} value={form.headingStrength} onChange={e => setForm({...form, headingStrength: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-6" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Heading (1-10)", "Jeu de tête (1–10)")}</label>
+                <input id="player-6" type="number" min={1} max={10} value={form.headingStrength} onChange={e => setForm({...form, headingStrength: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Speed (1-10)", "Vitesse (1–10)")}</label>
-                <input type="number" min={1} max={10} value={form.speed} onChange={e => setForm({...form, speed: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-7" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Speed (1-10)", "Vitesse (1–10)")}</label>
+                <input id="player-7" type="number" min={1} max={10} value={form.speed} onChange={e => setForm({...form, speed: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="space-y-1">
@@ -377,8 +383,8 @@ export default function Players() {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
-              <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
+              <label htmlFor="player-8" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
+              <textarea id="player-8" rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}
             <Button type="submit" className="w-full" disabled={createPlayer.isPending || updatePlayer.isPending}>
@@ -409,10 +415,10 @@ export default function Players() {
                 className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
               >
                 <option value="">{localText("Unbegrenzt", "Illimitée")}</option>
-                <option value="24">24 Stunden</option>
-                <option value="48">48 Stunden</option>
-                <option value="168">1 Woche</option>
-                <option value="720">30 Tage</option>
+                <option value="24">{localText('24 Stunden', '24 heures')}</option>
+                <option value="48">{localText('48 Stunden', '48 heures')}</option>
+                <option value="168">{localText('1 Woche', '1 semaine')}</option>
+                <option value="720">{localText('30 Tage', '30 jours')}</option>
               </select>
             </div>
 
@@ -436,9 +442,9 @@ export default function Players() {
 
                 {activeInvite && (
                   <div className="flex items-center justify-between text-xs text-muted-foreground bg-background rounded-lg px-3 py-2 border border-border">
-                    <span>{activeInvite.useCount}× verwendet</span>
+                    <span>{activeInvite.useCount}× {localText('verwendet', 'utilisé')}</span>
                     {activeInvite.expiresAt && (
-                      <span>{localText("Läuft ab am", "Expire le")} {new Date(activeInvite.expiresAt).toLocaleDateString('de-CH')}</span>
+                      <span>{localText("Läuft ab am", "Expire le")} {new Date(activeInvite.expiresAt).toLocaleDateString(DATE_LOCALE)}</span>
                     )}
                   </div>
                 )}
@@ -447,7 +453,7 @@ export default function Players() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={handleRevokeInvite}
+                    onClick={() => void changeInvite({ revoke: true })}
                     disabled={revokeInvite.isPending}
                     className="flex-1 text-muted-foreground hover:text-destructive"
                   >
@@ -457,7 +463,7 @@ export default function Players() {
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={handleRegenerateInvite}
+                    onClick={() => void changeInvite({ revoke: true, create: true })}
                     disabled={createInvite.isPending || revokeInvite.isPending}
                     className="flex-1 text-muted-foreground hover:text-white"
                   >
@@ -468,7 +474,7 @@ export default function Players() {
               </>
             ) : (
               <Button
-                onClick={handleCreateFirstInvite}
+                onClick={() => void changeInvite({ create: true })}
                 disabled={createInvite.isPending}
                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white"
               >

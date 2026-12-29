@@ -46,7 +46,8 @@ export default function Register() {
     try {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        // The mail comes in the language of the app, not of the browser.
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': LANG },
         body: JSON.stringify({ email, password, firstName, lastName, attribution: signupAttribution() }),
         credentials: 'include',
       });
@@ -75,7 +76,7 @@ export default function Register() {
     <PublicLayout><section className="mx-auto flex w-full max-w-md flex-col items-center px-5 py-10 sm:py-16">
       <div className="w-full max-w-sm">
         <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Créer un compte gratuit' : 'Kostenloses Konto erstellen'}</h2>
+          <h1 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Créer un compte gratuit' : 'Kostenloses Konto erstellen'}</h1>
 
           {error && (
             <div role="alert" className="bg-destructive/10 border border-destructive/30 text-foreground text-sm rounded-lg px-4 py-3 mb-4">

@@ -147,6 +147,26 @@ describe('Editor, Kader und Einstellungen', { concurrency: 3 }, () => {
     await context.close();
   });
 
+  test('ein nicht gespeicherter Wert wird gemeldet und zurückgesetzt', async () => {
+    const failed = () => ({ status: 500, json: { error: 'fixture failure' } });
+    const { context, page } = await openApp(browser, `${team}/players`, () => ({
+      'GET ': () => ({ json: fixtureTeam }), 'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
+      'PATCH /players/p7': failed, 'POST /invites': failed,
+    }), { width: 390 });
+    const height = page.getByLabel('Grösse (cm) Robin Muster');
+    await height.fill('190');
+    await height.blur();
+    await expect(page.getByText('Robin Muster wurde nicht gespeichert', { exact: true })).toBeVisible();
+    await expect(height).toHaveValue('184');
+    const foot = page.getByLabel('Fuss Robin Muster');
+    await foot.selectOption('right');
+    await expect(foot).toHaveValue('left');
+    await page.getByRole('button', { name: 'Spieler einladen' }).click();
+    await page.getByRole('button', { name: 'Einladungslink erstellen' }).click();
+    await expect(page.getByText('Der Einladungslink wurde nicht geändert', { exact: true })).toBeVisible();
+    await context.close();
+  });
+
   test('Einstellungen: geleerter Verein wird gelöscht, Initialen kommen aus der App', async () => {
     const { context, page, state } = await openApp(browser, '/settings', () => ({
       'GET /auth/user': () => ({ json: { user: { id: 'coach', firstName: 'Alex', lastName: 'Beispiel', email: 'alex@example.invalid' } } }),

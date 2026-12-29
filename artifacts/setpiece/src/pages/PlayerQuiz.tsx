@@ -1,3 +1,4 @@
+import { quizOptionLabel, quizPrompt } from '@/lib/quizText';
 import { localText } from '@/lib/frEditor';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useRoute } from 'wouter';
@@ -105,7 +106,8 @@ export default function PlayerQuiz() {
   };
 
   const placeAnswer = (point: { x: number; y: number } | null) => {
-    if (point && geometry.containsPoint(point)) handleAnswer(geometry.pixelToPercent(point));
+    // Clamped to the pitch: the corner taker stands on the line, a tap just outside counts too.
+    if (point) handleAnswer(geometry.pixelToPercent(point));
   };
 
   const handleNext = () => {
@@ -263,7 +265,7 @@ export default function PlayerQuiz() {
                 {{ tap_zone: localText("Position antippen", "Touche la position"), yes_no: localText("Ja oder Nein", "Oui ou non"), choice: localText("Eine Antwort wählen", "Choisis une réponse") }[currentQ.type]}
               </div>
 
-              <h2 className="text-xl font-display font-bold mb-8 leading-snug">{currentQ.prompt}</h2>
+              <h2 className="text-xl font-display font-bold mb-8 leading-snug">{quizPrompt(currentQ, setPiece.title)}</h2>
 
               {currentQ.type === 'yes_no' && (
                 <div className="grid grid-cols-2 gap-4">
@@ -299,7 +301,7 @@ export default function PlayerQuiz() {
                           : 'bg-white/[0.03] border-white/[0.08] hover:border-white/20 text-white/80'
                       }`}
                     >
-                      {option.label}
+                      {quizOptionLabel(option)}
                     </button>
                   ))}
                 </div>

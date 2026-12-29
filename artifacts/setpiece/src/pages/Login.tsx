@@ -17,6 +17,7 @@ export default function Login() {
   const params = new URLSearchParams(search);
   const returnTo = safeReturnTo(params.get('returnTo'));
   const errorParam = params.get('error');
+  const badVerification = errorParam === 'expired_verification' || errorParam === 'invalid_verification';
 
   const { data: auth } = useGetCurrentAuthUser();
   const [email, setEmail] = useState('');
@@ -25,15 +26,34 @@ export default function Login() {
   const verifiedParam = params.get('verified');
   const [error, setError] = useState(errorParam === 'google_not_configured'
     ? (LANG === 'fr' ? 'La connexion avec Google est indisponible pour le moment. Tu peux te connecter avec ton adresse e-mail et ton mot de passe.' : 'Die Google-Anmeldung ist gerade nicht verfügbar. Du kannst dich mit E-Mail und Passwort anmelden.')
+    : badVerification ? (LANG === 'fr' ? 'Ce lien de confirmation a expiré ou a déjà été utilisé. Saisis ton adresse e-mail et demande un nouveau lien.' : 'Dieser Bestätigungslink ist abgelaufen oder wurde schon benutzt. Gib deine E-Mail ein und fordere einen neuen an.')
     : errorParam ? (LANG === 'fr' ? 'Échec de la connexion. Réessaie.' : 'Die Anmeldung ist fehlgeschlagen. Bitte versuche es erneut.') : '');
-  const [successMsg] = useState(verifiedParam ? (LANG === 'fr' ? 'Adresse e-mail confirmée. Tu peux maintenant te connecter.' : 'E-Mail bestätigt. Du kannst dich jetzt anmelden.') : '');
+  const [successMsg, setSuccessMsg] = useState(verifiedParam ? (LANG === 'fr' ? 'Adresse e-mail confirmée. Tu peux maintenant te connecter.' : 'E-Mail bestätigt. Du kannst dich jetzt anmelden.') : '');
   const [loading, setLoading] = useState(false);
 
   React.useEffect(() => {
-    if (auth?.user) {
-      setLocation(returnTo);
+    if (!auth?.user) return;
+    // New coaches are signed in when they open an old link; sent on, they would never learn that it failed.
+    if (badVerification) setEmail(current => current || auth.user?.email || '');
+    else setLocation(returnTo);
+  }, [auth, setLocation, returnTo, badVerification]);
+
+  const handleResend = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': LANG },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) throw new Error('resend failed');
+      setError('');
+      setSuccessMsg(LANG === 'fr' ? 'Si cette adresse attend une confirmation, un nouveau lien est en route. Regarde aussi dans les indésirables.' : 'Falls diese E-Mail noch nicht bestätigt ist, ist ein neuer Link unterwegs. Schau auch im Spam nach.');
+    } catch {
+      setError(LANG === 'fr' ? 'Impossible d’envoyer le lien. Vérifie ton adresse e-mail et réessaie dans quelques minutes.' : 'Der Link konnte nicht gesendet werden. Prüfe deine E-Mail und versuche es in ein paar Minuten nochmals.');
     }
-  }, [auth, setLocation, returnTo]);
+    setLoading(false);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,7 +70,9 @@ export default function Login() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(res.status === 401 ? (LANG === 'fr' ? 'Adresse e-mail ou mot de passe incorrect. Vérifie tes identifiants.' : 'E-Mail oder Passwort stimmt nicht. Prüfe deine Angaben.') : (LANG === 'fr' ? 'Connexion impossible pour le moment. Réessaie.' : 'Die Anmeldung ist gerade nicht möglich. Bitte versuche es erneut.'));
+        setError(res.status === 401 ? (LANG === 'fr' ? 'Adresse e-mail ou mot de passe incorrect. Vérifie tes identifiants.' : 'E-Mail oder Passwort stimmt nicht. Prüfe deine Angaben.')
+          : res.status === 429 ? (LANG === 'fr' ? 'Trop de tentatives. Attends un quart d’heure ou réinitialise ton mot de passe.' : 'Zu viele Versuche. Warte eine Viertelstunde oder setze dein Passwort zurück.')
+          : (LANG === 'fr' ? 'Connexion impossible pour le moment. Réessaie.' : 'Die Anmeldung ist gerade nicht möglich. Bitte versuche es erneut.'));
         setLoading(false);
         return;
       }
@@ -72,7 +94,7 @@ export default function Login() {
     <PublicLayout><section className="mx-auto flex w-full max-w-md flex-col items-center px-5 py-10 sm:py-16">
       <div className="w-full max-w-sm">
         <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Bon retour !' : 'Willkommen zurück'}</h2>
+          <h1 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Bon retour !' : 'Willkommen zurück'}</h1>
 
           {successMsg && (
             <div className="bg-primary/10 border border-primary/30 text-primary text-sm rounded-lg px-4 py-3 mb-4">
@@ -132,6 +154,11 @@ export default function Login() {
               {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               {LANG === 'fr' ? 'Se connecter' : 'Anmelden'}
             </Button>
+            {badVerification && (
+              <Button type="button" variant="outline" className="w-full rounded-lg" disabled={loading || !email} onClick={() => void handleResend()}>
+                {LANG === 'fr' ? 'Envoyer un nouveau lien de confirmation' : 'Neuen Bestätigungslink senden'}
+              </Button>
+            )}
           </form>
 
           <div className="relative my-6">

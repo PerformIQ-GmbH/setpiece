@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler, type Express } from "express";
+import compression from "compression";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import pinoHttp from "pino-http";
@@ -43,6 +44,8 @@ if (process.env.SETPIECE_MIGRATION_FREEZE === "true") {
 
 app.use(cookieParser());
 app.use(makeMcpRouter());
+// After MCP, whose event streams must not be buffered.
+app.use(compression());
 const allowedOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",")
   : [];

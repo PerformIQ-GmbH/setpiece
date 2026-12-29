@@ -2,6 +2,7 @@ import { localText } from '@/lib/frEditor';
 import { DATE_LOCALE } from '@/lib/i18n';
 import { tagLabel } from '@/lib/roleSuitability';
 import { useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
 import { CoachLayout } from '@/components/Layout';
 import { PlanNotice, usePdfGate } from '@/components/PlanNotice';
 import { useRoute } from 'wouter';
@@ -32,6 +33,7 @@ export default function Readiness() {
   const { data: matchdays } = useListMatchdays(teamId);
   const { data: setPieces } = useListSetPieces(teamId);
 
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [setPieceFilter, setSetPieceFilter] = useState<string>('all');
   const [matchdayFilter, setMatchdayFilter] = useState<string>('all');
@@ -41,7 +43,8 @@ export default function Readiness() {
 
   const setPieceTitleById = (id: string) => setPieces?.find(sp => sp.id === id)?.title || localText("Untitled set piece", "Combinaison sans titre");
 
-  const { data: selectedMatchday } = useGetMatchday(teamId, matchdayFilter !== 'all' ? matchdayFilter : '__none__');
+  // An empty id switches the request off.
+  const { data: selectedMatchday } = useGetMatchday(teamId, matchdayFilter !== 'all' ? matchdayFilter : '');
 
   const summary = readiness?.summary;
   // Der Server zählt hier pro Spieler, über alle freigegebenen Standards und unabhängig von den Filtern.
@@ -202,7 +205,8 @@ export default function Readiness() {
 
       pdf.save(`${teamName.replace(/\s+/g, '-')}-readiness.pdf`);
     } catch (err) {
-      console.error(localText("Failed to export readiness PDF", "Échec de l’export PDF"), err);
+      console.error('PDF export error:', err);
+      toast({ title: localText('PDF konnte nicht erstellt werden', 'Impossible de créer le PDF'), description: localText('Bitte versuche es erneut.', 'Réessaie.'), variant: 'destructive' });
     } finally {
       setIsExporting(false);
     }
@@ -258,6 +262,7 @@ export default function Readiness() {
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
+            aria-label={localText("Search players...", "Rechercher un joueur…")}
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder={localText("Search players...", "Rechercher un joueur…")}
@@ -266,6 +271,7 @@ export default function Readiness() {
         </div>
         {setPieces && setPieces.length > 0 && (
           <select
+            aria-label={localText("Standard", "Combinaison")}
             value={setPieceFilter}
             onChange={e => setSetPieceFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
@@ -278,6 +284,7 @@ export default function Readiness() {
         )}
         {matchdays && matchdays.length > 0 && (
           <select
+            aria-label={localText("Spieltag", "Match")}
             value={matchdayFilter}
             onChange={e => setMatchdayFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
@@ -476,7 +483,7 @@ export default function Readiness() {
                         <span className="font-semibold text-white text-sm leading-snug">{setPieceTitleById(rd.setPieceId)}</span>
                         <StatusBadge status={rd.status} className="shrink-0" />
                       </div>
-                      {task.variantId && <p className="mb-2 text-xs text-primary">{task.variantName || task.variantId} · Rolle: {task.roleName || task.roleId}</p>}
+                      {task.variantId && <p className="mb-2 text-xs text-primary">{task.variantName || task.variantId} · {localText('Rolle', 'Rôle')}: {task.roleName || task.roleId}</p>}
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" />{rd.viewCount || 0} {localText('views', 'vues')}</span>
                         <span>{rd.lastOpenedAt ? `${localText('Last Opened', 'Dernière consultation')} ${new Date(rd.lastOpenedAt).toLocaleDateString(DATE_LOCALE)}` : localText("Never opened", "Jamais ouvert")}</span>
