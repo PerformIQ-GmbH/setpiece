@@ -1,5 +1,11 @@
 # Änderungen
 
+## Spieltag übernehmen · 29.12.2026
+
+- Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
+- Jeder Standard steht mit seinem Ergebnis aus diesem Spiel in der Liste und lässt sich abwählen.
+- Wer verletzt, gesperrt oder inaktiv ist, kommt nicht ins neue Aufgebot. Notizen, Ergebnisse und Spielerlinks bleiben beim alten Spieltag.
+
 ## Ecken und Freistösse am Handy grösser · 29.12.2026
 
 - Ecken und Freistösse öffnen am Handy und Tablet in der «Torzone»: rund ein Drittel grösser bei Ecken, gut die Hälfte bei Freistössen. «Ganzes Feld» ist einen Tipp entfernt.

@@ -614,12 +614,22 @@ export interface MatchdayDetail {
   updatedAt: string;
 }
 
+/**
+ * Takes over set pieces, line-up and takers of an earlier matchday, without its notes or player links.
+ */
+export interface MatchdayCopy {
+  matchdayId: string;
+  /** Set pieces to take over, in the order to keep. Ones no longer in the earlier matchday are left out. */
+  setPieceIds: string[];
+}
+
 export interface CreateMatchdayBody {
   /** @minLength 1 */
   title: string;
   date?: string;
   opponent?: string;
   notes?: string;
+  copyFrom?: MatchdayCopy;
 }
 
 export interface UpdateMatchdayBody {

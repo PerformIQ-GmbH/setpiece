@@ -65,6 +65,7 @@ export * from "./logoutSuccess";
 export * from "./markReadyBody";
 export * from "./markReadyBodyStatus";
 export * from "./matchday";
+export * from "./matchdayCopy";
 export * from "./matchdayDetail";
 export * from "./matchdaySetPieceEntry";
 export * from "./matchdaySquad";
