@@ -46,7 +46,7 @@ export default function ForgotPassword() {
           {sent ? (
             <div className="text-center py-4">
               <CheckCircle className="h-12 w-12 text-primary mx-auto mb-4" />
-              <h2 className="text-xl font-display font-bold mb-2">{LANG === 'fr' ? 'Consulte ta messagerie' : 'Prüfe dein E-Mail-Postfach'}</h2>
+              <h1 className="text-xl font-display font-bold mb-2">{LANG === 'fr' ? 'Consulte ta messagerie' : 'Prüfe dein E-Mail-Postfach'}</h1>
               <p className="text-sm text-muted-foreground mb-6">
                 {LANG === 'fr' ? 'Si un compte est associé à l’adresse' : 'Falls für'} {email}{LANG === 'fr' ? ', tu recevras un lien pour réinitialiser ton mot de passe.' : ' ein Konto besteht, erhältst du einen Link zum Zurücksetzen.'}
               </p>
@@ -58,7 +58,7 @@ export default function ForgotPassword() {
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-display font-bold text-center mb-2">{LANG === 'fr' ? 'Réinitialiser le mot de passe' : 'Passwort zurücksetzen'}</h2>
+              <h1 className="text-xl font-display font-bold text-center mb-2">{LANG === 'fr' ? 'Réinitialiser le mot de passe' : 'Passwort zurücksetzen'}</h1>
               <p className="text-sm text-muted-foreground text-center mb-6">
                 {LANG === 'fr' ? 'Saisis ton adresse e-mail pour recevoir un lien de réinitialisation.' : 'Gib deine E-Mail-Adresse ein. Du erhältst einen Link zum Zurücksetzen.'}
               </p>

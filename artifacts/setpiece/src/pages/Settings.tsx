@@ -233,37 +233,37 @@ export default function Settings() {
                 <form onSubmit={handleSave} className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’équipe' : t('Team Name')}</label>
-                      <input required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                      <label htmlFor="team-1" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’équipe' : t('Team Name')}</label>
+                      <input id="team-1" required value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom du club' : t('Club Name')}</label>
-                      <input value={form.clubName} onChange={e => setForm({...form, clubName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                      <label htmlFor="team-2" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom du club' : t('Club Name')}</label>
+                      <input id="team-2" value={form.clubName} onChange={e => setForm({...form, clubName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’entraîneur' : t('Coach Name')}</label>
-                      <input value={form.coachName} onChange={e => setForm({...form, coachName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                      <label htmlFor="team-3" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Nom de l’entraîneur' : t('Coach Name')}</label>
+                      <input id="team-3" value={form.coachName} onChange={e => setForm({...form, coachName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'URL du logo' : t('Logo URL')}</label>
-                      <input value={form.logoUrl} onChange={e => setForm({...form, logoUrl: e.target.value})} placeholder="https://..." className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                      <label htmlFor="team-4" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'URL du logo' : t('Logo URL')}</label>
+                      <input id="team-4" value={form.logoUrl} onChange={e => setForm({...form, logoUrl: e.target.value})} placeholder="https://..." className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1">
                       <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur principale' : t('Primary Color')}</label>
                       <div className="flex gap-2">
-                        <input type="color" value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
-                        <input value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
+                        <input type="color" aria-label={LANG === 'fr' ? 'Couleur principale' : t('Primary Color')} value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
+                        <input aria-label={LANG === 'fr' ? 'Couleur principale' : t('Primary Color')} value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')}</label>
                       <div className="flex gap-2">
-                        <input type="color" value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
-                        <input value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
+                        <input type="color" aria-label={LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')} value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
+                        <input aria-label={LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')} value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                   </div>

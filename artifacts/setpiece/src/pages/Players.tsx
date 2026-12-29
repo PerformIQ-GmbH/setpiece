@@ -221,12 +221,14 @@ export default function Players() {
         <div className="relative flex-1 sm:max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
+            aria-label={localText("Search players...", "Rechercher un joueur…")}
             value={search} onChange={e => setSearch(e.target.value)}
             placeholder={localText("Search players...", "Rechercher un joueur…")}
             className="w-full pl-10 pr-4 py-2 bg-card border border-border rounded-lg text-sm focus:border-primary outline-none"
           />
         </div>
         <select
+          aria-label={localText("Nach Merkmal filtern", "Filtrer par étiquette")}
           value={filterTag} onChange={e => setFilterTag(e.target.value)}
           className="bg-card border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground w-full sm:w-auto"
         >
@@ -335,39 +337,39 @@ export default function Players() {
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("First Name", "Prénom")}</label>
-                <input required value={form.firstName} onChange={e => setForm({...form, firstName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-1" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("First Name", "Prénom")}</label>
+                <input id="player-1" required value={form.firstName} onChange={e => setForm({...form, firstName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Last Name", "Nom")}</label>
-                <input required value={form.lastName} onChange={e => setForm({...form, lastName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-2" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Last Name", "Nom")}</label>
+                <input id="player-2" required value={form.lastName} onChange={e => setForm({...form, lastName: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Shirt No.", "Nº de maillot")}</label>
-                <input type="number" inputMode="numeric" min={1} max={99} value={form.shirtNumber} onChange={e => setForm({...form, shirtNumber: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-3" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Shirt No.", "Nº de maillot")}</label>
+                <input id="player-3" type="number" inputMode="numeric" min={1} max={99} value={form.shirtNumber} onChange={e => setForm({...form, shirtNumber: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
-                <select value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
+                <label htmlFor="player-4" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Foot", "Pied")}</label>
+                <select id="player-4" value={form.dominantFoot} onChange={e => setForm({...form, dominantFoot: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none">
                   <option value="">-</option>
                   {FOOT_OPTIONS.map(f => <option key={f} value={f}>{localText(f, FOOT_FR[f])}</option>)}
                 </select>
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Height (cm)", "Taille (cm)")}</label>
-                <input type="number" inputMode="numeric" min={100} max={230} value={form.height} onChange={e => setForm({...form, height: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-5" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Height (cm)", "Taille (cm)")}</label>
+                <input id="player-5" type="number" inputMode="numeric" min={100} max={230} value={form.height} onChange={e => setForm({...form, height: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Heading (1-10)", "Jeu de tête (1–10)")}</label>
-                <input type="number" min={1} max={10} value={form.headingStrength} onChange={e => setForm({...form, headingStrength: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-6" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Heading (1-10)", "Jeu de tête (1–10)")}</label>
+                <input id="player-6" type="number" min={1} max={10} value={form.headingStrength} onChange={e => setForm({...form, headingStrength: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Speed (1-10)", "Vitesse (1–10)")}</label>
-                <input type="number" min={1} max={10} value={form.speed} onChange={e => setForm({...form, speed: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="player-7" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Speed (1-10)", "Vitesse (1–10)")}</label>
+                <input id="player-7" type="number" min={1} max={10} value={form.speed} onChange={e => setForm({...form, speed: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="space-y-1">
@@ -381,8 +383,8 @@ export default function Players() {
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
-              <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
+              <label htmlFor="player-8" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
+              <textarea id="player-8" rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {saveError && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">{saveError}</p>}
             <Button type="submit" className="w-full" disabled={createPlayer.isPending || updatePlayer.isPending}>

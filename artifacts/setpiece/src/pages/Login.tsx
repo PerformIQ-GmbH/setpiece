@@ -94,7 +94,7 @@ export default function Login() {
     <PublicLayout><section className="mx-auto flex w-full max-w-md flex-col items-center px-5 py-10 sm:py-16">
       <div className="w-full max-w-sm">
         <div className="bg-card border border-border rounded-2xl p-6">
-          <h2 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Bon retour !' : 'Willkommen zurück'}</h2>
+          <h1 className="text-xl font-display font-bold text-center mb-6">{LANG === 'fr' ? 'Bon retour !' : 'Willkommen zurück'}</h1>
 
           {successMsg && (
             <div className="bg-primary/10 border border-primary/30 text-primary text-sm rounded-lg px-4 py-3 mb-4">

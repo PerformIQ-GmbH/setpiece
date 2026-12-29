@@ -262,6 +262,7 @@ export default function Readiness() {
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Filter className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
+            aria-label={localText("Search players...", "Rechercher un joueur…")}
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder={localText("Search players...", "Rechercher un joueur…")}
@@ -270,6 +271,7 @@ export default function Readiness() {
         </div>
         {setPieces && setPieces.length > 0 && (
           <select
+            aria-label={localText("Standard", "Combinaison")}
             value={setPieceFilter}
             onChange={e => setSetPieceFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
@@ -282,6 +284,7 @@ export default function Readiness() {
         )}
         {matchdays && matchdays.length > 0 && (
           <select
+            aria-label={localText("Spieltag", "Match")}
             value={matchdayFilter}
             onChange={e => setMatchdayFilter(e.target.value)}
             className="bg-[var(--surface-2)] border border-white/[0.06] rounded-xl px-3 py-2 text-sm focus:border-primary outline-none text-muted-foreground"
