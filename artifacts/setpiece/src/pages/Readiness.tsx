@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { StatusBadge, statusLabel } from '@/components/StatusBadge';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
-import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
+import { RemindDialog } from '@/components/RemindDialog';
 import { Eye, EyeOff, CheckCircle2, AlertTriangle, Users, Filter, BellRing, Printer, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 
@@ -35,6 +35,7 @@ export default function Readiness() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [setPieceFilter, setSetPieceFilter] = useState<string>('all');
   const [matchdayFilter, setMatchdayFilter] = useState<string>('all');
+  const [remindOpen, setRemindOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPlayer, setSelectedPlayer] = useState<ReadinessDashboardPlayersItem | null>(null);
 
@@ -43,6 +44,8 @@ export default function Readiness() {
   const { data: selectedMatchday } = useGetMatchday(teamId, matchdayFilter !== 'all' ? matchdayFilter : '__none__');
 
   const summary = readiness?.summary;
+  // Der Server zählt hier pro Spieler, über alle freigegebenen Standards und unabhängig von den Filtern.
+  const openCount = summary ? summary.notOpened + summary.needsReview : 0;
   const allPlayers = readiness?.players || [];
 
   const filteredPlayers = allPlayers.filter((entry: ReadinessDashboardPlayersItem) => {
@@ -208,9 +211,16 @@ export default function Readiness() {
   return (
     <CoachLayout teamId={teamId} teamName={team?.name}>
       <PlanNotice team={team} setPieces={setPieces} />
-      <div className="mb-6">
-        <h1 className="text-2xl font-display font-bold text-white">{localText("Readiness Dashboard", "Préparation")}</h1>
-        <p className="text-muted-foreground text-sm mt-1">{localText("Track player preparation across set pieces", "Suis la préparation des joueurs pour chaque combinaison")}</p>
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-2xl font-display font-bold text-white">{localText("Readiness Dashboard", "Préparation")}</h1>
+          <p className="text-muted-foreground text-sm mt-1">{localText("Track player preparation across set pieces", "Suis la préparation des joueurs pour chaque combinaison")}</p>
+        </div>
+        {openCount > 0 && (
+          <Button onClick={() => setRemindOpen(true)} className="min-h-11 rounded-xl">
+            <BellRing className="h-4 w-4 mr-2" aria-hidden="true" /> {localText("Remind about open tasks", "Rappeler les missions ouvertes")} ({openCount})
+          </Button>
+        )}
       </div>
 
       {isLoading ? (
@@ -429,6 +439,8 @@ export default function Readiness() {
         </div>
       </div>
 
+      <RemindDialog open={remindOpen} onOpenChange={setRemindOpen} teamId={teamId} teamName={team?.name ?? ''} openCount={openCount} />
+
       <Sheet open={!!selectedPlayer} onOpenChange={(open) => { if (!open) setSelectedPlayer(null); }}>
         <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto">
           {selectedPlayer && (() => {
@@ -471,23 +483,6 @@ export default function Readiness() {
                       </div>
                     </div>;
                   })}
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-border">
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* TODO: needs reminder endpoint in api-spec */}
-                        <span className="inline-block w-full">
-                          <Button disabled className="w-full" variant="outline">
-                            <BellRing className="h-4 w-4 mr-2" />
-                            {localText("Remind player", "Relancer le joueur")}
-                          </Button>
-                        </span>
-                      </TooltipTrigger>
-                      <TooltipContent>{localText("Coming soon", "Bientôt disponible")}</TooltipContent>
-                    </Tooltip>
-                  </TooltipProvider>
                 </div>
               </>
             );

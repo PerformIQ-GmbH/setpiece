@@ -33,10 +33,11 @@ const publishErrors: Record<Exclude<PublishResult, 'published'>, string> = {
   failed: localText('Der Standard konnte nicht veröffentlicht werden. Prüfe die Verbindung und versuche es nochmals.', "Impossible de publier la combinaison. Vérifie ta connexion et réessaie."),
 };
 
-function linkErrorText(err: unknown): string {
+export function linkErrorText(err: unknown): string {
   if (LANG !== 'fr') return describeShareError(err, false);
   const limit = planLimitOf(err);
   if (limit) return `Ton offre permet ${limit.limit ?? 'un nombre limité de'} liens joueurs. Révoque un lien dans « Matchs » ou change d’offre dans « Tarifs ».`;
+  if ((err as { status?: number } | null)?.status === 403) return "Seul l’entraîneur principal peut créer des liens joueurs.";
   return "Impossible de créer le lien pour les joueurs. Vérifie ta connexion et réessaie.";
 }
 
@@ -51,7 +52,7 @@ export function SendToPlayersDialog({ open, onOpenChange, ...props }: Props & { 
   );
 }
 
-function Failure({ children }: { children: string }) {
+export function Failure({ children }: { children: string }) {
   return (
     <p role="alert" className="flex gap-2 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
       <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {children}
