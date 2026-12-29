@@ -8,6 +8,7 @@ import { useGetTeam, useGetSetPiece, useCreateRole, useUpdateRole, useDeleteRole
 import type { SetPiece, SetPieceDetail, SetPieceRole, RoleAssignment } from '@workspace/api-client-react';
 import { EditorCanvas, EditorToolbar, MobileToolDrawer, BottomBar, InspectorPanel, TutorialOverlay, ContextualTip, QuickLegend, PresentationMode, EditorContextMenu, ContextualMiniBar, useEditorStore } from '@/components/editor';
 import type { Point, Annotation, BoardData, EditorCanvasHandle, PitchTheme } from '@/components/editor';
+import { SendToPlayersDialog, type PublishResult } from '@/components/editor/SendToPlayersDialog';
 import { VariantPanel } from '@/components/editor/VariantPanel';
 import { resetTutorial, shouldShowTutorial } from '@/components/editor/TutorialOverlay';
 import { resetAllTips } from '@/components/editor/ContextualTip';
@@ -20,7 +21,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { ArrowLeft, ShieldCheck, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine, Presentation } from 'lucide-react';
+import { ArrowLeft, Send, Ghost, FileDown, Loader2, Cloud, CloudOff, HelpCircle, Info, Sun, Trees, Moon, MoreVertical, Check, ZoomIn, ZoomOut, Maximize, Clapperboard, Film, LayoutTemplate, ScanLine, Presentation } from 'lucide-react';
 import { recordBoardVideo, shareOrDownloadVideo, videoExportSupported } from '@/components/editor/videoExport';
 import { clampViewAxis } from '@/components/editor/EditorCanvas';
 import { getThrowInView } from '@/components/editor/throwInCamera';
@@ -88,7 +89,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   // Mit Netz nie auf einer zwischengespeicherten Zeichnung aufbauen: Sie kann älter sein als der letzte Stand.
   const [boardReady, setBoardReady] = useState(false);
   if (!boardReady && setPiece && (isFetchedAfterMount || fetchStatus === 'paused')) setBoardReady(true);
-  const { data: players } = useListPlayers(teamId);
+  const { data: players, isError: playersFailed, refetch: refetchPlayers } = useListPlayers(teamId);
   const { data: aiDraftStatus } = useAiDraftStatus(teamId);
   const aiDraftCategory = aiDraftCategories.find(item => item === setPiece?.category);
 
@@ -127,6 +128,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
   const [labelPos, setLabelPos] = useState<Point | null>(null);
   const [newRoleName, setNewRoleName] = useState('');
   const [publishing, setPublishing] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
   const publishingRef = useRef(false);
   const pendingMetadataWrites = useRef(new Set<Promise<unknown>>());
   const [saveState, setSaveState] = useState<SaveState>('saved');
@@ -488,6 +490,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     } else if (status === 409) {
       if (pendingSaveTimerRef.current) clearTimeout(pendingSaveTimerRef.current);
       setConflict(true);
+      setSendOpen(false);
     } else if (status === 401) {
       toast({
         title: localText('Bitte neu anmelden', "Reconnecte-toi"),
@@ -643,9 +646,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     }
   };
 
-  const handlePublish = async () => {
-    if (!setPiece || publishingRef.current) return;
-    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  const handlePublish = async (): Promise<PublishResult> => {
+    if (!setPiece || publishingRef.current) return 'failed';
     publishingRef.current = true;
     setPublishing(true);
     try {
@@ -655,7 +657,7 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         pendingSaveTimerRef.current = null;
       }
       const boardData = buildBoardDataPayload();
-      if (!await saveBoardData(boardData)) return;
+      if (!await saveBoardData(boardData)) return 'unsaved';
       await updateStatus.mutateAsync({
         teamId, setPieceId,
         data: {
@@ -664,14 +666,21 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         },
       });
       await refetch();
-      setMobileMenuOpen(false);
-      toast({ title: localText('Varianten für Spieler veröffentlicht', "Variantes publiées pour les joueurs") });
+      return 'published';
     } catch (err) {
-      showActionError(localText('publish the variants', "publier les variantes"), err);
+      return (err as { status?: number } | null)?.status === 403 ? 'forbidden' : 'failed';
     } finally {
       publishingRef.current = false;
       setPublishing(false);
     }
+  };
+
+  const openSend = () => {
+    // Offene Eingaben übernehmen, bevor das Fenster den Fokus nimmt.
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    setMobileMenuOpen(false);
+    void refetchPlayers();
+    setSendOpen(true);
   };
 
   const handleRoleDragEnd = useCallback((roleId: string, pos: Point) => {
@@ -1057,6 +1066,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
     );
   }
 
+  const openRoles = setPiece.roles.filter(role => !setPiece.assignments?.some(item => item.roleId === role.id && item.playerId));
+
   const inspectorPanel = (
     <InspectorPanel
       key={activeVariantId}
@@ -1320,8 +1331,8 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
               </Link>
 
               {setPiece.status !== 'archived' && (
-                <Button size="sm" data-tutorial="publish" className="text-[10px] h-6 px-2" onClick={handlePublish} disabled={publishing}>
-                  <ShieldCheck className="w-3 h-3 mr-1" /> {publishing ? localText('Wird veröffentlicht …', "Publication…") : localText('Für Spieler veröffentlichen', "Publier pour les joueurs")}
+                <Button size="sm" data-tutorial="publish" className="text-[10px] h-6 px-2" onClick={openSend}>
+                  <Send className="w-3 h-3 mr-1" /> {localText('An Spieler senden', "Envoyer aux joueurs")}
                 </Button>
               )}
             </>
@@ -1330,6 +1341,11 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
           {/* Mobile: overflow menu */}
           {isMobile && (
             <>
+              {setPiece.status !== 'archived' && (
+                <Button data-tutorial="publish" className="h-9 rounded-xl px-3 text-xs" onClick={openSend} aria-label={localText('An Spieler senden', "Envoyer aux joueurs")}>
+                  <Send className="mr-1.5 size-3.5" aria-hidden="true" /> {localText('Senden', "Envoyer")}
+                </Button>
+              )}
               <div className="relative">
                 <button
                   onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -1434,18 +1450,6 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
                           {t('Ghost View')}
                         </button>
                       </Link>
-
-                      {setPiece.status !== 'archived' && (
-                        <button
-                          onClick={handlePublish}
-                          data-tutorial="publish"
-                          disabled={publishing}
-                          className="w-full text-left px-3 py-2.5 text-[11px] text-primary hover:bg-primary/10 transition-colors flex items-center gap-2 disabled:opacity-50"
-                        >
-                          <ShieldCheck className="w-3.5 h-3.5" />
-                          {publishing ? localText('Wird veröffentlicht …', "Publication…") : localText('Für Spieler veröffentlichen', "Publier pour les joueurs")}
-                        </button>
-                      )}
 
                       <div className="h-px bg-border my-1" />
 
@@ -1715,6 +1719,23 @@ function Editor({ teamId, setPieceId }: { teamId: string; setPieceId: string }) 
         <SaveAsTemplateDialog open={templateOpen} onOpenChange={setTemplateOpen} teamId={teamId} setPieceId={setPieceId}
           title={setPiece.title} beforeSave={flushBoardForTemplate} />
       )}
+
+      <SendToPlayersDialog
+        open={sendOpen}
+        onOpenChange={setSendOpen}
+        teamId={teamId}
+        teamName={team?.name ?? ''}
+        playerCount={players?.length ?? (playersFailed ? null : undefined)}
+        onRefreshPlayers={() => void refetchPlayers()}
+        openRoles={openRoles.length}
+        onAssignRoles={() => {
+          setSendOpen(false);
+          setActiveRoleId(openRoles[0]?.id ?? null);
+          if (isMobile) setMobileInspectorOpen(true);
+          else useEditorStore.getState().setInspectorCollapsed(false);
+        }}
+        onPublish={handlePublish}
+      />
 
       <AlertDialog open={conflict}>
         <AlertDialogContent onEscapeKeyDown={event => event.preventDefault()}>

@@ -1,5 +1,11 @@
 # Änderungen
 
+## Standard direkt an die Spieler senden · unveröffentlicht
+
+- Im Editor gibt es «An Spieler senden», am Handy ohne Umweg über das Menü. Der Knopf veröffentlicht den Standard und zeigt den Teamlink zum Teilen, Kopieren und Scannen.
+- Der Teamlink bleibt gleich, zeigt alle veröffentlichten Standards und zählt nur einmal zum Limit.
+- Sind Rollen offen, sagt es das Fenster vor dem Senden. Ist der Kader leer, kommt zuerst der Einladungslink für die Spieler.
+
 ## Einrichten, Spielerlinks und Spieltag zuverlässiger · 28.12.2026
 
 - Wer beim Einrichten neu lädt oder zweimal Enter drückt, macht im gleichen Team weiter. Pro Trainer gibt es ein Gratisteam, bestehende Teams bleiben.

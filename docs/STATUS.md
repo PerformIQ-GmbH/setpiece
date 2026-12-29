@@ -1,5 +1,13 @@
 # Status · SETPIECE
 
+## «An Spieler senden» im Editor · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben für Umbau, Prüfung und Pull Request. Merge und Deployment sind nicht freigegeben.
+- **Anlass:** Nach der Einrichtung entstand ein Spielerlink nur über einen Spieltag. Im Adminbereich hatten 6 von 8 Trainern einen Standard, 3 je einen Link geteilt.
+- **Umgesetzt**, nur im Frontend: `SendToPlayersDialog.tsx` ersetzt «Für Spieler veröffentlichen». Ein unbefristeter Teamlink ohne Spieltag wird wiederverwendet (`lib/teamLinks.ts`), auch in der Einrichtung. Der Einladungsblock der Einrichtung steht neu in `components/InviteCard.tsx`.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/send-to-players.test.mjs` bei 390 und 1280 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari, insbesondere das Teilen-Menü des Geräts.
+
 ## Livestand geprüft · 29.12.2026
 
 - **Live:** PR #47 bis #51 sind auf setpiece.performiq.ch. Die ausgelieferte Startseite trägt das Datum 28.12.2026, 10:46 Uhr.
