@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import express from 'express';
 import sharp from 'sharp';
 import { aiDraftAnalyzeSchema, aiDraftSchema } from '../src/lib/aiDraftModel.ts';
+import { imageToPitch, pitchLandmarks } from '../src/lib/aiDraftGeometry.ts';
 import { playerContent, publishContent } from '../src/lib/variantContent.ts';
 import { loadDbRouter, openIsolatedAiTestDb } from './fixtures/ai-draft-db.mjs';
 
@@ -67,6 +68,21 @@ test('AI board validation rejects out-of-field coordinates and dangling phase, m
     change(draft);
     assert.equal(aiDraftSchema.safeParse(draft).success, false, change.toString());
   }
+});
+
+test('pitch lines in a tilted photo place points on the pitch', () => {
+  // Perspective photo: the far edge is narrower than the near edge.
+  const photo = ({ x, y }) => { const w = 1 + 0.4 * (1 - y); return { x: 0.5 + (x - 0.5) * 0.8 / w, y: 0.1 + 0.8 * y / w }; };
+  const close = (a, b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.01, JSON.stringify([a, b]));
+  const drawn = (full, pattern) => Object.entries(pitchLandmarks(full)).filter(([name]) => pattern.test(name)).map(([name, point]) => ({ name, ...photo(point) }));
+  const toHalf = imageToPitch(drawn(false, /./), false);
+  close(toHalf(photo({ x: 0.3, y: 0.7 })), { x: 0.3, y: 0.7 });
+  // A sketch of one half: its closing line is the halfway line, even if it was read as the other goal line.
+  const oneHalf = drawn(true, /^(top|halfway)/).map(({ name, ...point }) => ({ name: name.replace('halfway', 'bottom_corner'), ...point }));
+  close(imageToPitch(oneHalf, true)(photo({ x: 0.2, y: 0.4 })), { x: 0.2, y: 0.4 });
+  assert.equal(imageToPitch(drawn(false, /corner/), false), null);
+  const mixedUp = drawn(false, /./).map((landmark, index, all) => ({ ...landmark, name: all[(index * 5 + 3) % all.length].name }));
+  assert.equal(imageToPitch(mixedUp, false), null);
 });
 
 test('AI analysis accepts one source and corners, free kicks and throw-ins', () => {
@@ -240,8 +256,25 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     const invalid = await request('/analyze', { body: { ...asPhoto, image: { ...image, mimeType: 'image/jpeg' } } });
     assert.ok(invalid.status >= 400 && invalid.status < 500, JSON.stringify(invalid));
     assert.equal(providerCalls.length, callsBefore);
+    // The provider answers in image coordinates: this sketch shows the penalty area in the middle of the picture.
+    const landmarks = [['goal_line_left', 0.3, 0.2], ['goal_line_right', 0.7, 0.2], ['front_left', 0.3, 0.6], ['front_right', 0.7, 0.6]]
+      .map(([name, x, y]) => ({ name: `top_penalty_area_${name}`, x, y }));
+    const inImage = ({ x, y }) => ({ x: 0.3 + (x - 0.204) * 0.4 / 0.592, y: 0.2 + y * 0.4 / (16.5 / 52.5) });
+    const photo = structuredClone(sketch());
+    photo.roles.forEach(role => { role.position = inImage(role.position); });
+    photo.steps[0].arrows.forEach(arrow => { arrow.from = inImage(arrow.from); arrow.to = inImage(arrow.to); });
+    photo.steps[1].positions = Object.fromEntries(Object.entries(photo.steps[1].positions).map(([id, point]) => [id, inImage(point)]));
+    photo.ball = inImage(photo.ball);
+    photo.opponents[0].position = inImage(photo.opponents[0].position);
+    providerBehavior = () => providerResult({ ...photo, landmarks });
     const result = await request('/analyze', { body: { ...asPhoto, requestId: randomUUID(), direction: 'down' } });
+    providerBehavior = undefined;
     assertOk(result);
+    for (const [index, { position }] of sketch().roles.entries()) {
+      const placed = result.body.draft.roles[index].position;
+      assert.ok(Math.hypot(placed.x - position.x, placed.y - position.y) < 0.001, JSON.stringify(placed));
+    }
+    assert.equal('landmarks' in result.body.draft, false);
     const jpegMatch = /data:image\/jpeg;base64,([a-zA-Z0-9+/=]+)/.exec(JSON.stringify(providerCalls.at(-1)));
     assert.ok(jpegMatch, 'A decoded, re-encoded JPEG is forwarded to the configured provider');
     const forwarded = Buffer.from(jpegMatch[1], 'base64');
@@ -251,6 +284,9 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     const [red, , blue] = await sharp(forwarded).extract({ left: 20, top: 20, width: 1, height: 1 }).raw().toBuffer();
     assert.ok(blue > red, 'Direction down rotates the crop before provider recognition');
     assert.equal(providerCalls.at(-1).store, false);
+    providerBehavior = () => providerResult(photo);
+    const withoutLines = await request('/analyze', { body: { ...asPhoto, requestId: randomUUID() } });
+    assert.equal(withoutLines.body.code, 'analysis_invalid', 'A photo without recognizable pitch lines is rejected');
     providerBehavior = () => new Response('unavailable', { status: 503 });
     try {
       const broken = await request('/analyze', { body: analyzeRequest() });
@@ -349,7 +385,7 @@ test('AI team access, analysis limits and persistence with PostgreSQL', { skip: 
     }
 
     const nativeTimeout = AbortSignal.timeout;
-    AbortSignal.timeout = ms => nativeTimeout(ms === 60_000 ? 20 : ms);
+    AbortSignal.timeout = ms => nativeTimeout(ms === 90_000 ? 20 : ms);
     providerBehavior = ({ signal }) => untilAborted(signal);
     const timedOut = analyzeRequest();
     try {

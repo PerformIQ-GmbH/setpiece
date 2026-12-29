@@ -309,7 +309,7 @@ function ImportForm({ teamId, status, variant, onSaved, close, setSaving }: Omit
               setRotation(0);
               setError('');
             }} />
-            <span className="block text-xs font-normal text-muted-foreground">{localText('JPG, PNG oder WebP · ein Bild mit sichtbarem Spielfeld', 'JPG, PNG ou WebP · une image où les lignes du terrain sont visibles')}</span>
+            <span className="block text-xs font-normal text-muted-foreground">{localText('JPG, PNG oder WebP · der Strafraum muss ganz zu sehen sein', 'JPG, PNG ou WebP · la surface de réparation doit être entièrement visible')}</span>
           </label>
           {file && <div className="space-y-2 rounded-lg border border-border bg-background/40 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

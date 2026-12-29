@@ -165,7 +165,7 @@ export async function analyzeAiDraft(userId: string, teamId: string, rawInput: u
     assertSameRequest(existing, digest);
     const draft = result ?? previews.get(cacheKey)?.draft;
     if (existing.status === "completed" && draft) return { draft };
-    const pending = existing.status === "pending" && Date.now() - existing.createdAt.getTime() < 90_000;
+    const pending = existing.status === "pending" && Date.now() - existing.createdAt.getTime() < 120_000;
     throw new AiDraftError(409, pending ? "analysis_pending" : "analysis_retry", pending
       ? "This analysis is already running" : "Start a new analysis to continue");
   }

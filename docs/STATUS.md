@@ -2,9 +2,11 @@
 
 ## Handskizzen und Claude-Verbindung · 29.12.2026, nicht live
 
-- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, feste Spielfeldmasse in den KI-Anweisungen, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.
-- **Vorprobe:** zwölf künstliche Skizzen, je drei Durchläufe mit Gemini 3.8 Flash. Spieler und Gegner wurden in allen 36 Durchläufen gefunden. Die eigenen Spieler lagen im Mittel 1,2 Meter (Ecken), 1,8 Meter (Freistösse) und 2,7 Meter (Einwürfe, schlechtester Durchlauf 6,8 Meter) daneben.
-- **Offen vor dem Livegang:** 30 Skizzen mit mindestens 10 echten Fotos (Ziel: 24 mit höchstens zwei Korrekturen), echte Handys, echtes Claude-Konto, Nutzungsbedingungen des KI-Anbieters, Gemini-Schlüssel aus einem Projekt mit aktiver Abrechnung.
+- **Umgesetzt:** Import für Ecken, Freistösse und Einwürfe, Client-ID in den Einstellungen, Französisch, Datenschutztext. Google Gemini bleibt der Anbieter, OpenAI der Ersatzweg.
+- **Positionen:** Bei Fotos nennt die KI nur noch Punkte im Bild und die Ecken der gezeichneten Linien. Die App rechnet daraus die Positionen auf dem Spielfeld (`aiDraftGeometry.ts`). Schräge Fotos und Teilskizzen werden so ausgeglichen.
+- **Messung vom 29.12.2026 mit Gemini 3.8 Flash:** 18 fotoähnliche Handskizzen (Notizblock, Whiteboard, Karopapier, Klemmbrett, Schatten, schräg), zweimal gelesen, und 12 gezeichnete Skizzen. Alle 48 Analysen ergaben einen Entwurf. Die eigenen Spieler lagen im Mittel 0,4 Meter daneben, im schlechtesten Fall im Schnitt 1,4 Meter. Bei sechs weiteren, stark unproportional gezeichneten Feldern waren es 2,1 Meter. Vier unlesbare Bilder wurden abgewiesen. Eine Analyse dauerte meist 15 bis 45 Sekunden, höchstens 58.
+- **Grenze der Messung:** Die fotoähnlichen Skizzen stammen aus einem Bildmodell von Google, nicht von Trainern. Liegen Laufweg und Pass übereinander oder ein Kreuz auf einem roten Pfeil, fehlt manchmal ein Element.
+- **Offen vor dem Livegang:** echte Handys, echtes Claude-Konto, Nutzungsbedingungen des KI-Anbieters, Gemini-Schlüssel aus einem Projekt mit aktiver Abrechnung. Echte Trainerskizzen folgen aus der Nutzung.
 - **Live am 29.12.2026:** Import und Claude-Verbindung sind ausgeschaltet.
 
 ## «An Spieler senden» im Editor · 29.12.2026
