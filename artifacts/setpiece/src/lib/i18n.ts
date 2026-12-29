@@ -425,8 +425,14 @@ const de: Record<string, string> = {
   'Failed to export readiness PDF': 'PDF-Export fehlgeschlagen',
   'No players match your filters.': 'Keine Spieler passen zu deinen Filtern.',
   'No set-piece activity yet.': 'Noch keine Aktivität.',
-  'Remind player': 'Spieler erinnern',
-  'Coming soon': 'Bald verfügbar',
+  'Remind about open tasks': 'An offene Aufgaben erinnern',
+  'Reminder for the team chat': 'Erinnerung für den Teamchat',
+  'You send the message yourself. It contains no names, only the number of players.': 'Du schickst die Nachricht selbst ab. Sie enthält keine Namen, nur die Anzahl der Spieler.',
+  'Try again': 'Nochmals versuchen',
+  'Preparing the message…': 'Nachricht wird vorbereitet …',
+  'Copy message': 'Nachricht kopieren',
+  'Message copied': 'Nachricht kopiert',
+  'Copying did not work. Press and hold the message above and copy it yourself.': 'Kopieren ging nicht. Halte die Nachricht oben gedrückt und kopiere sie selbst.',
 
   // Editor hints, layers and messages
   'Click to select markers and annotations. Drag to reposition.': 'Tippe Figuren und Zeichnungen an, um sie auszuwählen. Zum Verschieben ziehen.',

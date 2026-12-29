@@ -7,6 +7,14 @@
 - **Fehler behoben:** Die Videoaufnahme brach beim ersten Bild ab und blieb auf «Aufnahme» stehen, weil Konva eine beim Abspielen entfernte Ebene leert. Vor der Änderung am Handy bei einer Ecke nachgestellt.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/goal-zone-editor.test.mjs` (390 × 844, 844 × 390, Computer, Video) und `scripts/tests/throw-in-camera.test.mjs`.
 
+## Erinnerung an offene Aufgaben · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt, nicht live. Nur Oberfläche: `RemindDialog.tsx`, Knopf in `Readiness.tsx`.
+- **Regeln:** Offen heisst «nicht geöffnet» oder «unsicher», gezählt über alle freigegebenen Standards. Die Nachricht enthält keine Namen. Kein automatischer Versand.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/remind-players.test.mjs` bei 390 und 1280 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari.
+
 ## Englische Texte in der deutschen App · 29.12.2026
 
 - **Stand:** umgesetzt, nicht live.

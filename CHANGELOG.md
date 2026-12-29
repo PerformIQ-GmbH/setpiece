@@ -7,6 +7,11 @@
 - Am Computer steht die Werkzeugleiste bei allen Standards neben dem Feld und verdeckt den Rand nicht mehr.
 - «Video teilen» blieb bei der Aufnahme hängen. Das Video wird wieder fertig und zeigt nur das Feld.
 
+## Spieler an offene Aufgaben erinnern · 29.12.2026
+
+- Unter «Aufgabenverständnis» gibt es «An offene Aufgaben erinnern». Der Knopf öffnet eine fertige Nachricht mit dem Teamlink zum Teilen oder Kopieren.
+- Die Nachricht nennt nur, wie viele Spieler ihre Aufgabe noch offen haben, keine Namen. Verschickt wird sie vom Trainer.
+
 ## App durchgehend auf Deutsch · 29.12.2026
 
 - Spieltag, Kader, Aufgabenverständnis, Einstellungen, Rückfragen und Hinweise im Editor standen teilweise auf Englisch und sind jetzt deutsch, auch auf dem PDF-Ausdruck. Datumsangaben folgen der Sprache.
