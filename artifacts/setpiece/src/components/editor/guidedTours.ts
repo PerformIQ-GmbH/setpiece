@@ -1,7 +1,7 @@
 import { localText } from '../../lib/frEditor.ts';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Sparkles, PenLine, MousePointerClick, Users, Film, Eye, Hand, Send, Printer, PartyPopper,
+  Sparkles, PenLine, MousePointerClick, Users, Film, Eye, Send, Printer, PartyPopper,
   ListOrdered, Target, QrCode, UserPlus, Pencil, Trophy, CheckCircle2, ClipboardList, Wand2,
 } from 'lucide-react';
 
@@ -74,18 +74,17 @@ export const EDITOR_TOUR: Tour = {
       desktop: ['[data-tutorial="variants"]'], mobile: ['[data-tutorial="variants"]'], side: 'bottom',
     },
     {
-      title: localText('Für Spieler veröffentlichen', "Publier pour les joueurs"), icon: Hand,
+      title: localText('An Spieler senden', "Envoyer aux joueurs"), icon: Send,
       benefit: localText('Danach sieht jeder Spieler seine Rolle, mit Quiz und Rückmeldung an dich.', "Chaque joueur voit ensuite son rôle et peut répondre au quiz. Tu reçois ses résultats."),
-      body: [localText('Erst wenn du veröffentlichst, sehen es die Spieler.', "Les joueurs voient la combinaison après publication."), localText('Änderungen bleiben Entwurf, bis du erneut veröffentlichst.', "Les modifications restent en brouillon jusqu’à la prochaine publication.")],
-      mobileBody: [localText('Im Menü oben rechts veröffentlichst du für die Spieler.', "Publie pour les joueurs depuis le menu en haut à droite."), localText('Änderungen bleiben Entwurf, bis du erneut veröffentlichst.', "Les modifications restent en brouillon jusqu’à la prochaine publication.")],
-      desktop: ['[data-tutorial="publish"]', '[data-tutorial="header"]'], mobile: ['[data-tutorial="menu"]', '[data-tutorial="header"]'], side: 'bottom',
+      body: [localText('Der Knopf veröffentlicht den Standard und gibt dir den Link für den Teamchat.', "Le bouton publie la combinaison et te donne le lien pour le groupe de l’équipe."), localText('Änderungen bleiben Entwurf, bis du erneut sendest.', "Les modifications restent en brouillon jusqu’au prochain envoi.")],
+      desktop: ['[data-tutorial="publish"]', '[data-tutorial="header"]'], mobile: ['[data-tutorial="publish"]', '[data-tutorial="header"]'], side: 'bottom',
     },
     {
       title: localText('Du bist bereit', "Tout est prêt"), icon: PartyPopper, benefit: localText('So geht es weiter:', "Prochaines étapes :"), body: [], celebrate: true,
       checklist: [
         { icon: PenLine, text: localText('Standard zeichnen und Rollen zuweisen', "Dessiner la combinaison et attribuer les rôles") },
         { icon: Eye, text: localText('Variante mit Gegnererkennung und Signal anlegen', "Créer une variante avec les indices à repérer et le signal") },
-        { icon: Send, text: localText('Für Spieler veröffentlichen', "Publier pour les joueurs") },
+        { icon: Send, text: localText('An Spieler senden', "Envoyer aux joueurs") },
         { icon: Printer, text: localText('Am Spieltag «Drucken → Garderobe» für den Aushang', "Le jour du match, choisir « Imprimer → Vestiaire » pour l’affichage") },
       ],
     },
