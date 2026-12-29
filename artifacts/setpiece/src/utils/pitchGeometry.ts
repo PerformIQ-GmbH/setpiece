@@ -355,3 +355,16 @@ export function buildPitchGeometry(opts: PitchGeometryOptions): PitchGeometry {
     },
   };
 }
+
+/**
+ * The part of a half pitch worth printing: from just above the goal to `margin` below the
+ * lowest mark (percent of the half), always with the whole penalty arc.
+ */
+export function halfPitchCrop(g: PitchGeometry, margin: number, marks: number[]) {
+  const top = Math.min(...g.goals.map(goal => goal.y)) - 10;
+  const lowest = Math.max(
+    ...g.penaltyArcs.map(arc => arc.y + arc.radius),
+    ...marks.map(y => g.percentToPixel({ x: 0, y }).y),
+  );
+  return { top, height: Math.min(lowest + margin, g.boundary.y + g.boundary.height + 10) - top };
+}

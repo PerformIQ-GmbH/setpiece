@@ -455,7 +455,7 @@ test('exported later phases preserve free-role positions and carry forward only 
   const roles = [{ id: 'role-b', name: 'B', startPosition: point(30, 30) }, { id: 'role-a', name: 'A', startPosition: point(10, 10) }];
   const result = renderSetPieceSteps({ width: 700, height: 900, category: 'offensive_corner_left', boardData, roles });
   assert.equal(result.length, 2);
-  const g = geometry.buildPitchGeometry({ width: 700, height: 900, pad: 36, orientation: 'half' });
+  const g = geometry.buildPitchGeometry({ width: 700, height: 700, pad: 52, orientation: 'half' });
   const groups = stages[1].children.flatMap(layer => layer.children).filter(node => node.kind === 'Group' && node.attrs.x != null);
   assert.equal(groups.length, 2);
   for (const [index, expected] of [point(50, 60), point(10, 10)].entries()) {
@@ -487,7 +487,7 @@ test('PDF uses the default variant unless requested, then draws each entity and 
   const options = { width: 700, height: 900, category: 'offensive_corner_left', boardData, roles };
   assert.deepEqual(renderSetPieceSteps(options).map(image => image.stepLabel), ['A1', 'A2']);
   assert.deepEqual(renderSetPieceSteps({ ...options, variantId: b.id }).map(image => image.stepLabel), ['B1', 'B2']);
-  const g = geometry.buildPitchGeometry({ width: 700, height: 900, pad: 36, orientation: 'half' });
+  const g = geometry.buildPitchGeometry({ width: 700, height: 700, pad: 52, orientation: 'half' });
   const markers = stage => stage.children[1].children
     .filter(node => (node.kind === 'Group' && node.attrs.x != null) || (node.kind === 'Circle' && node.attrs.fill === '#ffffff'))
     .map(({ attrs: { x, y } }) => ({ x, y }));

@@ -35,7 +35,9 @@ test('PDF renderer keeps player and annotation positions on the same metric fiel
         '../components/editor/pathUtils': pathUtils,
       }, { document: { createElement: () => ({ style: {} }), body: { appendChild() {}, removeChild() {} } } });
       const orientation = category === 'throw_in' ? 'full' : 'half';
-      const expected = geometry.buildPitchGeometry({ width, height, pad: 36, orientation });
+      // Corners and free kicks fill the width and are cut off below, throw-ins keep the whole pitch.
+      const expected = geometry.buildPitchGeometry(orientation === 'half' ? { width, height: width, pad: 52, orientation } : { width, height, pad: 36, orientation });
+      const { top } = orientation === 'half' ? geometry.halfPitchCrop(expected, 0, []) : { top: 0 };
       const position = { x: 50, y: 11 / (orientation === 'full' ? 105 : 52.5) * 100 };
       const boardData = { annotations: [
         { id: 'zone', type: 'zone_circle', points: [position], radius: 5, color: '#ffffff', stepId: 'one' },
@@ -52,7 +54,11 @@ test('PDF renderer keeps player and annotation positions on the same metric fiel
       assert.ok(arrow.dashed && arrow.points.length > 3);
       assert.equal(arrow.color, '#065f46');
       near(arrow.points.at(-1).x, marker.attrs.x);
-      near(arrow.points.at(-1).y, marker.attrs.y);
+      near(arrow.points.at(-1).y + top, marker.attrs.y);
+      const stage = nodes.find(n => n.kind === 'Stage').attrs;
+      near(stage.y, -top);
+      near(result[0].aspect, width / stage.height);
+      if (orientation === 'half') assert.ok(stage.height < width * 0.65, 'empty grass is cut off'); else assert.equal(stage.height, height);
       assert.ok(arrow.endInset > marker.children.find(n => n.kind === 'Circle').attrs.radius);
       assert.ok(!nodes.some(n => n.kind === 'Arrow'), 'no raster arrow');
       const zone = nodes.find(n => n.kind === 'Circle' && Math.abs((n.attrs.radius ?? 0) - Math.min(expected.pitchW, expected.pitchH) * .05) < 1e-6);

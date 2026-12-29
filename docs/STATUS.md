@@ -1,9 +1,17 @@
 # Status · SETPIECE
 
+## Grösseres Feld auf dem Ausdruck · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `offscreenPitchRenderer.ts`, `pitchGeometry.ts` (`halfPitchCrop`), `lockerSheetPdf.ts`.
+- **Regeln:** Ecken und Freistösse enden knapp hinter dem tiefsten Spieler, Laufweg oder Zone, frühestens nach dem Halbkreis. Alle Phasen eines Standards haben denselben Ausschnitt. Einwürfe bleiben ganz.
+- **Regression:** `scripts/tests/print-phase.test.mjs`.
+- **Nicht geprüft:** Ausdruck auf einem echten Drucker.
+
 ## Kader am Handy als Karten · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
+- **Stand:** gemergt mit PR #64, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
 - **Regeln:** Unter 768 Pixeln Karten statt Tabelle, ohne direktes Ändern in der Liste. Löschen im Bearbeiten-Fenster, am Computer zusätzlich in der Zeile. Die Liste ist nach Erfassung sortiert, vorher sprang ein Spieler nach dem Speichern ans Ende.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari.

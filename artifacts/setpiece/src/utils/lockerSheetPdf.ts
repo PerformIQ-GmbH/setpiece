@@ -277,7 +277,8 @@ function drawTile(
   pdf.setDrawColor(...HAIR);
   pdf.setLineWidth(0.2 * s);
   pdf.rect(bx, cy, bigW, bh);
-  stepBadge(pdf, bx + 1 * s, cy + 1 * s, '1', s);
+  // Bottom left: at the top it would cover a taker on the left corner flag.
+  stepBadge(pdf, bx + 1 * s, cy + bh - 5.4 * s, '1', s);
   if (!rest.length) return;
 
   const sy = cy + bh + 1.5 * s;
@@ -302,7 +303,7 @@ function drawTile(
     addPrintPhase(pdf, phase, sx, sy, sw, shh);
     pdf.setDrawColor(...HAIR);
     pdf.rect(sx, sy, sw, shh);
-    stepBadge(pdf, sx + 0.6 * s, sy + 0.6 * s, String(i + 2), s * 0.8);
+    stepBadge(pdf, sx + 0.6 * s, sy + shh - 4.12 * s, String(i + 2), s * 0.8);
     sx += sw;
   });
   if (phases.length > 4) {

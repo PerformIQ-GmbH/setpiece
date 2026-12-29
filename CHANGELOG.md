@@ -1,5 +1,10 @@
 # Änderungen
 
+## Grösseres Feld auf dem Ausdruck · 29.12.2026
+
+- Ecken und Freistösse füllen auf Garderobenblatt, Detailmappe und Editor-Druck die Breite. Der leere Rasen Richtung Mittellinie fällt weg.
+- Die Nummer der Phase steht auf dem Garderobenblatt unten links und verdeckt den Eckenschützen nicht mehr.
+
 ## Kader am Handy als Karten · 29.12.2026
 
 - Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.
