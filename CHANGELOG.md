@@ -1,16 +1,23 @@
 # Änderungen
 
+## Grösseres Feld auf dem Ausdruck · 29.12.2026
+
+- Ecken und Freistösse füllen auf Garderobenblatt, Detailmappe und Editor-Druck die Breite. Der leere Rasen Richtung Mittellinie fällt weg.
+- Die Nummer der Phase steht auf dem Garderobenblatt unten links und verdeckt den Eckenschützen nicht mehr.
+
 ## Kader als Liste einfügen · 29.12.2026
 
 - Unter «Kader» lässt sich eine Spielerliste aus einer Nachricht, einem Dokument oder Excel einfügen. Nummer, Name und starker Fuss werden erkannt.
 - Vor dem Speichern stehen alle Namen zur Kontrolle da und lassen sich ändern, tauschen oder entfernen.
 - Wer schon im Kader ist, wird nicht verdoppelt. Eine geänderte Nummer wird übernommen.
 - Die freien Plätze im Plan stehen vorher da. Was nicht gespeichert werden konnte, bleibt für einen zweiten Versuch stehen.
+
 ## Spieltag übernehmen · 29.12.2026
 
 - Ein neuer Spieltag kann mit den Standards, dem Aufgebot und den Schützen eines früheren beginnen. Vorgewählt ist das letzte Spiel, «Leer starten» bleibt möglich.
 - Jeder Standard steht mit seinem Ergebnis aus diesem Spiel in der Liste und lässt sich abwählen.
 - Wer verletzt, gesperrt oder inaktiv ist, kommt nicht ins neue Aufgebot. Notizen, Ergebnisse und Spielerlinks bleiben beim alten Spieltag.
+
 ## Gegenspieler zuordnen · 29.12.2026
 
 - Am Spieltag lässt sich pro Spieler in der Abwehr festhalten, welche Nummer des Gegners er deckt, mit einem kurzen Hinweis wie «kopfballstark».
@@ -24,6 +31,7 @@
 - Der ursprüngliche Spieler bleibt als Ersatz hinterlegt. Die ursprüngliche Besetzung lässt sich auf demselben Gerät mit einem Tippen wiederherstellen.
 - Fehlende Schützen lassen sich von der Liste nehmen, der Nächste rückt nach.
 - Eine Rolle gilt erst als besetzt, wenn ihr Spieler verfügbar ist.
+
 ## Kader am Handy als Karten · 29.12.2026
 
 - Am Handy ist jeder Spieler eine Karte. Antippen öffnet das Bearbeiten, fehlende Werte stehen gelb da.

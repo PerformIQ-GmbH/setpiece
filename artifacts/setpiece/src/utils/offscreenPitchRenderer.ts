@@ -4,7 +4,7 @@ import { loadBoardData, projectBoardVariant } from '../components/editor/boardVa
 import { annotationPath } from '../components/editor/pathUtils';
 import type { PrintArrow, PrintPhase } from './printPhase';
 import type { Annotation, VariantBoardData, BoardData } from '../components/editor/types';
-import { arcToPoints, buildPitchGeometry, pitchOrientationForCategory, type PitchGeometry } from './pitchGeometry';
+import { arcToPoints, buildPitchGeometry, halfPitchCrop, pitchOrientationForCategory, type PitchGeometry } from './pitchGeometry';
 
 interface RoleData {
   id: string;
@@ -66,9 +66,8 @@ function areaOutline(r: PitchGeometry['boundary'], g: PitchGeometry, goal = fals
     : [r.x, r.y + r.height, r.x, r.y, r.x + r.width, r.y, r.x + r.width, r.y + r.height];
 }
 
-function drawPremiumPitch(layer: Konva.Layer, w: number, h: number, halfPitch: boolean) {
+function drawPremiumPitch(layer: Konva.Layer, w: number, h: number, g: PitchGeometry) {
   const t = PRINT_PITCH;
-  const g = buildPitchGeometry({ width: w, height: h, pad: PAD, orientation: halfPitch ? 'half' : 'full' });
   const lw = 2.2;
 
   const stripeCount = 12;
@@ -119,9 +118,8 @@ function drawPremiumPitch(layer: Konva.Layer, w: number, h: number, halfPitch: b
   }
 }
 
-function drawCornerPitch(layer: Konva.Layer, w: number, h: number) {
+function drawCornerPitch(layer: Konva.Layer, w: number, h: number, g: PitchGeometry) {
   const t = PRINT_CORNER_PITCH;
-  const g = buildPitchGeometry({ width: w, height: h, pad: PAD, orientation: 'half' });
 
   layer.add(new Konva.Rect({ x: 0, y: 0, width: w, height: h, fill: t.background }));
   layer.add(new Konva.Rect({ x: g.boundary.x, y: g.boundary.y, width: g.boundary.width, height: g.boundary.height, fill: t.field }));
@@ -368,13 +366,28 @@ export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
   const isCornerKick = category.includes('corner');
   const orientation = pitchOrientationForCategory(category);
   const halfPitch = orientation === 'half';
-  const geometry = buildPitchGeometry({ width, height, pad: PAD, orientation });
+  // Half pitch: the field takes the full width, the empty grass towards halfway is cut off below.
+  // Beside it, a taker on the corner flag needs room for the marker and the name tag.
+  const drawHeight = halfPitch ? width : height;
+  const pad = halfPitch ? (showNames ? 52 : 22) : PAD;
+  const geometry = buildPitchGeometry({ width, height: drawHeight, pad, orientation });
   // Scale the print marks to the actual field, including small locker-sheet tiles.
   const markerRadius = Math.min(17, Math.max(8, Math.max(geometry.pitchW, geometry.pitchH) * 0.018));
   const markerRadii = new Map(roles.map(role => [role.id, markerRadius]));
   for (const entity of board.entities) {
     markerRadii.set(entity.id, entity.type === 'ball' ? markerRadius * 0.55 : markerRadius);
   }
+
+  const crop = halfPitch
+    ? halfPitchCrop(geometry, width * 0.05, [
+        ...steps.flatMap((step, si) => [
+          ...roles.map(role => rolePositionAtStep(role, si, steps, annotations, board.stepPositions).y),
+          ...board.entities.map(entity => entityPositionAtStep(entity, step.id, board.entityStepPositions).y),
+        ]),
+        ...annotations.flatMap(ann => (ann.type === 'zone_circle' ? ann.points : annotationPath(ann.type, ann.points))
+          .map(point => point.y + (ann.type === 'zone_circle' ? ann.radius ?? 10 : 0))),
+      ])
+    : { top: 0, height };
 
   const container = document.createElement('div');
   container.style.position = 'absolute';
@@ -390,15 +403,16 @@ export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
       const stepId = step.id;
       const stepAnns = annotations.filter(a => a.stepId === stepId);
 
-      const stage = new Konva.Stage({ container, width, height });
+      const stage = new Konva.Stage({ container, width, height: crop.height, y: -crop.top });
 
       const pitchLayer = new Konva.Layer();
       if (isCornerKick) {
-        drawCornerPitch(pitchLayer, width, height);
+        drawCornerPitch(pitchLayer, width, drawHeight, geometry);
       } else {
-        drawPremiumPitch(pitchLayer, width, height, halfPitch);
+        drawPremiumPitch(pitchLayer, width, drawHeight, geometry);
       }
-      const arrows = drawAnnotations(pitchLayer, stepAnns, geometry, markerRadii);
+      const arrows = drawAnnotations(pitchLayer, stepAnns, geometry, markerRadii)
+        .map(arrow => ({ ...arrow, points: arrow.points.map(({ x, y }) => ({ x, y: y - crop.top })) }));
       stage.add(pitchLayer);
 
       const contentLayer = new Konva.Layer();
@@ -409,7 +423,7 @@ export function renderSetPieceSteps(options: RenderOptions): StepImage[] {
 
       const dataUrl = background ?? stage.toDataURL(exportConfig);
       const vectors = background ? { width, arrows, markersDataUrl: contentLayer.toDataURL(exportConfig) } : undefined;
-      results.push({ stepLabel: step.label || `Phase ${si + 1}`, dataUrl, aspect: width / height, vectors });
+      results.push({ stepLabel: step.label || `Phase ${si + 1}`, dataUrl, aspect: width / crop.height, vectors });
 
       stage.destroy();
     }
