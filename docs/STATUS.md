@@ -1,16 +1,24 @@
 # Status · SETPIECE
 
+## Livegang 422a3e6 · 30.12.2026, 19:45 Uhr
+
+- **Live:** PR #61 bis #69 (`422a3e6`), Revision `setpiece-production-main-422a3e6`, 100 % des Traffics, Image `sha256:f30b7f851e1fe8f6c512e2c88b34142b7e48a52a7b29f5d6c82a654ca51689f4`. Schriftliche Freigabe von Vince. Keine Migration. Backup vorher erstellt (`1798656173493`). Rückweg: `setpiece-production-main-7cdb6c6`.
+- **Abnahme in der Testumgebung** mit demselben Image und fiktivem Team, Revision `setpiece-staging-abnahme-422a3e6` (0 % Traffic), über die API: Anmeldung, Aufgebot und Gegenspieler speichern, Spielerlink nur mit dem eigenen Gegenspieler, Spieltag übernehmen und bearbeiten, Spieler löschen, Komprimierung und Caching. Das Team «FC Abnahme 422a3e6» liegt noch in der Testdatenbank.
+- **Live geprüft, nur lesend:** Health, Startseite, Login-Seite, Preise und Demo, 401 ohne Anmeldung, Komprimierung und Caching, keine Warnungen in den ersten vier Minuten.
+- **Abweichung:** Die Produktionsrevision war vor dem Umschalten nicht über eine eigene Adresse erreichbar. Health und Startseite wurden darum direkt nach dem Umschalten geprüft.
+- **Nicht geprüft:** die neuen Oberflächen von Hand auf der Live-Seite, echte Handys, Safari, Einfügen aus einem echten Excel und der Ausdruck.
+
 ## Spieltag: sicherer speichern, besser bedienbar · 30.12.2026
 
-- **Stand:** umgesetzt und lokal geprüft, nicht live. `MatchdaySquadSection.tsx` und `MatchdayAbsences.tsx` lesen das Aufgebot vor dem Speichern frisch, `routes/players.ts` entfernt gelöschte Spieler auch aus `squad.marking`.
+- **Stand:** PR #69, live seit 30.12.2026. `MatchdaySquadSection.tsx` und `MatchdayAbsences.tsx` lesen das Aufgebot vor dem Speichern frisch, `routes/players.ts` entfernt gelöschte Spieler auch aus `squad.marking`.
 - **Barrierefreiheit:** Trainerseiten und Dialoge bei 390 und 1280 Pixeln mit axe geprüft. Offen sind nur Knöpfe, deren vorgelesener Name vom sichtbaren Text abweicht (Vorlagen, Abspielen im Editor).
 - **Grenze:** Ändern zwei Trainer gleichzeitig dieselbe Liste, gilt weiterhin der letzte Stand.
 - **Regression** mit erfundenen Daten: `matchday-flows.test.mjs`, `security-domain.test.mjs`.
 
 ## Kader als Liste einfügen · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
-- **Stand:** umgesetzt, nicht gemergt, nicht live. Nur Oberfläche: `RosterPasteDialog.tsx`, Erkennung in `lib/rosterPaste.ts`.
+- **Auftrag:** Plan am 29.12.2026 freigegeben. Merge und Livegang einzeln.
+- **Stand:** PR #65, live seit 30.12.2026. Nur Oberfläche: `RosterPasteDialog.tsx`, Erkennung in `lib/rosterPaste.ts`.
 - **Regeln:** Gleicher Name heisst gleicher Spieler, auch mit vertauschtem Vor- und Nachnamen oder ohne Akzente. Übernommen werden bei bekannten Spielern nur neue Nummern.
 - **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
 - **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
@@ -19,7 +27,7 @@
 ## Spieltag nachträglich bearbeiten · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** umgesetzt und lokal geprüft, nicht live. `MatchdayEditDialog.tsx`, Knopf in `MatchdayDetail.tsx`. Der Server konnte es schon, die API-Beschreibung erlaubt jetzt auch das Leeren (`null`).
+- **Stand:** PR #69, live seit 30.12.2026. `MatchdayEditDialog.tsx`, Knopf in `MatchdayDetail.tsx`. Der Server konnte es schon, die API-Beschreibung erlaubt jetzt auch das Leeren (`null`).
 - **Regeln:** Gesendet wird nur, was sich geändert hat. Aufgebot, Gegenspieler und Änderungen anderer Trainer bleiben unberührt.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/matchday-flows.test.mjs` bei 390 und 1280 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari.
@@ -27,23 +35,23 @@
 ## Grösseres Feld auf dem Ausdruck · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `offscreenPitchRenderer.ts`, `pitchGeometry.ts` (`halfPitchCrop`), `lockerSheetPdf.ts`.
+- **Stand:** PR #68, live seit 30.12.2026. Nur Oberfläche: `offscreenPitchRenderer.ts`, `pitchGeometry.ts` (`halfPitchCrop`), `lockerSheetPdf.ts`.
 - **Regeln:** Ecken und Freistösse enden knapp hinter dem tiefsten Spieler, Laufweg oder Zone, frühestens nach dem Halbkreis. Alle Phasen eines Standards haben denselben Ausschnitt. Einwürfe bleiben ganz.
 - **Regression:** `scripts/tests/print-phase.test.mjs`.
 - **Nicht geprüft:** Ausdruck auf einem echten Drucker.
 
 ## Spieltag übernehmen · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
-- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration. `POST /teams/:teamId/matchdays` nimmt zusätzlich `copyFrom` entgegen und legt alles in einer Transaktion an.
+- **Auftrag:** Plan am 29.12.2026 freigegeben. Merge und Livegang einzeln.
+- **Stand:** PR #63, live seit 30.12.2026. Keine Migration. `POST /teams/:teamId/matchdays` nimmt zusätzlich `copyFrom` entgegen und legt alles in einer Transaktion an.
 - **Regeln:** zählt wie jeder Spieltag ins Planlimit. Standards, die nicht mehr zum alten Spieltag gehören, fallen weg. Entwürfe bleiben Entwürfe.
 - **Livegang:** Server und Oberfläche zusammen ausliefern. Ein alter Server ignoriert `copyFrom` und legt einen leeren Spieltag an.
 - **Regression** mit erfundenen Daten: `app-db.test.mjs` (Rechte, Limit, gleichzeitiges Löschen), `artifacts/setpiece/tests/matchday-copy.test.mjs`, `scripts/tests/matchday-copy.test.mjs`.
 
 ## Gegenspieler zuordnen · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.
-- **Stand:** umgesetzt, nicht gemergt, nicht live. Keine Migration: Die Zuordnung steht in `matchdays.squad.marking`.
+- **Auftrag:** Plan am 29.12.2026 freigegeben. Merge und Livegang einzeln. Baut auf «Ausfälle und Wechsel am Spieltag» auf.
+- **Stand:** PR #67, live seit 30.12.2026. Keine Migration: Die Zuordnung steht in `matchdays.squad.marking`.
 - **Regeln:** eine Zuordnung pro Spiel für alle Standards in der Abwehr. `GET /p/:token/player/:id` liefert nur den eigenen Gegenspieler und nur bei einem Link mit `matchdayScope`.
 - **Livegang:** Server und Oberfläche zusammen ausliefern. Ein offener Tab der alten Version löscht die Zuordnung, wenn er das Aufgebot speichert.
 - **Regression** mit erfundenen Daten: `app-db.test.mjs` (Sichtbarkeit), `matchday-flows.test.mjs`, `player-flows.test.mjs`, `scripts/tests/marking.test.mjs`.
@@ -51,8 +59,8 @@
 
 ## Ausfälle und Wechsel am Spieltag · 29.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 freigegeben, bis zum offenen Pull Request. Merge und Livegang einzeln.
-- **Stand:** umgesetzt, nicht gemergt, nicht live. Nur Oberfläche: `MatchdayAbsences.tsx`, Regeln in `lib/absences.ts`.
+- **Auftrag:** Plan am 29.12.2026 freigegeben. Merge und Livegang einzeln.
+- **Stand:** PR #62, live seit 30.12.2026. Nur Oberfläche: `MatchdayAbsences.tsx`, Regeln in `lib/absences.ts`.
 - **Regeln:** Ersatz ist zuerst der hinterlegte Ersatzspieler, dann der passendste aus der Startelf, dann die Bank. Niemand bekommt zwei Rollen im selben Standard. Ohne gespeichertes Aufgebot zählt nur der Status.
 - **Grenzen:** Der Tausch gilt für den Standard, also auch in anderen Spieltagen. Die ursprüngliche Besetzung merkt sich nur das Gerät, auf dem getauscht wurde, bis zum Abmelden.
 - **Regression** mit erfundenen Daten: `scripts/tests/absences.test.mjs` und `artifacts/setpiece/tests/matchday-flows.test.mjs`.
@@ -61,7 +69,7 @@
 ## Kader am Handy als Karten · 29.12.2026
 
 - **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** gemergt mit PR #64, nicht live. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
+- **Stand:** PR #64, live seit 30.12.2026. Nur Oberfläche: `Players.tsx` und der Tour-Schritt «Schnell nachtragen».
 - **Regeln:** Unter 768 Pixeln Karten statt Tabelle, ohne direktes Ändern in der Liste. Löschen im Bearbeiten-Fenster, am Computer zusätzlich in der Zeile. Die Liste ist nach Erfassung sortiert, vorher sprang ein Spieler nach dem Speichern ans Ende.
 - **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/coach-flows.test.mjs` bei 390 Pixeln.
 - **Nicht geprüft:** echte Handys und Safari.
@@ -76,7 +84,7 @@
 
 ## Ladezeit, Fehlermeldungen und Französisch · 29.12.2026
 
-- **Stand:** Gemergt mit PR #61 (`651824c`), nicht live.
+- **Stand:** PR #61, live seit 30.12.2026.
 - **Ladezeit:** Der Server liefert Programmdateien und API-Antworten komprimiert (`compression`, nach dem MCP-Router). Dateien unter `/assets` tragen eine Kennung im Namen und bleiben ein Jahr im Cache. Lokal gemessen: grösste Programmdatei 682 → 218 kB, Vorlagenliste 487 → 71 kB.
 - **Stille Fehler:** Kader-Schnellerfassung, Einladungslinks, Spieltag (hinzufügen, entfernen, löschen, kopieren, PDF), Aufgabenverständnis-PDF und Einstellungen melden jetzt, wenn etwas nicht gespeichert wurde. Ein nicht gespeicherter Wert in der Kaderliste springt auf den alten zurück.
 - **Spieltag:** Der fünfte Schritt heisst «Standards freigegeben». Er war schon bisher daran gebunden, hiess aber «Aufgabenverständnis».
