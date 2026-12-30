@@ -136,6 +136,7 @@ export const EditorCanvas = forwardRef<EditorCanvasHandle, EditorCanvasProps>(fu
     const container = stageRef.current?.container();
     if (!container || readOnly) return;
     container.tabIndex = 0;
+    container.setAttribute('role', 'application');
     container.setAttribute('aria-label', localText('Taktikfeld', 'Tableau tactique'));
   }, [readOnly]);
 

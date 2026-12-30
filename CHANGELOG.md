@@ -1,9 +1,11 @@
 # Änderungen
 
-## Grösseres Feld auf dem Ausdruck · 29.12.2026
+## Spieltag: sicherer speichern, besser bedienbar · 30.12.2026
 
-- Ecken und Freistösse füllen auf Garderobenblatt, Detailmappe und Editor-Druck die Breite. Der leere Rasen Richtung Mittellinie fällt weg.
-- Die Nummer der Phase steht auf dem Garderobenblatt unten links und verdeckt den Eckenschützen nicht mehr.
+- Speichern zwei Trainer am selben Spieltag, bleiben die Gegenspieler des anderen erhalten, auch beim Aufgebot und beim Nachrücken der Schützen.
+- Wird ein Spieler gelöscht, verschwindet er auch aus der Zuordnung der Gegenspieler.
+- Die Schützen stehen in der französischen App auf Französisch.
+- Felder beim neuen Spieltag, Auswahl im Aufgebot, Fortschrittsbalken und Taktikfeld sind für Vorleseprogramme benannt. Blasse Namen im Aufgebot sind besser lesbar.
 
 ## Kader als Liste einfügen · 29.12.2026
 
@@ -11,6 +13,17 @@
 - Vor dem Speichern stehen alle Namen zur Kontrolle da und lassen sich ändern, tauschen oder entfernen.
 - Wer schon im Kader ist, wird nicht verdoppelt. Eine geänderte Nummer wird übernommen.
 - Die freien Plätze im Plan stehen vorher da. Was nicht gespeichert werden konnte, bleibt für einen zweiten Versuch stehen.
+
+## Spieltag nachträglich bearbeiten · 29.12.2026
+
+- Der Stift neben dem Titel des Spieltags öffnet Titel, Gegner, Datum und Notizen zum Ändern.
+- Ein korrigierter Gegner gilt auch für schon eingetragene Resultate dieses Spiels.
+- Sind Gegenspieler zugeordnet und der Gegner ändert, erinnert das Fenster daran, die Nummern zu prüfen.
+
+## Grösseres Feld auf dem Ausdruck · 29.12.2026
+
+- Ecken und Freistösse füllen auf Garderobenblatt, Detailmappe und Editor-Druck die Breite. Der leere Rasen Richtung Mittellinie fällt weg.
+- Die Nummer der Phase steht auf dem Garderobenblatt unten links und verdeckt den Eckenschützen nicht mehr.
 
 ## Spieltag übernehmen · 29.12.2026
 

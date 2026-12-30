@@ -2433,12 +2433,12 @@ components:
         title:
           type: string
         date:
-          type: string
+          type: [string, 'null']
           format: date-time
         opponent:
-          type: string
+          type: [string, 'null']
         notes:
-          type: string
+          type: [string, 'null']
         squad:
           oneOf:
             - $ref: "#/components/schemas/MatchdaySquad"

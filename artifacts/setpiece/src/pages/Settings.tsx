@@ -256,14 +256,14 @@ export default function Settings() {
                       <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur principale' : t('Primary Color')}</label>
                       <div className="flex gap-2">
                         <input type="color" aria-label={LANG === 'fr' ? 'Couleur principale' : t('Primary Color')} value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
-                        <input aria-label={LANG === 'fr' ? 'Couleur principale' : t('Primary Color')} value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
+                        <input aria-label={LANG === 'fr' ? 'Couleur principale' : t('Primary Color')} value={form.primaryColor} onChange={e => setForm({...form, primaryColor: e.target.value})} className="min-w-0 flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                     <div className="space-y-1">
                       <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')}</label>
                       <div className="flex gap-2">
                         <input type="color" aria-label={LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')} value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="w-10 h-10 rounded border border-border cursor-pointer" />
-                        <input aria-label={LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')} value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
+                        <input aria-label={LANG === 'fr' ? 'Couleur secondaire' : t('Secondary Color')} value={form.secondaryColor} onChange={e => setForm({...form, secondaryColor: e.target.value})} className="min-w-0 flex-1 bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none font-mono" />
                       </div>
                     </div>
                   </div>

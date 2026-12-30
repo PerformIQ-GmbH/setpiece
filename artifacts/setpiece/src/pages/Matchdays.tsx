@@ -131,22 +131,22 @@ export default function Matchdays() {
           <DialogHeader><DialogTitle>{localText("Create Matchday", "Créer un match")}</DialogTitle></DialogHeader>
           <form onSubmit={onSubmit} className="space-y-4 pt-2">
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Match Title", "Titre du match")}</label>
-              <input required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder={localText("e.g. Round 12 vs City", "p. ex. Journée 12 contre FC Exemple")} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+              <label htmlFor="matchday-title" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Match Title", "Titre du match")}</label>
+              <input id="matchday-title" required value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder={localText("e.g. Round 12 vs City", "p. ex. Journée 12 contre FC Exemple")} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Opponent", "Adversaire")}</label>
-                <input value={form.opponent} onChange={e => setForm({...form, opponent: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="matchday-opponent" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Opponent", "Adversaire")}</label>
+                <input id="matchday-opponent" value={form.opponent} onChange={e => setForm({...form, opponent: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Date", "Date")}</label>
-                <input type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
+                <label htmlFor="matchday-date" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Date", "Date")}</label>
+                <input id="matchday-date" type="date" value={form.date} onChange={e => setForm({...form, date: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none" />
               </div>
             </div>
             <div className="space-y-1">
-              <label className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
-              <textarea rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
+              <label htmlFor="matchday-notes" className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{localText("Notes", "Notes")}</label>
+              <textarea id="matchday-notes" rows={2} value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm focus:border-primary outline-none resize-none" />
             </div>
             {!!matchdays?.length && <MatchdayCopyFields matchdays={matchdays} sourceId={sourceId} onSourceChange={id => { setChosenSource(id); setLeft([]); }}
               source={sourceId ? source.data : undefined} failed={source.isError && !source.data} players={players ?? []} left={left} onLeftChange={setLeft} />}

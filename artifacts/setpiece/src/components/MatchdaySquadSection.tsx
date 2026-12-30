@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  getMatchday,
   useUpdateMatchday,
   type Player,
   type MatchdaySquad,
@@ -42,8 +43,8 @@ function statusBadge(p: Player) {
 
 type Takers = { penalty: string[]; directFreeKick: string[] };
 const TAKER_KINDS: Array<{ key: keyof Takers; label: string }> = [
-  { key: 'penalty', label: 'Elfmeter' },
-  { key: 'directFreeKick', label: 'Freistoss direkt' },
+  { key: 'penalty', label: localText('Elfmeter', 'Penalty') },
+  { key: 'directFreeKick', label: localText('Freistoss direkt', 'Coup franc direct') },
 ];
 const takersOf = (squad: MatchdaySquad | null | undefined): Takers => ({
   penalty: squad?.takers?.penalty ?? [],
@@ -145,12 +146,14 @@ export function MatchdaySquadSection({
   const save = async () => {
     setError(null);
     try {
+      // Fresh, so opponents another coach saved meanwhile stay.
+      const { squad: current } = await getMatchday(teamId, matchdayId);
       await update.mutateAsync({
         teamId,
         matchdayId,
         data: {
           squad: {
-            ...persistedSquad,
+            ...current,
             starters: Array.from(starterIds),
             bench: Array.from(benchIds),
             takers,
@@ -244,7 +247,7 @@ export function MatchdaySquadSection({
 
         <div className="mt-4 rounded-xl border border-white/[0.06] bg-white/[0.02] p-3" data-testid="squad-takers" data-tutorial="takers">
           <label className="section-label flex items-center gap-2 mb-2">
-            <Target className="h-3.5 w-3.5" /> Schützen (erscheinen auf dem Garderoben-Aushang)
+            <Target className="h-3.5 w-3.5" /> {localText('Schützen (erscheinen auf dem Garderoben-Aushang)', 'Tireurs (affichés sur la feuille de vestiaire)')}
           </label>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {TAKER_KINDS.map(kind => (
@@ -254,7 +257,7 @@ export function MatchdaySquadSection({
                   {[0, 1, 2].map(i => (
                     <select
                       key={i}
-                      aria-label={`${kind.label} ${i + 1}. Schütze`}
+                      aria-label={`${kind.label} ${i + 1}. ${localText('Schütze', 'tireur')}`}
                       value={takers[kind.key][i] ?? ''}
                       disabled={i > takers[kind.key].length}
                       onChange={e => setTaker(kind.key, i, e.target.value)}
@@ -274,7 +277,7 @@ export function MatchdaySquadSection({
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
+          <div role="alert" className="flex items-start gap-2 mt-3 p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-300">
             <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
             <span>{error}</span>
           </div>
@@ -316,6 +319,7 @@ function SquadList({
             <button
               key={p.id}
               onClick={() => onToggle(p.id)}
+              aria-pressed={sel}
               className={cn(
                 'flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] text-left transition-all',
                 sel
@@ -323,8 +327,8 @@ function SquadList({
                     ? 'bg-primary/15 border-primary/40 text-white'
                     : 'bg-white/[0.08] border-white/30 text-white')
                   : 'bg-white/[0.02] border-white/[0.06] text-muted-foreground hover:border-white/[0.12]',
-                inOther && !sel && 'opacity-50',
-                blocked && !sel && 'opacity-60',
+                inOther && !sel && 'opacity-80',
+                blocked && !sel && 'opacity-80',
               )}
               data-testid={`squad-${isPrimary ? 'starter' : 'bench'}-toggle-${p.id}`}
               title={inOther ? (isPrimary ? localText("Currently on the bench. Selecting moves the player here.", "Sur le banc. Le choisir le déplace ici.") : localText("Currently in the starting XI. Selecting moves the player here.", "Titulaire. Le choisir le déplace ici.")) : undefined}

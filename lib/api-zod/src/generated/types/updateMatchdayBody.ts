@@ -9,8 +9,11 @@ import type { MatchdaySquad } from "./matchdaySquad";
 
 export interface UpdateMatchdayBody {
   title?: string;
-  date?: Date;
-  opponent?: string;
-  notes?: string;
+  /** @nullable */
+  date?: Date | null;
+  /** @nullable */
+  opponent?: string | null;
+  /** @nullable */
+  notes?: string | null;
   squad?: MatchdaySquad | null;
 }

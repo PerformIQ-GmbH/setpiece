@@ -159,10 +159,11 @@ router.delete("/teams/:teamId/players/:playerId", async (req, res): Promise<void
     const without = (ids: string[]) => ids.filter(id => id !== playerId);
     for (const { id, squad } of matchdays) {
       if (!squad || !JSON.stringify(squad).includes(JSON.stringify(playerId))) continue;
-      const { starters, bench, takers } = squad;
+      const { starters, bench, takers, marking } = squad;
       await tx.update(matchdaysTable).set({ squad: {
         ...squad, starters: without(starters), bench: without(bench),
         ...(takers && { takers: { penalty: without(takers.penalty), directFreeKick: without(takers.directFreeKick) } }),
+        ...(marking && { marking: marking.filter(entry => entry.playerId !== playerId) }),
       } }).where(eq(matchdaysTable.id, id));
     }
     await tx.delete(playersTable).where(ownPlayer);
