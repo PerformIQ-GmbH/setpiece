@@ -338,7 +338,7 @@ export default function Readiness() {
                     {p.tags && p.tags.length > 0 && (
                       <div className="flex gap-1 mt-0.5">
                         {p.tags.slice(0, 2).map(t => (
-                          <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{tagLabel(t)}</span>
+                          <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary">{tagLabel(t)}</span>
                         ))}
                       </div>
                     )}
@@ -405,7 +405,7 @@ export default function Readiness() {
                           {p.tags && p.tags.length > 0 && (
                             <div className="flex gap-1 mt-0.5">
                               {p.tags.slice(0, 2).map(t => (
-                                <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary/70">{tagLabel(t)}</span>
+                                <span key={t} className="text-[8px] px-1 py-0 rounded bg-primary/10 text-primary">{tagLabel(t)}</span>
                               ))}
                             </div>
                           )}

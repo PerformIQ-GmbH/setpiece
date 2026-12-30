@@ -1,12 +1,11 @@
 # Status · SETPIECE
 
-## Grösseres Feld auf dem Ausdruck · 29.12.2026
+## Spieltag: sicherer speichern, besser bedienbar · 30.12.2026
 
-- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
-- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `offscreenPitchRenderer.ts`, `pitchGeometry.ts` (`halfPitchCrop`), `lockerSheetPdf.ts`.
-- **Regeln:** Ecken und Freistösse enden knapp hinter dem tiefsten Spieler, Laufweg oder Zone, frühestens nach dem Halbkreis. Alle Phasen eines Standards haben denselben Ausschnitt. Einwürfe bleiben ganz.
-- **Regression:** `scripts/tests/print-phase.test.mjs`.
-- **Nicht geprüft:** Ausdruck auf einem echten Drucker.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. `MatchdaySquadSection.tsx` und `MatchdayAbsences.tsx` lesen das Aufgebot vor dem Speichern frisch, `routes/players.ts` entfernt gelöschte Spieler auch aus `squad.marking`.
+- **Barrierefreiheit:** Trainerseiten und Dialoge bei 390 und 1280 Pixeln mit axe geprüft. Offen sind nur Knöpfe, deren vorgelesener Name vom sichtbaren Text abweicht (Vorlagen, Abspielen im Editor).
+- **Grenze:** Ändern zwei Trainer gleichzeitig dieselbe Liste, gilt weiterhin der letzte Stand.
+- **Regression** mit erfundenen Daten: `matchday-flows.test.mjs`, `security-domain.test.mjs`.
 
 ## Kader als Liste einfügen · 29.12.2026
 
@@ -16,6 +15,22 @@
 - **Grenzen:** Kein Foto-Import, weil Namen von Junioren sonst an einen KI-Anbieter gingen. Doppelte Vornamen ohne Bindestrich landen im Nachnamen und lassen sich in der Vorschau ändern.
 - **Regression** mit erfundenen Daten: `scripts/tests/roster-paste.test.mjs`, `artifacts/setpiece/tests/roster-paste.test.mjs`.
 - **Nicht geprüft:** echte Handys, Safari und das Einfügen aus einem echten Excel.
+
+## Spieltag nachträglich bearbeiten · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. `MatchdayEditDialog.tsx`, Knopf in `MatchdayDetail.tsx`. Der Server konnte es schon, die API-Beschreibung erlaubt jetzt auch das Leeren (`null`).
+- **Regeln:** Gesendet wird nur, was sich geändert hat. Aufgebot, Gegenspieler und Änderungen anderer Trainer bleiben unberührt.
+- **Regression** mit erfundenen Daten: `artifacts/setpiece/tests/matchday-flows.test.mjs` bei 390 und 1280 Pixeln.
+- **Nicht geprüft:** echte Handys und Safari.
+
+## Grösseres Feld auf dem Ausdruck · 29.12.2026
+
+- **Auftrag:** Plan am 29.12.2026 von Vince freigegeben. Merge und Livegang einzeln.
+- **Stand:** umgesetzt und lokal geprüft, nicht live. Nur Oberfläche: `offscreenPitchRenderer.ts`, `pitchGeometry.ts` (`halfPitchCrop`), `lockerSheetPdf.ts`.
+- **Regeln:** Ecken und Freistösse enden knapp hinter dem tiefsten Spieler, Laufweg oder Zone, frühestens nach dem Halbkreis. Alle Phasen eines Standards haben denselben Ausschnitt. Einwürfe bleiben ganz.
+- **Regression:** `scripts/tests/print-phase.test.mjs`.
+- **Nicht geprüft:** Ausdruck auf einem echten Drucker.
 
 ## Spieltag übernehmen · 29.12.2026
 

@@ -1503,9 +1503,9 @@ export const updateMatchdayBodySquadOneMarkingMax = 30;
 
 export const UpdateMatchdayBody = zod.object({
   title: zod.string().optional(),
-  date: zod.coerce.date().optional(),
-  opponent: zod.string().optional(),
-  notes: zod.string().optional(),
+  date: zod.coerce.date().nullish(),
+  opponent: zod.string().nullish(),
+  notes: zod.string().nullish(),
   squad: zod
     .union([
       zod.object({

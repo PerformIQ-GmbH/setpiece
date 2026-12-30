@@ -650,9 +650,12 @@ export interface CreateMatchdayBody {
 
 export interface UpdateMatchdayBody {
   title?: string;
-  date?: string;
-  opponent?: string;
-  notes?: string;
+  /** @nullable */
+  date?: string | null;
+  /** @nullable */
+  opponent?: string | null;
+  /** @nullable */
+  notes?: string | null;
   squad?: MatchdaySquad | null;
 }
 

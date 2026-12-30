@@ -1056,7 +1056,7 @@ test("deleting a player frees every role where they were only the backup and eve
     playersTable: [{ id: "starter", teamId: "team" }, { id: "backup", teamId: "team" }, { id: "foreign", teamId: "other-team" }],
     roleAssignmentsTable: [{ id: "one", roleId: "role", playerId: "starter", backupPlayerId: "backup" }, { id: "two", roleId: "other-role", playerId: "foreign", backupPlayerId: "foreign" }],
     matchdaysTable: [
-      { id: "match", teamId: "team", squad: { starters: ["backup", "starter"], bench: [], takers: { penalty: ["starter", "backup"], directFreeKick: [] } } },
+      { id: "match", teamId: "team", squad: { starters: ["backup", "starter"], bench: [], takers: { penalty: ["starter", "backup"], directFreeKick: [] }, marking: [{ playerId: "backup", number: 9 }, { playerId: "starter", number: 4 }] } },
       { id: "open", teamId: "team", squad: null },
     ],
   }), h = harness();
@@ -1072,7 +1072,7 @@ test("deleting a player frees every role where they were only the backup and eve
   assert.deepEqual(db.data.playersTable.map(player => player.id), ["starter", "foreign"]);
   assert.deepEqual(db.data.roleAssignmentsTable.map(role => [role.playerId, role.backupPlayerId]), [["starter", null], ["foreign", "foreign"]]);
   assert.deepEqual(structuredClone(db.data.matchdaysTable.map(matchday => matchday.squad)),
-    [{ starters: ["starter"], bench: [], takers: { penalty: ["starter"], directFreeKick: [] } }, null]);
+    [{ starters: ["starter"], bench: [], takers: { penalty: ["starter"], directFreeKick: [] }, marking: [{ playerId: "starter", number: 4 }] }, null]);
 });
 
 test("only valid share links use up the plan limit", async () => {

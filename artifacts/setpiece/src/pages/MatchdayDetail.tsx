@@ -27,6 +27,7 @@ import { TutorialOverlay } from '@/components/editor/TutorialOverlay';
 import { MATCHDAY_TOUR, useGuidedTour } from '@/components/editor/guidedTours';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { SheetFormat } from '@/utils/lockerSheetPdf';
+import { MatchdayEditDialog } from '@/components/MatchdayEditDialog';
 import { MatchdayMarking } from '@/components/MatchdayMarking';
 import { MatchdaySquadSection } from '@/components/MatchdaySquadSection';
 import { cn } from '@/lib/utils';
@@ -840,7 +841,10 @@ export default function MatchdayDetail() {
           <Button variant="ghost" size="icon" aria-label={localText("Zurück zu den Spieltagen", "Retour aux matchs")} className="rounded-xl w-10 h-10 bg-white/[0.04] hover:bg-white/[0.08]"><ArrowLeft className="h-5 w-5" /></Button>
         </Link>
         <div className="flex-1 min-w-0">
-          <h1 className="text-2xl font-display font-bold text-white truncate">{matchday?.title}</h1>
+          <div className="flex items-center gap-1">
+            <h1 className="text-2xl font-display font-bold text-white truncate">{matchday?.title}</h1>
+            {matchday && <MatchdayEditDialog teamId={teamId} matchday={matchday} onSaved={() => { void refetch(); }} />}
+          </div>
           <p className="text-muted-foreground text-sm">
             {matchday?.opponent ? `${localText('vs', 'contre')} ${matchday.opponent}` : ''}
             {matchday?.date && ` · ${new Date(matchday.date).toLocaleDateString(DATE_LOCALE)}`}
@@ -888,7 +892,7 @@ export default function MatchdayDetail() {
               </div>
               <span className="text-2xl font-display font-bold text-white tabular-nums shrink-0">{packPercent}%</span>
             </div>
-            <Progress value={packPercent} className="mb-4" />
+            <Progress aria-label={localText("Vorbereitung", "Préparation")} value={packPercent} className="mb-4" />
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
               {packSteps.map(step => (
                 <div

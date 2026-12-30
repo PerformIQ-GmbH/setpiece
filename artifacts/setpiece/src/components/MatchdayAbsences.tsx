@@ -149,7 +149,9 @@ export function MatchdayAbsences({ teamId, matchdayId, pieces, players, squad, s
     setBusy(true);
     setMessage(null);
     try {
-      await updateMatchday.mutateAsync({ teamId, matchdayId, data: { squad: withoutAbsentTakers(squad, players) } });
+      // Fresh, so opponents or a line-up another coach saved meanwhile stay.
+      const { squad: current } = await getMatchday(teamId, matchdayId);
+      if (current) await updateMatchday.mutateAsync({ teamId, matchdayId, data: { squad: withoutAbsentTakers(current, players) } });
       onSquadSaved();
     } catch {
       setMessage({ failed: true, text: localText('Die Schützen wurden nicht gespeichert. Bitte versuche es nochmals.', 'Les tireurs n’ont pas été enregistrés. Réessaie.') });

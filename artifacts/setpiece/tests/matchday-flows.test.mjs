@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { expect } from '@playwright/test';
 import { after, before, describe, test } from 'node:test';
 import { launch, openApp, team } from './app-page.mjs';
 
@@ -14,7 +15,7 @@ after(() => browser?.close());
 const planLimit = (entityType, limit) => ({ status: 403, json: { error: 'Plan limit reached', limit, current: limit, tier: 'free', entityType } });
 const link = (token, extra = {}) => ({ id: token, teamId: 'fixture', token, matchdayScope: 'match', playerScope: null, allowedSetPieceIds: null, expiresAt: null, revokedAt: null, createdAt: '2026-08-01T10:00:00Z', ...extra });
 
-async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, otherMatchdays = [], playerChanges = {}, matchdayChanges = {}, ranked = {}, width = 1280 } = {}) {
+async function open(url, { links = [], shareFailure, revokeFailure, limit = Infinity, createFailure, pieceStatus = 'active_matchday', pieceChanges = {}, otherPieces = [], suggestions, assignFailure, readiness, adding, otherMatchdays = [], playerChanges = {}, matchdayChanges = {}, ranked = {}, matchdayFailures = [], width = 1280 } = {}) {
   const players = ['Robin', 'Kim', 'Sascha', 'Mika'].map((firstName, i) => ({ id: `p${i + 1}`, teamId: 'fixture', firstName, lastName: 'Muster', shirtNumber: i + 1, status: 'active', tags: [], ...playerChanges[`p${i + 1}`] }));
   const piece = {
     id: 'piece', teamId: 'fixture', title: 'Fiktive Ecke', category: 'offensive_corner_left', versionNumber: 1, status: pieceStatus, boardData: {}, media: [],
@@ -23,7 +24,7 @@ async function open(url, { links = [], shareFailure, revokeFailure, limit = Infi
     ...pieceChanges,
   };
   const matchday = { id: 'match', teamId: 'fixture', title: 'Runde 1', opponent: 'FC Fiktiv', date: null, squad: { starters: ['p1', 'p2'], bench: ['p3', 'p4'] }, setPieces: [piece], ...matchdayChanges };
-  const state = { links: [...links], piece, assignFailure };
+  const state = { links: [...links], piece, matchday, assignFailure };
   const { context, page, state: { writes, pageErrors } } = await openApp(browser, url, body => ({
     'GET ': () => ({ json: { id: 'fixture', name: 'Fiktivteam', tier: 'free' } }),
     'GET /players': () => ({ json: players }), 'GET /invites': () => ({ json: [] }),
@@ -40,7 +41,7 @@ async function open(url, { links = [], shareFailure, revokeFailure, limit = Infi
       matchday.setPieces.push(otherPieces.find(other => other.id === body.setPieceId));
       return { status: 201, json: { id: 'entry', matchdayId: 'match', setPieceId: body.setPieceId, sortOrder: 0 } };
     },
-    'PATCH /matchdays/match': () => ({ json: Object.assign(matchday, body) }),
+    'PATCH /matchdays/match': () => matchdayFailures.shift() ?? { json: Object.assign(matchday, body) },
     'POST /set-pieces/piece/role-suggestions': () => ({ json: { setPieceId: 'piece', roles: Object.entries(ranked).map(([roleId, ids]) => ({ roleId, candidates: ids.map(playerId => ({ playerId })) })) } }),
     'POST /matchdays/match/assignment-suggestions': () => ({ json: suggestions }),
     'GET /share-links': () => ({ json: state.links }),
@@ -100,6 +101,46 @@ test('Checkliste wird mit freigegebenem Standard am Spieltag fertig', async () =
   await draft.page.getByText('1 nicht freigegeben').first().waitFor();
   await draft.page.getByText('Nicht geteilt').first().waitFor();
   await draft.context.close();
+});
+
+for (const width of [390, 1280]) test(`Spieltag nachträglich bearbeiten bei ${width} Pixeln: nur Geändertes, Leeren, Fehler`, async () => {
+  const { context, page, state } = await open(`${team}/matchdays/match`, {
+    width, matchdayFailures: [{ status: 500, json: { error: 'fixture failure' } }],
+    matchdayChanges: { date: '2027-03-06T00:00:00.000Z', notes: 'Kunstrasen', squad: { starters: ['p1', 'p2'], bench: [], marking: [{ playerId: 'p2', number: 9 }] } },
+  });
+  const dialog = page.getByRole('dialog', { name: 'Spieltag bearbeiten' });
+  const edit = page.getByRole('button', { name: 'Spieltag bearbeiten' });
+  const save = dialog.getByRole('button', { name: 'Änderungen speichern' });
+  const outdated = dialog.getByText('gehören noch zum bisherigen Gegner');
+  const patches = () => state.writes.filter(w => w.method === 'PATCH' && w.pathname.endsWith('/matchdays/match')).map(w => w.body);
+
+  await edit.click();
+  await expect(dialog.getByLabel('Datum')).toHaveValue('2027-03-06');
+  await expect(outdated).toHaveCount(0);
+  await save.click();
+  await expect(dialog).toBeHidden();
+  assert.deepEqual(patches(), []);
+
+  await edit.click();
+  await dialog.getByLabel('Gegner').fill('FC Neu');
+  await expect(outdated).toBeVisible();
+  await dialog.getByLabel('Notizen').fill('');
+  await save.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByLabel('Gegner')).toHaveValue('FC Neu');
+  await save.click();
+  await expect(dialog).toBeHidden();
+  assert.deepEqual(patches(), Array(2).fill({ opponent: 'FC Neu', notes: null }));
+  await expect(page.getByText('gegen FC Neu')).toBeVisible();
+
+  await edit.click();
+  await dialog.getByLabel('Titel des Spieltags').fill('Runde 2');
+  await dialog.getByLabel('Datum').fill('');
+  await save.click();
+  await expect(page.getByRole('heading', { name: 'Runde 2', level: 1 })).toBeVisible();
+  assert.deepEqual(patches().at(-1), { title: 'Runde 2', date: null });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await context.close();
 });
 
 test('Mehrfaches Drucken braucht nur einen Spielerlink', async () => {
@@ -316,9 +357,12 @@ test('Ausfälle: Vorschläge übernehmen, Schützen nachrücken und alles zurüc
   const puts = () => state.writes.filter(w => w.method === 'PUT').map(w => w.body);
   assert.deepEqual(puts(), [{ roleId: 'r1', playerId: 'p4', backupPlayerId: 'p1' }, { roleId: 'r2', playerId: 'p3', backupPlayerId: 'p2' }]);
 
+  // Ein anderer Trainer hat inzwischen Gegenspieler eingetragen.
+  state.matchday.squad = { ...state.matchday.squad, marking: [{ playerId: 'p3', number: 9 }] };
   await card.getByRole('button', { name: /der Nächste rückt nach/ }).click();
   await card.getByText('Schützen fallen aus').waitFor({ state: 'detached' });
-  assert.deepEqual(state.writes.find(w => w.method === 'PATCH').body.squad.takers, { penalty: ['p3'], directFreeKick: [] });
+  const { takers, marking } = state.writes.find(w => w.method === 'PATCH').body.squad;
+  assert.deepEqual({ takers, marking }, { takers: { penalty: ['p3'], directFreeKick: [] }, marking: [{ playerId: 'p3', number: 9 }] });
 
   // Nach dem Spiel, auf neu geladener Seite.
   await page.reload();
@@ -377,9 +421,12 @@ for (const width of [390, 1280]) test(`Gegenspieler zuordnen, Aufgebot ändern u
   await card.evaluate(element => element.scrollIntoView());
   await shot(page, `gegenspieler-${width}`);
   assert.equal(await page.getByTestId('taker-penalty-0').inputValue(), 'p2');
+  // Ein anderer Trainer ändert inzwischen eine Nummer.
+  const marking = [{ playerId: 'p1', number: 9, hint: 'kopfballstark' }, { playerId: 'p2', number: 5 }];
+  state.matchday.squad = { ...state.matchday.squad, marking };
   await page.getByTestId('save-squad').click();
   await page.getByTestId('squad-saved-indicator').waitFor();
-  assert.deepEqual(squads()[1].marking, squads()[0].marking, 'das Aufgebot behält die Gegenspieler');
+  assert.deepEqual(squads()[1].marking, marking, 'das Aufgebot behält die aktuellen Gegenspieler');
 
   const absences = page.getByTestId('matchday-absences');
   await absences.getByLabel('Spieler raus').selectOption('p1');
@@ -390,7 +437,7 @@ for (const width of [390, 1280]) test(`Gegenspieler zuordnen, Aufgebot ändern u
   assert.deepEqual([await number('Sascha').inputValue(), await hint('Sascha').inputValue()], ['9', 'kopfballstark']);
   await absences.getByRole('button', { name: /Ursprüngliche Besetzung/ }).click();
   await absences.getByText('1 Rolle zurückgestellt. Der Gegenspieler ist mit übergeben.').waitFor();
-  assert.deepEqual(squads().at(-1).marking, squads()[0].marking);
+  assert.deepEqual(squads().at(-1).marking, marking);
   assert.ok(await page.evaluate(width => document.documentElement.scrollWidth <= width, width), 'kein horizontaler Überlauf');
   assert.deepEqual(state.pageErrors, []);
   await context.close();
